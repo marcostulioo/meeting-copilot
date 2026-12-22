@@ -132,6 +132,12 @@ const migrations: string[] = [
   `
 ]
 
+/** Segments ("s") joined with the names the User gave their Speakers ("n"), for SPEAKER_NAME. */
+const SEGMENTS_WITH_SPEAKER_NAMES = `FROM segments s
+  LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker`
+/** A Segment's Speaker as the User named them, or its label. */
+const SPEAKER_NAME = 'COALESCE(n.name, s.speaker)'
+
 const SEARCH_LIMIT = 50
 /** Tokens of context the excerpt keeps around a match in a Segment. */
 const EXCERPT_TOKENS = 16
@@ -338,9 +344,8 @@ export class Store {
   getFinalTranscript(id: string): Segment[] {
     const rows = this.db
       .prepare(
-        `SELECT s.id, s.channel, COALESCE(n.name, s.speaker) AS speaker, s.start_ms, s.end_ms, s.text
-         FROM segments s
-         LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker
+        `SELECT s.id, s.channel, ${SPEAKER_NAME} AS speaker, s.start_ms, s.end_ms, s.text
+         ${SEGMENTS_WITH_SPEAKER_NAMES}
          WHERE s.meeting_id = ? AND s.kind = 'final' ORDER BY s.start_ms, s.id`
       )
       .all(id)
@@ -351,9 +356,8 @@ export class Store {
   getSpeakers(id: string): Speaker[] {
     return this.db
       .prepare(
-        `SELECT s.speaker AS label, COALESCE(n.name, s.speaker) AS name
-         FROM segments s
-         LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker
+        `SELECT s.speaker AS label, ${SPEAKER_NAME} AS name
+         ${SEGMENTS_WITH_SPEAKER_NAMES}
          WHERE s.meeting_id = ? AND s.kind = 'final' AND s.speaker IS NOT NULL
          GROUP BY s.speaker
          ORDER BY MIN(s.start_ms), MIN(s.id)`

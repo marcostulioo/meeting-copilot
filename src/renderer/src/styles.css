@@ -309,7 +309,8 @@ h3 {
   padding: 0;
 }
 
-.summary-failed {
+.summary-failed,
+.summary-notice {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -317,7 +318,8 @@ h3 {
   margin-bottom: 20px;
 }
 
-.summary-failed p {
+.summary-failed p,
+.summary-notice p {
   margin: 0;
 }
 

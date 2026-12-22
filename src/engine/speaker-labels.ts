@@ -15,8 +15,8 @@ interface TimedSegment {
  * reliable overlap get no label. Returns the label of each labeled Segment by its ID.
  */
 export function labelSegments(segments: TimedSegment[], turns: SpeakerTurn[]): Map<number, string> {
-  const labelOf = new Map<number, string>()
-  const labels = new Map<number, string>()
+  const labelByCluster = new Map<number, string>()
+  const labelBySegment = new Map<number, string>()
   for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs || a.id - b.id)) {
     const overlapBySpeaker = new Map<number, number>()
     for (const turn of turns) {
@@ -31,8 +31,10 @@ export function labelSegments(segments: TimedSegment[], turns: SpeakerTurn[]): M
     }
     const duration = segment.endMs - segment.startMs
     if (!best || best.overlap < duration * MIN_OVERLAP_SHARE) continue
-    if (!labelOf.has(best.speaker)) labelOf.set(best.speaker, `Speaker ${labelOf.size + 1}`)
-    labels.set(segment.id, labelOf.get(best.speaker)!)
+    if (!labelByCluster.has(best.speaker)) {
+      labelByCluster.set(best.speaker, `Speaker ${labelByCluster.size + 1}`)
+    }
+    labelBySegment.set(segment.id, labelByCluster.get(best.speaker)!)
   }
-  return labels
+  return labelBySegment
 }

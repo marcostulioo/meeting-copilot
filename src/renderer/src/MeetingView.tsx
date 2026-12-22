@@ -32,13 +32,14 @@ export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element
 export function MeetingView({
   meeting,
   highlight,
-  onTitleChanged,
+  onChanged,
   onDelete
 }: {
   meeting: MeetingDetail
   /** The Segment a search result pointed to. */
   highlight: Highlight | null
-  onTitleChanged: () => Promise<void>
+  /** Called after the User changed the Meeting (its title or a Speaker's name), to load it again. */
+  onChanged: () => Promise<void>
   onDelete(): Promise<void>
 }): React.JSX.Element {
   const api = window.meetingCopilot
@@ -55,8 +56,9 @@ export function MeetingView({
   )
   const [summaryError, setSummaryError] = useState<string | null>(null)
   // A Summary written before a Speaker rename still uses the old names until it is regenerated.
-  const [renamedSince, setRenamedSince] = useState<string | null>(null)
-  const summaryUsesOldNames = meeting.summary !== null && renamedSince === meeting.summary.createdAt
+  const [summaryBeforeRename, setSummaryBeforeRename] = useState<string | null>(null)
+  const summaryUsesOldNames =
+    meeting.summary !== null && summaryBeforeRename === meeting.summary.createdAt
   const selectedKey =
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
   const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
@@ -73,13 +75,13 @@ export function MeetingView({
   }
 
   async function speakerRenamed(): Promise<void> {
-    if (meeting.summary) setRenamedSince(meeting.summary.createdAt)
-    await onTitleChanged()
+    if (meeting.summary) setSummaryBeforeRename(meeting.summary.createdAt)
+    await onChanged()
   }
 
   async function generateSummary(): Promise<void> {
     setSummaryError(null)
-    setRenamedSince(null)
+    setSummaryBeforeRename(null)
     try {
       await api.regenerateSummary(meeting.id)
     } catch (error) {
@@ -91,7 +93,7 @@ export function MeetingView({
     <article>
       <header className="detail-header">
         <div className="detail-title">
-          <TitleEditor meeting={meeting} onSaved={onTitleChanged} />
+          <TitleEditor meeting={meeting} onSaved={onChanged} />
           <DeleteMeeting onDelete={onDelete} />
         </div>
         <p className="meeting-meta">
@@ -124,7 +126,7 @@ export function MeetingView({
       )}
 
       {meeting.stage === 'ready' && summaryUsesOldNames && (
-        <div className="summary-failed">
+        <div className="summary-notice">
           <p>Regenerate the Summary to use the new Speaker names.</p>
           <button type="button" onClick={generateSummary}>
             Regenerate Summary

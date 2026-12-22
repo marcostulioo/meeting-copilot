@@ -184,7 +184,7 @@ export function HistoryWindow(): React.JSX.Element {
             key={detail.id}
             meeting={detail}
             highlight={highlight}
-            onTitleChanged={refreshSelected}
+            onChanged={refreshSelected}
             // The engine's "meeting-deleted" event updates the list and closes the Meeting.
             onDelete={() => api.deleteMeeting(detail.id)}
           />
