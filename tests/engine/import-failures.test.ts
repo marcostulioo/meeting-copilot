@@ -26,7 +26,9 @@ describe('importing an audio file that cannot be transcribed', () => {
 
   test('rejects a file that does not exist, without creating a Meeting', async () => {
     t = await startTestEngine()
-    await expect(t.engine.importFile(join(t.dataDir, 'gone.m4a'))).rejects.toThrow(/Audio file not found/)
+    await expect(t.engine.importFile(join(t.dataDir, 'gone.m4a'))).rejects.toThrow(
+      /Audio file not found/
+    )
     expect(t.engine.listMeetings()).toEqual([])
   })
 
@@ -34,7 +36,9 @@ describe('importing an audio file that cannot be transcribed', () => {
     t = await startTestEngine()
     await t.engine.close()
 
-    await expect(t.engine.importFile(fixturePath('planning-pt-br.m4a'))).rejects.toThrow(/engine has been closed/)
+    await expect(t.engine.importFile(fixturePath('planning-pt-br.m4a'))).rejects.toThrow(
+      /engine has been closed/
+    )
   })
 
   test('fails the Meeting with a reason when the file cannot be decoded', async () => {
@@ -75,7 +79,10 @@ describe('importing an audio file that cannot be transcribed', () => {
   test('fails the Meeting with a reason when whisper-server cannot be run', async () => {
     // A file that exists but is not executable, e.g. a wrong WHISPER_SERVER_PATH.
     t = await startTestEngine({
-      transcription: { modelPath: fixturePath('planning-pt-br.m4a'), whisperServerPath: fixturePath('planning-pt-br.m4a') }
+      transcription: {
+        modelPath: fixturePath('planning-pt-br.m4a'),
+        whisperServerPath: fixturePath('planning-pt-br.m4a')
+      }
     })
 
     const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))

@@ -16,8 +16,13 @@ afterEach(async () => {
   t = dataDir = undefined
 })
 
-/** Starts an engine whose whisper-server behaves as `behavior` says (see the fake's header). */
-async function startWithFakeWhisperServer(behavior: object): Promise<TestEngine> {
+/** How the fake whisper-server behaves; it reads this from the file passed as `--model`. */
+type FakeWhisperBehavior =
+  | { exitOnStart: { code: number; output: string } }
+  | { inference: { status?: number; body: string | object } }
+
+/** Starts an engine whose whisper-server behaves as `behavior` says. */
+async function startWithFakeWhisperServer(behavior: FakeWhisperBehavior): Promise<TestEngine> {
   dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
   const modelPath = join(dataDir, 'fake-model.json')
   await writeFile(modelPath, JSON.stringify(behavior))
@@ -28,37 +33,47 @@ async function startWithFakeWhisperServer(behavior: object): Promise<TestEngine>
   return t
 }
 
-async function importAndWaitForFailure(t: TestEngine): Promise<string | undefined> {
-  const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
-  const failed = await t.waitForStage(meeting.id, 'failed')
+async function importAndWaitForFailure(engine: TestEngine): Promise<string | undefined> {
+  const meeting = await engine.engine.importFile(fixturePath('planning-pt-br.m4a'))
+  const failed = await engine.waitForStage(meeting.id, 'failed')
   return failed.type === 'meeting-stage-changed' ? failed.reason : undefined
 }
 
 describe('whisper-server answers the engine cannot use', () => {
   test('fails the Meeting with the error whisper-server reports', async () => {
-    const t = await startWithFakeWhisperServer({ inference: { body: { error: 'failed to read audio' } } })
+    const engine = await startWithFakeWhisperServer({
+      inference: { body: { error: 'failed to read audio' } }
+    })
 
-    expect(await importAndWaitForFailure(t)).toBe('whisper-server could not transcribe: failed to read audio')
+    expect(await importAndWaitForFailure(engine)).toBe(
+      'whisper-server could not transcribe: failed to read audio'
+    )
   })
 
   test('fails the Meeting when whisper-server answers with an HTTP error', async () => {
-    const t = await startWithFakeWhisperServer({ inference: { status: 500, body: 'model crashed' } })
+    const engine = await startWithFakeWhisperServer({
+      inference: { status: 500, body: 'model crashed' }
+    })
 
-    expect(await importAndWaitForFailure(t)).toBe('whisper-server answered HTTP 500: model crashed')
+    expect(await importAndWaitForFailure(engine)).toBe(
+      'whisper-server answered HTTP 500: model crashed'
+    )
   })
 
   test('fails the Meeting when whisper-server answers with something that is not JSON', async () => {
-    const t = await startWithFakeWhisperServer({ inference: { body: '<html>oops</html>' } })
+    const engine = await startWithFakeWhisperServer({ inference: { body: '<html>oops</html>' } })
 
-    expect(await importAndWaitForFailure(t)).toBe('whisper-server returned invalid JSON: <html>oops</html>')
+    expect(await importAndWaitForFailure(engine)).toBe(
+      'whisper-server returned invalid JSON: <html>oops</html>'
+    )
   })
 
-  test('fails the Meeting with whisper-server\'s last output when it exits while starting', async () => {
-    const t = await startWithFakeWhisperServer({
+  test("fails the Meeting with whisper-server's last output when it exits while starting", async () => {
+    const engine = await startWithFakeWhisperServer({
       exitOnStart: { code: 3, output: 'error: failed to load model' }
     })
 
-    expect(await importAndWaitForFailure(t)).toBe(
+    expect(await importAndWaitForFailure(engine)).toBe(
       'whisper-server exited while starting (exit code 3): error: failed to load model'
     )
   })
@@ -66,7 +81,7 @@ describe('whisper-server answers the engine cannot use', () => {
 
 describe('whisper-server answers with little or blank text', () => {
   test('keeps only Segments with text, with times in milliseconds', async () => {
-    const t = await startWithFakeWhisperServer({
+    const engine = await startWithFakeWhisperServer({
       inference: {
         body: {
           language: 'portuguese',
@@ -79,23 +94,28 @@ describe('whisper-server answers with little or blank text', () => {
       }
     })
 
-    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
-    await t.waitForStage(meeting.id, 'ready')
+    const meeting = await engine.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await engine.waitForStage(meeting.id, 'ready')
 
-    const detail = t.engine.getMeeting(meeting.id)
+    const detail = engine.engine.getMeeting(meeting.id)
     expect(detail?.mainLanguage).toBe('portuguese')
-    expect(detail?.finalTranscript.map(({ startMs, endMs, text }) => ({ startMs, endMs, text }))).toEqual([
+    expect(
+      detail?.finalTranscript.map(({ startMs, endMs, text }) => ({ startMs, endMs, text }))
+    ).toEqual([
       { startMs: 0, endMs: 1234, text: 'Bom dia.' },
       { startMs: 2000, endMs: 3500, text: 'Vamos começar.' }
     ])
   })
 
   test('makes the Meeting ready with an empty Final Transcript when no speech was found', async () => {
-    const t = await startWithFakeWhisperServer({ inference: { body: {} } })
+    const engine = await startWithFakeWhisperServer({ inference: { body: {} } })
 
-    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
-    await t.waitForStage(meeting.id, 'ready')
+    const meeting = await engine.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await engine.waitForStage(meeting.id, 'ready')
 
-    expect(t.engine.getMeeting(meeting.id)).toMatchObject({ mainLanguage: null, finalTranscript: [] })
+    expect(engine.engine.getMeeting(meeting.id)).toMatchObject({
+      mainLanguage: null,
+      finalTranscript: []
+    })
   })
 })

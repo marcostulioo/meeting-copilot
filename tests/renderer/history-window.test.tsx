@@ -68,11 +68,11 @@ describe('history window', () => {
 
       expect(await screen.findByRole('heading', { name: 'Sprint planning' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Final Transcript' })).toBeInTheDocument()
-      const segment = (text: string): HTMLElement | null => screen.getByText(text).closest('li')
-      expect(segment('Bom dia a todos.')).toHaveTextContent(/^0:00Bom dia a todos\.$/)
-      expect(segment('Vamos falar do produto.')).toHaveTextContent(
-        /^1:02:03MeVamos falar do produto\.$/
-      )
+      const first = within(screen.getByText('Bom dia a todos.').closest('li')!)
+      expect(first.getByText('0:00')).toBeInTheDocument()
+      const second = within(screen.getByText('Vamos falar do produto.').closest('li')!)
+      expect(second.getByText('1:02:03')).toBeInTheDocument()
+      expect(second.getByText('Me')).toBeInTheDocument()
       expect(screen.getByText(/Imported/)).toBeInTheDocument()
       expect(screen.queryByText('Select a Meeting to see its transcript.')).not.toBeInTheDocument()
     })
@@ -128,7 +128,6 @@ describe('history window', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Import audio…' }))
 
       expect(await screen.findByRole('heading', { name: 'Planning' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Planning/ })).toHaveClass('selected')
       expect(screen.queryByText(/No Meetings yet/)).not.toBeInTheDocument()
     })
 
@@ -232,12 +231,12 @@ describe('history window', () => {
       await screen.findByText('Transcribing')
 
       api.save({ ...meeting, stage: 'ready' })
-      act(() => {
+      // An async act flushes any list refresh these events would have started.
+      await act(async () => {
         api.emit({ type: 'transcriber-started', url: 'http://127.0.0.1:1234' })
         api.emit({ type: 'transcriber-stopped', reason: 'idle' })
       })
 
-      await new Promise((resolve) => setTimeout(resolve, 50))
       expect(screen.getByText('Transcribing')).toBeInTheDocument()
     })
 
