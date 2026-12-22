@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import {
   renderCopyableText,
@@ -19,6 +19,7 @@ import { WhisperServerTranscriber, type Transcriber, type Transcription } from '
 import type {
   EngineEvent,
   EngineEventListener,
+  ExportSettings,
   Meeting,
   MeetingDetail,
   MeetingStage,
@@ -91,6 +92,15 @@ export interface MeetingEngine {
    * the Meeting has none.
    */
   meetingText(id: string, part: CopyablePart): string
+  /** Whether Meetings are exported automatically after each Summary, and to which folder. */
+  getExportSettings(): ExportSettings
+  /**
+   * Turns auto-export on or off and sets its folder, kept across restarts. While on, every
+   * Summary (including a regenerated one) writes the Meeting's Markdown to the folder before
+   * the Meeting is announced ready, emitting "meeting-exported" or "meeting-export-failed".
+   * Throws when turning it on without an absolute folder.
+   */
+  setExportSettings(settings: ExportSettings): void
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -98,6 +108,8 @@ export interface MeetingEngine {
 }
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
+const EXPORT_SETTINGS_KEY = 'export'
+const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
   mkdirSync(options.dataDir, { recursive: true })
@@ -142,6 +154,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** Every audio file the engine may hold for a Meeting. Live capture will add its Channel files. */
   const audioFilesOf = (meetingId: string): string[] => [join(tmpDir, `${meetingId}.wav`)]
 
+  const getMeeting = (id: string): MeetingDetail | undefined => {
+    const meeting = store.getMeeting(id)
+    return (
+      meeting && {
+        ...meeting,
+        finalTranscript: store.getFinalTranscript(id),
+        summary: store.getSummary(id)
+      }
+    )
+  }
+
   /** The User may delete a Meeting while its Final Transcript is being produced. */
   const isDeleted = (meetingId: string): boolean => store.getMeeting(meetingId) === undefined
 
@@ -180,6 +203,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         result.title,
         result.mainLanguage
       )
+      await autoExport(meetingId)
     } catch (error) {
       if (isDeleted(meetingId)) return
       store.setSummaryFailure(
@@ -188,6 +212,23 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       )
     }
     moveToStage(meetingId, 'ready')
+  }
+
+  const exportSettings = (): ExportSettings =>
+    store.getSetting<ExportSettings>(EXPORT_SETTINGS_KEY) ?? DEFAULT_EXPORT_SETTINGS
+
+  /** Writes the Meeting to the auto-export folder when the User turned it on. Never throws. */
+  async function autoExport(meetingId: string): Promise<void> {
+    const { autoExport: enabled, folder } = exportSettings()
+    if (!enabled || !folder) return
+    try {
+      const { fileName, markdown } = renderMeetingMarkdown(getMeeting(meetingId)!)
+      const filePath = join(folder, fileName)
+      await writeFile(filePath, markdown, 'utf8')
+      emit({ type: 'meeting-exported', meetingId, filePath })
+    } catch (error) {
+      emit({ type: 'meeting-export-failed', meetingId, reason: errorMessage(error) })
+    }
   }
 
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
@@ -217,17 +258,6 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     // Nothing to summarize when no speech was found.
     if (transcription.segments.length === 0) moveToStage(meetingId, 'ready')
     else await summarize(meetingId)
-  }
-
-  const getMeeting = (id: string): MeetingDetail | undefined => {
-    const meeting = store.getMeeting(id)
-    return (
-      meeting && {
-        ...meeting,
-        finalTranscript: store.getFinalTranscript(id),
-        summary: store.getSummary(id)
-      }
-    )
   }
 
   const requireMeeting = (id: string): MeetingDetail => {
@@ -275,6 +305,20 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     },
 
     meetingText: (id, part) => renderCopyableText(requireMeeting(id), part),
+
+    getExportSettings() {
+      assertOpen()
+      return exportSettings()
+    },
+
+    setExportSettings({ autoExport: enabled, folder }) {
+      assertOpen()
+      if (enabled && !folder) throw new Error('Choose a folder to export Meetings to')
+      if (folder !== null && !isAbsolute(folder)) {
+        throw new Error('The export folder must be an absolute path')
+      }
+      store.setSetting(EXPORT_SETTINGS_KEY, { autoExport: enabled, folder })
+    },
 
     async regenerateSummary(id) {
       if (closed) throw new Error('The Meeting engine has been closed')

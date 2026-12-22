@@ -104,6 +104,13 @@ const migrations: string[] = [
     created_at TEXT NOT NULL,
     items TEXT NOT NULL
   );
+  `,
+  // App settings the engine owns (ticket 09: auto-export), one JSON value per key.
+  `
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
   `
 ]
 
@@ -370,6 +377,20 @@ export class Store {
           : { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms! },
       excerpt: toExcerpt(row.excerpt)
     }))
+  }
+
+  /** The setting stored under `key`, parsed from JSON; undefined when it was never set. */
+  getSetting<T>(key: string): T | undefined {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+      | { value: string }
+      | undefined
+    return row ? (JSON.parse(row.value) as T) : undefined
+  }
+
+  setSetting(key: string, value: unknown): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+      .run(key, JSON.stringify(value))
   }
 
   close(): void {

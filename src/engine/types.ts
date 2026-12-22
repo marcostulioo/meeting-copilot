@@ -97,6 +97,13 @@ export interface SearchHit {
   excerpt: ExcerptPart[]
 }
 
+/** Whether each Meeting is exported to Markdown automatically after its Summary, and where. */
+export interface ExportSettings {
+  autoExport: boolean
+  /** Absolute path of the folder; kept when auto-export is turned off. */
+  folder: string | null
+}
+
 /** Why whisper-server stopped: after the idle timeout, unexpectedly, or because the engine closed. */
 export type TranscriberStopReason = 'idle' | 'crashed' | 'closed'
 
@@ -108,6 +115,10 @@ export type EngineEvent =
       reason?: string
     }
   | { type: 'meeting-deleted'; meetingId: string }
+  /** Auto-export wrote the Meeting's Markdown after its Summary. */
+  | { type: 'meeting-exported'; meetingId: string; filePath: string }
+  /** Auto-export could not write the file; the Meeting is still ready. */
+  | { type: 'meeting-export-failed'; meetingId: string; reason: string }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 
