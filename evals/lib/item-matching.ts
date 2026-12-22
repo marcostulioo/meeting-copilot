@@ -5,9 +5,8 @@ import { normalizeForWer } from './normalize'
 
 /**
  * Words that carry no content in an item: articles, prepositions, pronouns, question words,
- * auxiliaries and
- * the "feira" of weekday names ("quinta-feira" is said "quinta" too). Compared after
- * diacritics are folded.
+ * auxiliaries and the "feira" of weekday names ("quinta-feira" is said "quinta" too).
+ * Compared after diacritics are folded.
  */
 const STOPWORDS = new Set(
   (
@@ -20,7 +19,10 @@ const STOPWORDS = new Set(
   ).split(' ')
 )
 
-/** Words are cut to this many letters: a crude Portuguese stemmer ("migração"/"migrar" → "migr", "leva"/"levar" → "leva"). */
+/**
+ * Words are cut to this many letters, a crude Portuguese stemmer: "migração"/"migrar" → "migr",
+ * "leva"/"levar" → "leva". Four letters beat five and six on the calibration set.
+ */
 const STEM_LENGTH = 4
 
 /**
