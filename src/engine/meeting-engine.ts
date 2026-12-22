@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
+import {
+  renderCopyableText,
+  renderMeetingMarkdown,
+  type CopyablePart,
+  type MeetingMarkdown
+} from './markdown-export'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
@@ -35,6 +41,8 @@ export interface MeetingEngineOptions {
   }
   /** Where Summaries are generated; see `summaryConfigFromEnv`. */
   summary: SummaryProviderConfig
+  /** What time it is; defaults to the system clock. Tests pass a fixed one. */
+  clock?: () => Date
 }
 
 /** The Meeting engine's public interface: commands in, events and queries out. */
@@ -70,6 +78,19 @@ export interface MeetingEngine {
    * once summarizing has started; follow it through "meeting-stage-changed" events.
    */
   regenerateSummary(id: string): Promise<void>
+  /**
+   * The Meeting as Markdown (title, date, duration, Speakers, Summary with the timestamps of
+   * its evidence, User Notes, Final Transcript) and a file name from its date and title.
+   * Throws for an unknown Meeting.
+   */
+  exportMarkdown(id: string): MeetingMarkdown
+  /** Writes the Meeting's Markdown to `filePath`, replacing any file there. */
+  exportMeeting(id: string, filePath: string): Promise<void>
+  /**
+   * The Summary or the Final Transcript alone, as Markdown, for the clipboard. Throws when
+   * the Meeting has none.
+   */
+  meetingText(id: string, part: CopyablePart): string
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -91,6 +112,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const closing = new AbortController()
   let closed = false
   const summaryProvider: SummaryProvider = new ChatCompletionsSummaryProvider(options.summary)
+  const now = options.clock ?? (() => new Date())
 
   const emit = (event: EngineEvent): void => {
     for (const listener of listeners) {
@@ -153,7 +175,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
           openQuestions: result.openQuestions,
           provider: summaryProvider.name,
           model: result.model,
-          createdAt: new Date().toISOString()
+          createdAt: now().toISOString()
         },
         result.title,
         result.mainLanguage
@@ -197,6 +219,24 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     else await summarize(meetingId)
   }
 
+  const getMeeting = (id: string): MeetingDetail | undefined => {
+    const meeting = store.getMeeting(id)
+    return (
+      meeting && {
+        ...meeting,
+        finalTranscript: store.getFinalTranscript(id),
+        summary: store.getSummary(id)
+      }
+    )
+  }
+
+  const requireMeeting = (id: string): MeetingDetail => {
+    assertOpen()
+    const meeting = getMeeting(id)
+    if (!meeting) throw new Error(`Meeting not found: ${id}`)
+    return meeting
+  }
+
   return {
     async importFile(filePath) {
       assertOpen()
@@ -212,7 +252,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         stage: 'transcribing',
         failureReason: null,
         title: null,
-        createdAt: new Date().toISOString(),
+        createdAt: now().toISOString(),
         durationMs: null,
         mainLanguage: null,
         summaryFailureReason: null
@@ -226,16 +266,15 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     listMeetings: () => store.listMeetings(),
 
-    getMeeting(id) {
-      const meeting = store.getMeeting(id)
-      return (
-        meeting && {
-          ...meeting,
-          finalTranscript: store.getFinalTranscript(id),
-          summary: store.getSummary(id)
-        }
-      )
+    getMeeting,
+
+    exportMarkdown: (id) => renderMeetingMarkdown(requireMeeting(id)),
+
+    async exportMeeting(id, filePath) {
+      await writeFile(filePath, renderMeetingMarkdown(requireMeeting(id)).markdown, 'utf8')
     },
+
+    meetingText: (id, part) => renderCopyableText(requireMeeting(id), part),
 
     async regenerateSummary(id) {
       if (closed) throw new Error('The Meeting engine has been closed')

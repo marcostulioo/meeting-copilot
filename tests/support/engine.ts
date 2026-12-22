@@ -48,6 +48,8 @@ export async function startTestEngine(
     /** Replaces Whisper with the fake whisper-server answering this transcript (no model needed). */
     fakeTranscript?: FakeTranscript
     summary?: SummaryOverrides
+    /** What time it is for the engine, e.g. to give a Meeting a known date. */
+    clock?: MeetingEngineOptions['clock']
     dataDir?: string
     /** Remove the given data folder on dispose too (a folder made without one always is). */
     ownsDataDir?: boolean
@@ -77,7 +79,8 @@ export async function startTestEngine(
       ...fakeTranscription,
       ...overrides.transcription
     },
-    summary
+    summary,
+    clock: overrides.clock
   })
 
   const events: EngineEvent[] = []
