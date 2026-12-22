@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail, Segment, Summary } from '../../src/engine/types'
@@ -173,6 +173,37 @@ describe('jumping to the evidence', () => {
     await userEvent.click(question)
 
     expect(highlighted()).toEqual([])
+  })
+
+  test('the highlight survives the Meeting being refreshed, e.g. after a title edit', async () => {
+    await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
+    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' 2{Enter}')
+    await screen.findByRole('heading', { level: 2, name: 'Lançamento 2' })
+
+    const decision = screen.getByRole('button', { name: /Lançar na sexta/ })
+    expect(decision).toHaveAttribute('aria-pressed', 'true')
+    expect(highlighted()).toEqual(['Decidimos lançar na sexta.', 'Confirmado, sexta então.'])
+    await userEvent.click(decision)
+    expect(highlighted()).toEqual([])
+  })
+
+  test('a new Summary clears the highlight of the previous one', async () => {
+    const meeting = await open(
+      aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() })
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+
+    api.save({ ...meeting, summary: summary({ createdAt: '2026-12-21T10:00:00.000Z' }) })
+    act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' }))
+
+    await waitFor(() => expect(highlighted()).toEqual([]))
+    expect(screen.getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
   })
 
   test('opening another Meeting starts with nothing highlighted', async () => {

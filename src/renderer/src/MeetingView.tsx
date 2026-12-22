@@ -38,7 +38,7 @@ export function MeetingView({
   meeting: MeetingDetail
   /** The Segment a search result pointed to. */
   highlight: Highlight | null
-  onTitleChanged: () => void
+  onTitleChanged: () => Promise<void>
   onDelete(): Promise<void>
 }): React.JSX.Element {
   const api = window.meetingCopilot
@@ -48,17 +48,23 @@ export function MeetingView({
     searchHit.current?.scrollIntoView({ block: 'center' })
   }, [highlight, meeting.id])
 
-  // The Summary item whose evidence is highlighted in the transcript.
-  const [selectedItem, setSelectedItem] = useState<SummaryItem | null>(null)
+  // The Summary item whose evidence is highlighted, by position in the Summary that was shown
+  // when it was clicked: a refresh brings new objects, and a new Summary clears the highlight.
+  const [selection, setSelection] = useState<{ summaryCreatedAt: string; key: ItemKey } | null>(
+    null
+  )
   const [summaryError, setSummaryError] = useState<string | null>(null)
+  const selectedKey =
+    selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
+  const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
   const evidence = new Set(selectedItem?.evidenceSegmentIds)
 
-  function toggleEvidence(item: SummaryItem): void {
-    if (item === selectedItem) {
-      setSelectedItem(null)
+  function toggleEvidence(key: ItemKey, item: SummaryItem): void {
+    if (key === selectedKey) {
+      setSelection(null)
       return
     }
-    setSelectedItem(item)
+    setSelection({ summaryCreatedAt: meeting.summary!.createdAt, key })
     const first = document.getElementById(segmentElementId(item.evidenceSegmentIds[0]))
     first?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
@@ -107,7 +113,7 @@ export function MeetingView({
         <SummaryView
           summary={meeting.summary}
           transcript={meeting.finalTranscript}
-          selectedItem={selectedItem}
+          selectedKey={selectedKey}
           onSelect={toggleEvidence}
         />
       )}
@@ -144,14 +150,23 @@ export function MeetingView({
   )
 }
 
-const segmentElementId = (id: number | undefined): string => `segment-${id}`
+const segmentElementId = (id: number): string => `segment-${id}`
+
+type SummaryListName = 'decisions' | 'actionItems' | 'openQuestions'
+/** Where an item sits in its Summary, e.g. "actionItems:1". */
+type ItemKey = `${SummaryListName}:${number}`
+
+const itemAt = (summary: Summary, key: ItemKey): SummaryItem | null => {
+  const [list, index] = key.split(':') as [SummaryListName, string]
+  return summary[list][Number(index)] ?? null
+}
 
 function TitleEditor({
   meeting,
   onSaved
 }: {
   meeting: Meeting
-  onSaved: () => void
+  onSaved: () => Promise<void>
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const [draft, setDraft] = useState<string | null>(null)
@@ -168,7 +183,7 @@ function TitleEditor({
     try {
       await api.editTitle(meeting.id, draft)
       cancel()
-      onSaved()
+      await onSaved()
     } catch (failure) {
       setError(errorText(failure))
     }
@@ -208,13 +223,13 @@ function TitleEditor({
 function SummaryView({
   summary,
   transcript,
-  selectedItem,
+  selectedKey,
   onSelect
 }: {
   summary: Summary
   transcript: Segment[]
-  selectedItem: SummaryItem | null
-  onSelect: (item: SummaryItem) => void
+  selectedKey: ItemKey | null
+  onSelect: (key: ItemKey, item: SummaryItem) => void
 }): React.JSX.Element {
   const startOf = new Map(transcript.map((s) => [s.id, s.startMs]))
   const when = (item: SummaryItem): string =>
@@ -222,12 +237,16 @@ function SummaryView({
       .flatMap((id) => (startOf.has(id) ? [formatTimestamp(startOf.get(id)!)] : []))
       .join(', ')
 
-  const itemButton = (item: SummaryItem, details?: React.ReactNode): React.JSX.Element => (
+  const itemButton = (
+    key: ItemKey,
+    item: SummaryItem,
+    details?: React.ReactNode
+  ): React.JSX.Element => (
     <button
       type="button"
       className="summary-item"
-      aria-pressed={item === selectedItem}
-      onClick={() => onSelect(item)}
+      aria-pressed={key === selectedKey}
+      onClick={() => onSelect(key, item)}
     >
       <span className="summary-item-text">{item.text}</span>
       <span className="summary-item-meta">
@@ -240,16 +259,23 @@ function SummaryView({
   return (
     <section className="summary">
       <h3>Summary</h3>
-      <SummaryList title="Decisions" items={summary.decisions} empty="No Decisions were made.">
-        {(item) => itemButton(item)}
+      <SummaryList
+        title="Decisions"
+        name="decisions"
+        items={summary.decisions}
+        empty="No Decisions were made."
+      >
+        {(key, item) => itemButton(key, item)}
       </SummaryList>
       <SummaryList
         title="Action Items"
+        name="actionItems"
         items={summary.actionItems}
         empty="No Action Items were taken on."
       >
-        {(item: ActionItem) =>
+        {(key, item: ActionItem) =>
           itemButton(
+            key,
             item,
             <>
               {item.owner && <span className="owner">{item.owner}</span>}
@@ -260,10 +286,11 @@ function SummaryView({
       </SummaryList>
       <SummaryList
         title="Open Questions"
+        name="openQuestions"
         items={summary.openQuestions}
         empty="No Open Questions were left."
       >
-        {(item) => itemButton(item)}
+        {(key, item) => itemButton(key, item)}
       </SummaryList>
       <p className="meeting-meta">
         Generated by {summary.model} via {providerLabel[summary.provider]} ·{' '}
@@ -275,16 +302,18 @@ function SummaryView({
 
 function SummaryList<T extends SummaryItem>({
   title,
+  name,
   items,
   empty,
   children
 }: {
   title: string
+  name: SummaryListName
   items: T[]
   empty: string
-  children: (item: T) => React.JSX.Element
+  children: (key: ItemKey, item: T) => React.JSX.Element
 }): React.JSX.Element {
-  const headingId = `summary-${title.toLowerCase().replace(/\s+/g, '-')}`
+  const headingId = `summary-${name}`
   return (
     <section aria-labelledby={headingId} className="summary-list">
       <h4 id={headingId}>{title}</h4>
@@ -293,7 +322,7 @@ function SummaryList<T extends SummaryItem>({
       ) : (
         <ul>
           {items.map((item, index) => (
-            <li key={index}>{children(item)}</li>
+            <li key={index}>{children(`${name}:${index}`, item)}</li>
           ))}
         </ul>
       )}
