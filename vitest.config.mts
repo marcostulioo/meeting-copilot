@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
           // Thin Electron wiring with no domain logic (see AGENTS.md).
           'src/main/**',
           'src/preload/**',
+          // The IPC contract: types and channel names only. Logic must not land here.
           'src/shared/**',
           // Entry files and type-only modules.
           'src/engine/index.ts',

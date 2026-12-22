@@ -144,6 +144,8 @@ The suite is split into two [Vitest projects](https://vitest.dev/guide/projects)
 | Meeting engine (`src/engine`) | ≥ 90% | ≥ 80% |
 | Renderer (`src/renderer`) | ≥ 80% | ≥ 80% |
 
+The gate assumes the models are installed (`npm run setup:models`): without a Whisper model the model-dependent engine tests skip, engine branch coverage drops below 80% and the gate fails on purpose rather than passing on a partial run.
+
 The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
 
 ## Decisions and learnings
