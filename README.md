@@ -80,6 +80,7 @@ More screenshots and GIFs will come with live recording.
 | **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. Two projects: engine tests in Node, renderer tests in jsdom. |
 | **Testing Library + jsdom** | Renderer tests check what the User sees and does, against a fake preload API. jsdom over happy-dom because it follows the DOM spec more closely and is what Testing Library is built and documented against; the speed difference does not matter at this size. |
 | **`@vitest/coverage-v8`** | Coverage from V8's built-in counters, with no instrumentation step, enforced as a gate per area. |
+| **macOS `say` + FLEURS (evals)** | Synthetic meetings voiced by the pt-BR voices that ship with macOS (one per Speaker, reproducible timings, no extra install), plus real read speech from Google's [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0) for WER. See [`evals/README.md`](evals/README.md). |
 
 ## Architecture
 
@@ -178,7 +179,8 @@ src/
   renderer/   React windows (history, Settings), one bundle picked by URL hash
   shared/     IPC contract and model list shared across layers
 scripts/      setup-models.mts
-tests/        Engine integration tests, renderer component tests, fixtures and test support
+tests/        Engine integration tests, renderer component tests, eval scoring unit tests, fixtures
+evals/        On-demand evals: datasets, eval commands, scoring logic (lib/) and versioned results
 ```
 
 The domain vocabulary (Meeting, Segment, Channel, Speaker, Final Transcript…) is defined in [`GLOSSARY.md`](GLOSSARY.md); architectural decisions live in [`docs/adr/`](docs/adr/).
@@ -238,7 +240,7 @@ npm run test:watch     # watch mode
 npm run test:coverage  # run once with coverage; fails below the thresholds
 ```
 
-The suite is split into two [Vitest projects](https://vitest.dev/guide/projects):
+The suite is split into three [Vitest projects](https://vitest.dev/guide/projects):
 
 - **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, a server that never finishes loading, blank Segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search, deletion, Summary and export tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run. Summaries are tested against **fake OpenAI-compatible HTTP servers** (`tests/support/fake-llm-server.ts`, real local HTTP, no module mocks), one standing in for OpenRouter and one for Ollama: tests assert that every OpenRouter request carries the zero-data-retention routing and the JSON Schema and that Ollama gets neither the routing nor the API key, switch provider, model and summary language through Settings, and simulate HTTP errors, timeouts, invalid JSON, schema violations and unknown evidence Segment IDs, plus the retry. No test calls a real provider. The API key is encrypted by a fake Keychain (`tests/support/fake-keychain.ts`) that tests can make unavailable or failing; a test scans every file in the data folder to check the key never lands there as text. Export tests give the engine a fixed clock so the Markdown of a known Meeting is asserted line by line, and auto-export writes to a temp folder. Speaker separation runs for real (sherpa-onnx in a child process) on `tests/fixtures/speakers-pt-br.m4a`, five turns by three macOS `say` voices; those tests skip with a message when the separation models are missing. Its failure paths (an error answer, a crash, a hang past the time budget, the process killed on close or delete) and the overlap rules come from a fake separation process (`tests/support/fake-diarization-worker.mjs`) that answers the same request with the turns the test chose.
   Live Meetings are tested by appending PCM frames per Channel (tones, digital silence and the decoded fixture, built in `tests/support/pcm.ts`): the fake whisper-server answers by the uploaded audio's duration, so each Channel says what the test chose, and one test runs both Channels through the real model. The tests cover the lifecycle and its stage events, Speaker labels, merge order, the Channel silent warning, skipping an all-zero Channel, audio deletion, and that each Channel's file decodes with `afconvert` to exactly the samples appended so far while the Meeting is still recording (what a crash would leave behind). Speaker separation of live Meetings (`tests/engine/live-speaker-separation.test.ts`) records a call with the planning clip on the microphone and the three-voice fixture on the system audio and runs real sherpa-onnx on it (with the fake whisper-server, and with the real model); the fake separation process covers the overlap rule, the fallbacks to "Others", audio kept during separation and deleted before the Summary, deletion and close mid-separation, finishing an interrupted Meeting, and a quit during separation that the next launch finishes without transcribing again.
@@ -255,6 +257,35 @@ The suite is split into two [Vitest projects](https://vitest.dev/guide/projects)
 The gate assumes the models are installed (`npm run setup:models`): without a Whisper model the model-dependent engine tests skip, engine branch coverage drops below 80% and the gate fails on purpose rather than passing on a partial run.
 
 The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files (including the Speaker separation worker, which runs in its own process out of the coverage tool's reach) are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
+
+The third, **evals** (`tests/evals/`, Node), unit-tests the eval harness's scoring logic in `evals/lib/` (WER alignment, pt-BR normalization, ground-truth validation, WAV and tar handling, the results table). It runs with `npm test` and has its own coverage threshold (≥ 90% lines/statements/functions, ≥ 80% branches); the evals themselves do not.
+
+## Evals
+
+Evals measure quality on fixed datasets and are **not** part of `npm test`: they are slow, need the models, and write versioned results to [`evals/results/`](evals/results/). They drive the same seam as the tests (the engine's file import) and never use real meetings. Details, dataset licenses and the ground-truth format: [`evals/README.md`](evals/README.md).
+
+```bash
+npm run setup:models -- --with-test-model   # the eval compares every installed model
+npm run eval:download-fleurs                # public pt-BR speech: ~17 MB download, 21 MB on disk, not committed
+npm run eval:wer                            # WER and real-time factor per Whisper model
+```
+
+**Datasets.** Eight scripted meetings in Portuguese with English tech terms (16.7 min, 2 to 4 Speakers, each voiced by a different macOS pt-BR voice, with known Speaker turns, Decisions, Action Items and Open Questions for the diarization and Summary evals), and 25 FLEURS pt-BR recordings of real people reading Wikipedia sentences (5.7 min).
+
+**Transcription.** WER and real-time factor (RTF: processing time ÷ audio duration) per Whisper model, measured on an Apple M5 (16 GB, macOS 26.6.2) with the Silero VAD on. Per-clip numbers: [`evals/results/wer.md`](evals/results/wer.md).
+
+| Model | WER, synthetic meetings | WER, FLEURS pt-BR | RTF, meetings | RTF, FLEURS clips |
+| --- | ---: | ---: | ---: | ---: |
+| **large-v3-turbo q5_0** (default) | **6.7%** | **7.0%** | 0.051 | 0.142 |
+| large-v3-turbo (f16) | 7.3% | 6.8% | 0.054 | 0.151 |
+| small | 12.5% | 10.7% | 0.032 | 0.049 |
+
+What the numbers say:
+
+- **The quantized default holds up.** turbo q5_0 is as accurate as the f16 build (within a point either way, which is noise at this size) at less than half the memory (about 0.8 GB vs 1.8 GB), and transcribes a 2-minute meeting in about 6 seconds. `small` is faster but makes nearly twice the errors, and on some FLEURS clips falls apart (names, foreign words) where turbo does not.
+- **Accents are a small share of the errors**: WER without diacritics is only 0.1–0.2 points lower. Most errors are English terms read by a Portuguese voice ("flaky" → "flaque", "GitHub Actions" → "YouTube aqui em T ions"), proper names, and **words split in two by the engine**: whisper-server sometimes ends a segment mid-word (`"… e o pipel"` + `"ino de C falha…"`, the second without the leading space that marks a new word) and the transcriber trims that space, so the Final Transcript breaks the word across two Segments. On the architecture meeting this alone is 2.2 of turbo's 8.9 points; merging such continuations in the transcriber is a follow-up.
+- **Short clips cost more per second of audio.** Whisper always encodes a 30-second window, so a 14-second FLEURS clip costs about as much as 30 seconds of a meeting; long audio is the case that matters for the app.
+- **Synthetic speech is easier than a real call** (no noise, crosstalk, hesitations or call-app compression), so treat the meeting WER as a floor and a regression check. Timings were measured while other processes shared the machine; WER is deterministic (temperature 0), RTF varies by a few hundredths between runs.
 
 ## Decisions and learnings
 
@@ -287,8 +318,8 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 
 - **Plain `fetch` instead of the OpenAI SDK.** The adapter makes a single POST request and must also speak to Ollama; `fetch` plus `AbortSignal.timeout` / `AbortSignal.any` covers timeouts and the abort on close with no dependency.
 - **Privacy routing hard-coded in the adapter.** Every request to OpenRouter carries `provider: { data_collection: "deny", zdr: true, require_parameters: true }`. `require_parameters` matters as much as the other two: without it, a provider that ignores `response_format` could still be picked. Any `openrouter.ai` base URL always gets these fields, whatever the provider name says; a non-OpenRouter URL (Ollama) gets none of them, and must be on this Mac: a remote server with no zero-data-retention guarantee is refused before any text is sent (ADR 0001).
-- **Validation in the engine, not only in the schema.** Strict structured outputs differ across providers (keywords like `minItems` are not supported everywhere), so the schema stays in the common subset and the engine checks the rest: at least one evidence Segment per item and no IDs outside the Meeting. A Summary that cites a Segment that doesn't exist is rejected whole instead of shown with a broken link. The trade-off is that one sloppy item fails the whole Summary; the retry and the evals (ticket 13) are what keep that in check.
-- **Provisional default model: `deepseek/deepseek-v4.1-flash`.** Picked from OpenRouter's public listings (`/api/v1/models` and `/api/v1/endpoints/zdr`) as an open-weight model (weights on Hugging Face) served by the most zero-data-retention endpoints that support structured outputs (28 at the time), at about $0.13 / $0.59 per million input/output tokens. The summary eval (ticket 13) will replace it with a measured choice.
+- **Validation in the engine, not only in the schema.** Strict structured outputs differ across providers (keywords like `minItems` are not supported everywhere), so the schema stays in the common subset and the engine checks the rest: at least one evidence Segment per item and no IDs outside the Meeting. A Summary that cites a Segment that doesn't exist is rejected whole instead of shown with a broken link. The trade-off is that one sloppy item fails the whole Summary; the retry and the Summary evals (ticket 20) are what keep that in check.
+- **Provisional default model: `deepseek/deepseek-v4.1-flash`.** Picked from OpenRouter's public listings (`/api/v1/models` and `/api/v1/endpoints/zdr`) as an open-weight model (weights on Hugging Face) served by the most zero-data-retention endpoints that support structured outputs (28 at the time), at about $0.13 / $0.59 per million input/output tokens. The Summary eval (ticket 20) will replace it with a measured choice.
 - **The Summary is stored as JSON in one row per Meeting**, alongside provider, model and timestamp. The items are read as a whole and never queried on their own, so a normalized table would add joins for nothing. The model stored is the one the provider reports having used (for example a dated snapshot), not just the one requested.
 - **Markdown rendering is a pure engine function.** `renderMeetingMarkdown(meeting)` has no I/O, so the format is tested with hand-built Meetings (Speakers, User Notes, hour-long timestamps, odd titles) and reused for the file, the clipboard and auto-export. The main process only shows the save dialog and writes to the clipboard. Action Items are Markdown task items (`- [ ]`) so they work as checkboxes in Obsidian; evidence is cited as timestamps (`(0:04, 0:14)`) rather than links, which read well anywhere the text is pasted.
 - **File names from date, time and title.** `2026-12-20 1530 Title.md` sorts by date in Finder and keeps two same-titled Meetings on one day apart. `/` and `:` (which Finder shows as each other), control characters and leading dots are replaced or dropped, and long titles are cut at 200 bytes of UTF-8 (never mid-character), since APFS limits a name to 255 bytes, not characters. Two Meetings with the same title in the same minute would still share a name; a regenerated Summary overwrites its own file, but a renamed Meeting leaves its old file behind.
@@ -298,6 +329,11 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **No plain-text fallback.** When `safeStorage` can't encrypt (no Keychain), saving the key is refused with a message pointing at `OPENROUTER_API_KEY` in `.env`, rather than storing it readable. A saved key that can no longer be decrypted fails the Summary with "save it again in Settings". Re-encrypting when `safeStorage` reports a rotated key (`shouldReEncrypt`) is left for later.
 - **Settings replace the summary environment variables.** `MEETING_COPILOT_SUMMARY_BASE_URL` and `MEETING_COPILOT_SUMMARY_MODEL` are gone: provider, model and base URL are chosen in Settings. `OPENROUTER_API_KEY` stays as the development fallback.
 - **The User's title wins.** Once the User edits a title, a later Summary keeps it instead of overwriting it with a generated one.
+
+- **Evals are Vitest runs with their own config, not scripts.** They import the engine from TypeScript exactly like the tests, with no extra runner (`tsx`) to install; `vitest.evals.config.mts` only matches `evals/commands/*.eval.ts`, so `npm test` never runs them. The scoring logic lives in plain modules (`evals/lib/`) that are unit-tested and under the coverage gate; the eval commands only orchestrate.
+- **Synthetic meetings voiced with macOS `say`, audio committed.** The pt-BR voices ship with macOS, differ enough to give each Speaker a distinct voice, and render each turn on its own, so Speaker turns are known to the millisecond. Piper (open-source TTS) has better voices but adds a Python install and only a few pt-BR voices. Since voices change between macOS releases, the 3.9 MB of audio is committed and the ground truth records the macOS version; regenerating is only needed after editing a script.
+- **WER keeps diacritics, and reports the gap.** In Portuguese an accent can be the whole difference between two words (`é`/`e`), so a dropped accent counts as an error. Numbers, `%` and `R$` are spelled out before scoring so `19` and `dezenove` match. A second column folds accents to show how much of the error they are.
+- **A FLEURS subset streamed, not downloaded whole.** The pt-BR test archive is 620 MB; the download script reads the `.tar.gz` as a stream, keeps the first 25 recordings of distinct sentences from a pinned revision and stops after ~17 MB (21 MB of WAV once decompressed). The audio stays out of git, with checksums in a committed manifest.
 
 **Next:** capturing live Meetings from the menu bar (the engine side is done), the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), and the rest of Settings (transcription model, Vocabulary, audio retention, the global shortcut) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)).
 
