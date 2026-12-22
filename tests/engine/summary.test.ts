@@ -338,6 +338,20 @@ describe('when the Summary cannot be generated', () => {
     )
   })
 
+  test('transcript text is never sent to a remote server that is not OpenRouter', async () => {
+    t = await startTestEngine({
+      fakeTranscript: planningTranscript,
+      summary: { provider: 'ollama', baseUrl: 'https://llm.example.com/v1', apiKey: undefined }
+    })
+
+    const meeting = await importExpectingSummaryFailure(t)
+
+    expect(meeting.summaryFailureReason).toBe(
+      'Summaries go only to OpenRouter or to a server on this Mac; llm.example.com is neither. ' +
+        'Point MEETING_COPILOT_SUMMARY_BASE_URL at localhost (e.g. Ollama) or leave it empty.'
+    )
+  })
+
   test('OpenRouter is not called without an API key', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,

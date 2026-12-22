@@ -28,7 +28,7 @@ export interface SummaryProvider {
  * collect data nor retain it, and only providers that honor every parameter (so the JSON
  * Schema is never silently ignored). Enforced here and not configurable (ADR 0003).
  */
-export const OPENROUTER_PRIVACY = {
+const OPENROUTER_PRIVACY = {
   data_collection: 'deny',
   zdr: true,
   require_parameters: true
@@ -36,7 +36,7 @@ export const OPENROUTER_PRIVACY = {
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000
 
-export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 
 /**
  * Provisional default until the summary eval picks one (ticket 13): an open-weight model
@@ -73,13 +73,23 @@ interface ChatCompletion {
   error?: { message?: string }
 }
 
-const isOpenRouterUrl = (baseUrl: string): boolean => {
+const hostnameOf = (baseUrl: string): string | null => {
   try {
-    const { hostname } = new URL(baseUrl)
-    return hostname === 'openrouter.ai' || hostname.endsWith('.openrouter.ai')
+    return new URL(baseUrl).hostname
   } catch {
-    return false
+    return null
   }
+}
+
+const isOpenRouterUrl = (baseUrl: string): boolean => {
+  const hostname = hostnameOf(baseUrl)
+  return hostname === 'openrouter.ai' || !!hostname?.endsWith('.openrouter.ai')
+}
+
+/** A server on this Mac: the only place besides OpenRouter that transcript text may go (ADR 0001). */
+const isLocalUrl = (baseUrl: string): boolean => {
+  const hostname = hostnameOf(baseUrl)
+  return hostname === 'localhost' || hostname === '[::1]' || !!hostname?.startsWith('127.')
 }
 
 /**
@@ -110,6 +120,12 @@ export class ChatCompletionsSummaryProvider implements SummaryProvider {
   async summarize(segments: Segment[], signal: AbortSignal): Promise<SummaryResult> {
     const { baseUrl, model, apiKey } = this.config
     const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
+      throw new Error(
+        `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither. ` +
+          'Point MEETING_COPILOT_SUMMARY_BASE_URL at localhost (e.g. Ollama) or leave it empty.'
+      )
+    }
     if (this.name === 'openrouter' && !apiKey) {
       throw new Error(
         'No OpenRouter API key: set OPENROUTER_API_KEY and generate the Summary again'
