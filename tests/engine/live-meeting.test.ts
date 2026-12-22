@@ -6,7 +6,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { startTestEngine, type TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
-import { appendInFrames, concat, decodeToPcm, tone, zeros } from '../support/pcm'
+import {
+  appendBothInFrames,
+  appendInFrames,
+  concat,
+  decodeToPcm,
+  tone,
+  zeros
+} from '../support/pcm'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -60,8 +67,7 @@ describe('a live Meeting', () => {
     })
 
     const meeting = await t.engine.startMeeting()
-    appendInFrames(t.engine, meeting.id, 'microphone', tone(3_000))
-    appendInFrames(t.engine, meeting.id, 'system', tone(4_000))
+    appendBothInFrames(t.engine, meeting.id, { microphone: tone(3_000), system: tone(4_000) })
     await t.engine.stopMeeting(meeting.id)
     await t.waitForStage(meeting.id, 'ready')
 
@@ -88,8 +94,7 @@ describe('a live Meeting', () => {
       const microphone = concat(tone(1_000), zeros(500))
       const system = tone(2_000)
 
-      appendInFrames(t.engine, meeting.id, 'microphone', microphone)
-      appendInFrames(t.engine, meeting.id, 'system', system)
+      appendBothInFrames(t.engine, meeting.id, { microphone, system })
 
       // Still recording: nothing was closed or finalized, yet any audio tool can read both files.
       expect(await audioFilesOf(t, meeting.id)).toEqual([
@@ -106,8 +111,7 @@ describe('a live Meeting', () => {
         inference: transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }])
       })
       const meeting = await t.engine.startMeeting()
-      appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
-      appendInFrames(t.engine, meeting.id, 'system', tone(1_000))
+      appendBothInFrames(t.engine, meeting.id, { microphone: tone(1_000), system: tone(1_000) })
 
       await t.engine.stopMeeting(meeting.id)
       await t.waitForStage(meeting.id, 'summarizing')
@@ -141,11 +145,10 @@ describe('a live Meeting', () => {
       t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
       const meeting = await t.engine.startMeeting()
 
-      appendInFrames(t.engine, meeting.id, 'microphone', tone(6_000))
-      appendInFrames(t.engine, meeting.id, 'system', zeros(4_900))
+      appendBothInFrames(t.engine, meeting.id, { microphone: tone(4_900), system: zeros(4_900) })
       expect(silentWarnings(t.events)).toEqual([])
 
-      appendInFrames(t.engine, meeting.id, 'system', zeros(100))
+      appendBothInFrames(t.engine, meeting.id, { microphone: tone(100), system: zeros(100) })
       expect(silentWarnings(t.events)).toEqual([
         { type: 'channel-silent', meetingId: meeting.id, channel: 'system' }
       ])
@@ -156,13 +159,37 @@ describe('a live Meeting', () => {
       const meeting = await t.engine.startMeeting()
 
       // Zeros that end a frame with sound count towards the stretch.
-      appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(50), zeros(12_000)))
-      appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(1_000), zeros(5_000)))
+      appendBothInFrames(t.engine, meeting.id, {
+        microphone: concat(tone(50), zeros(12_000)),
+        system: tone(12_050)
+      })
+      appendBothInFrames(t.engine, meeting.id, {
+        microphone: concat(tone(1_000), zeros(5_000)),
+        system: tone(6_000)
+      })
 
       expect(silentWarnings(t.events)).toEqual([
         { type: 'channel-silent', meetingId: meeting.id, channel: 'microphone' },
         { type: 'channel-silent', meetingId: meeting.id, channel: 'microphone' }
       ])
+    })
+
+    test('warns when a Channel delivers no frames for 5 seconds while the other goes on', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+
+      // The system audio capture never started (e.g. an ended track).
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(4_900))
+      expect(silentWarnings(t.events)).toEqual([])
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
+      expect(silentWarnings(t.events)).toEqual([
+        { type: 'channel-silent', meetingId: meeting.id, channel: 'system' }
+      ])
+
+      // It recovers, then stops delivering again.
+      appendInFrames(t.engine, meeting.id, 'system', tone(100))
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(5_100))
+      expect(silentWarnings(t.events)).toHaveLength(2)
     })
 
     test('does not warn for a quiet Channel that is not all zeros', async () => {
@@ -172,7 +199,7 @@ describe('a live Meeting', () => {
       const quiet = zeros(10_000)
       for (let i = 0; i < quiet.length; i += 16_000) quiet[i] = 1
 
-      appendInFrames(t.engine, meeting.id, 'microphone', quiet)
+      appendBothInFrames(t.engine, meeting.id, { microphone: quiet, system: quiet })
 
       expect(silentWarnings(t.events)).toEqual([])
     })
@@ -186,8 +213,7 @@ describe('a live Meeting', () => {
         }
       })
       const meeting = await t.engine.startMeeting()
-      appendInFrames(t.engine, meeting.id, 'microphone', tone(2_000))
-      appendInFrames(t.engine, meeting.id, 'system', zeros(3_000))
+      appendBothInFrames(t.engine, meeting.id, { microphone: tone(2_000), system: zeros(3_000) })
 
       await t.engine.stopMeeting(meeting.id)
       await t.waitForStage(meeting.id, 'ready')
@@ -198,6 +224,31 @@ describe('a live Meeting', () => {
         ['Me', 'Alguém me ouve?']
       ])
     })
+  })
+
+  test('places a Channel whose first frame arrives late on the Meeting timeline', async () => {
+    t = await startWithFakeWhisperServer({
+      inferenceByDurationMs: {
+        2_000: transcriptAnswer([{ start: 0.2, end: 1.0, text: 'Começamos?' }]),
+        // The system audio starts 1.5 s into the Meeting: its file starts with 1.5 s of
+        // silence, so its 1 s of audio ends at 2.5 s and its speech keeps its real time.
+        2_500: transcriptAnswer([{ start: 1.6, end: 2.4, text: 'Sim!' }])
+      }
+    })
+    const meeting = await t.engine.startMeeting()
+    appendInFrames(t.engine, meeting.id, 'microphone', tone(1_500))
+    appendInFrames(t.engine, meeting.id, 'system', tone(1_000))
+    appendInFrames(t.engine, meeting.id, 'microphone', tone(500))
+
+    await t.engine.stopMeeting(meeting.id)
+    await t.waitForStage(meeting.id, 'ready')
+
+    const detail = t.engine.getMeeting(meeting.id)
+    expect(detail?.durationMs).toBe(2_500)
+    expect(detail?.finalTranscript.map((s) => [s.startMs, s.speaker, s.text])).toEqual([
+      [200, 'Me', 'Começamos?'],
+      [1_600, 'Others', 'Sim!']
+    ])
   })
 
   test('with no audio at all reaches ready with an empty Final Transcript and no Summary', async () => {

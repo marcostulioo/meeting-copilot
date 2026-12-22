@@ -35,7 +35,7 @@ export function concat(...pieces: Int16Array[]): Int16Array {
   return out
 }
 
-/** Appends `samples` to the Meeting's Channel in ~100 ms frames, as live capture does. */
+/** Appends `samples` to one Channel of the Meeting in ~100 ms frames, as live capture does. */
 export function appendInFrames(
   engine: MeetingEngine,
   meetingId: string,
@@ -44,6 +44,24 @@ export function appendInFrames(
 ): void {
   for (let start = 0; start < samples.length; start += FRAME_SAMPLES) {
     engine.appendAudio(meetingId, channel, samples.subarray(start, start + FRAME_SAMPLES))
+  }
+}
+
+/**
+ * Appends both Channels' audio frame by frame, alternating, as live capture delivers them, so
+ * neither Channel falls behind the other.
+ */
+export function appendBothInFrames(
+  engine: MeetingEngine,
+  meetingId: string,
+  audio: { microphone: Int16Array; system: Int16Array }
+): void {
+  const longest = Math.max(audio.microphone.length, audio.system.length)
+  for (let start = 0; start < longest; start += FRAME_SAMPLES) {
+    for (const channel of ['microphone', 'system'] as const) {
+      const frame = audio[channel].subarray(start, start + FRAME_SAMPLES)
+      if (frame.length > 0) engine.appendAudio(meetingId, channel, frame)
+    }
   }
 }
 

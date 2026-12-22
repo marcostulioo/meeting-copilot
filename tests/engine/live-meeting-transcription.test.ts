@@ -6,7 +6,7 @@ import {
   whisperModel,
   type TestEngine
 } from '../support/engine'
-import { appendInFrames, concat, decodeToPcm, zeros } from '../support/pcm'
+import { appendBothInFrames, concat, decodeToPcm, zeros } from '../support/pcm'
 
 describe.skipIf(!whisperModel)(
   `transcribing a live Meeting with Whisper (${missingModelMessage})`,
@@ -22,13 +22,10 @@ describe.skipIf(!whisperModel)(
       const speech = await decodeToPcm(fixturePath('planning-pt-br.m4a'))
       const gap = zeros(1_000)
       const meeting = await t.engine.startMeeting()
-      appendInFrames(
-        t.engine,
-        meeting.id,
-        'microphone',
-        concat(speech, gap, zeros(speech.length / 16))
-      )
-      appendInFrames(t.engine, meeting.id, 'system', concat(zeros(speech.length / 16), gap, speech))
+      appendBothInFrames(t.engine, meeting.id, {
+        microphone: concat(speech, gap, zeros(speech.length / 16)),
+        system: concat(zeros(speech.length / 16), gap, speech)
+      })
 
       await t.engine.stopMeeting(meeting.id)
       await t.waitForStage(meeting.id, 'ready')

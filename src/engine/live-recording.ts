@@ -2,13 +2,19 @@ import { closeSync, openSync, writeSync } from 'node:fs'
 import type { Channel } from './types'
 
 /** Live audio arrives as 16 kHz mono 16-bit PCM, the format whisper-server expects. */
-export const LIVE_SAMPLE_RATE = 16_000
+const LIVE_SAMPLE_RATE = 16_000
 const BYTES_PER_SAMPLE = 2
 const BYTE_RATE = LIVE_SAMPLE_RATE * BYTES_PER_SAMPLE
 const HEADER_BYTES = 44
 /** How long a Channel may deliver only zeros before the Channel silent warning. */
-export const SILENCE_WARNING_MS = 5_000
+const SILENCE_WARNING_MS = 5_000
 const SILENCE_WARNING_SAMPLES = (SILENCE_WARNING_MS * LIVE_SAMPLE_RATE) / 1000
+/**
+ * How far behind the other Channel a Channel's first frame may be and still count as starting
+ * with the Meeting: frames of the two Channels arrive interleaved with some jitter (~100 ms
+ * frames), which must not shift a Channel's timeline.
+ */
+const LATE_START_TOLERANCE_SAMPLES = LIVE_SAMPLE_RATE
 
 /** A canonical 44-byte WAV header for 16 kHz mono 16-bit PCM with `dataBytes` of audio. */
 function wavHeader(dataBytes: number): Buffer {
@@ -73,12 +79,15 @@ class WavFileWriter {
 }
 
 interface ChannelState {
-  file: WavFileWriter
+  /** Created with the Channel's first frame. */
+  file: WavFileWriter | undefined
+  /** Samples on the Meeting's timeline so far, including the silence a late start is padded with. */
+  samples: number
   /** Whether any sample so far was not zero. */
   hasSound: boolean
   /** Zero samples at the end of what was recorded so far. */
   trailingZeros: number
-  /** Set once the current run of zeros was reported, so it is reported once. */
+  /** Set once the current silent stretch was reported, so it is reported once. */
   warned: boolean
 }
 
@@ -91,12 +100,25 @@ export interface RecordedChannel {
   hasSound: boolean
 }
 
+const CHANNELS: Channel[] = ['microphone', 'system']
+
 /**
- * The audio of a live Meeting while it records: one growing WAV file per Channel (created
- * with the Channel's first frame) and the Channel silent check.
+ * The audio of a live Meeting while it records: one growing WAV file per Channel and the
+ * Channel silent check. Both run on audio time (samples), not the clock, so they don't depend
+ * on when frames happen to arrive.
+ *
+ * Both files share the Meeting's timeline: a Channel's file is created with its first frame
+ * and, when that frame comes more than a second after the other Channel started, padded with
+ * silence up to where the other Channel already is, so a Channel whose capture started late
+ * keeps its speech at the right time when the Channels are merged.
  */
 export class LiveRecording {
-  private readonly channels = new Map<Channel, ChannelState>()
+  private readonly channels = new Map<Channel, ChannelState>(
+    CHANNELS.map((channel) => [
+      channel,
+      { file: undefined, samples: 0, hasSound: false, trailingZeros: 0, warned: false }
+    ])
+  )
 
   constructor(
     private readonly pathOf: (channel: Channel) => string,
@@ -104,18 +126,28 @@ export class LiveRecording {
   ) {}
 
   append(channel: Channel, samples: Int16Array): void {
-    let state = this.channels.get(channel)
-    if (!state) {
-      state = {
-        file: new WavFileWriter(this.pathOf(channel)),
-        hasSound: false,
-        trailingZeros: 0,
-        warned: false
-      }
-      this.channels.set(channel, state)
+    const state = this.channels.get(channel)!
+    if (!state.file) {
+      state.file = new WavFileWriter(this.pathOf(channel))
+      const late = this.furthestSamples()
+      if (late > LATE_START_TOLERANCE_SAMPLES) this.write(state, new Int16Array(late))
     }
-    state.file.append(samples)
+    this.write(state, samples)
+    this.warnSilentChannels()
+  }
 
+  /** Closes the files, which stay on disk, and describes what each Channel recorded. */
+  finish(): RecordedChannel[] {
+    return [...this.channels].flatMap(([channel, { file, hasSound }]) => {
+      if (!file) return []
+      file.close()
+      return [{ channel, path: file.path, durationMs: file.durationMs, hasSound }]
+    })
+  }
+
+  private write(state: ChannelState, samples: Int16Array): void {
+    state.file!.append(samples)
+    state.samples += samples.length
     const lastSound = samples.findLastIndex((sample) => sample !== 0)
     if (lastSound >= 0) {
       state.hasSound = true
@@ -124,22 +156,25 @@ export class LiveRecording {
     } else {
       state.trailingZeros += samples.length
     }
-    if (state.trailingZeros >= SILENCE_WARNING_SAMPLES && !state.warned) {
-      state.warned = true
-      this.onSilent(channel)
-    }
   }
 
-  /** Closes the files, which stay on disk, and describes what each Channel recorded. */
-  finish(): RecordedChannel[] {
-    return [...this.channels].map(([channel, state]) => {
-      state.file.close()
-      return {
-        channel,
-        path: state.file.path,
-        durationMs: state.file.durationMs,
-        hasSound: state.hasSound
+  private furthestSamples(): number {
+    return Math.max(...[...this.channels.values()].map((state) => state.samples))
+  }
+
+  /**
+   * A Channel is silent for as long as it delivered only zeros, plus however far it lags
+   * behind the other Channel (it delivered no frames at all: a capture that ended or never
+   * started).
+   */
+  private warnSilentChannels(): void {
+    const furthest = this.furthestSamples()
+    for (const [channel, state] of this.channels) {
+      const silentSamples = state.trailingZeros + (furthest - state.samples)
+      if (silentSamples >= SILENCE_WARNING_SAMPLES && !state.warned) {
+        state.warned = true
+        this.onSilent(channel)
       }
-    })
+    }
   }
 }
