@@ -105,7 +105,7 @@ export interface DiarizationOptions {
   segmentationModelPath: string
   /** Speaker-embedding model (ONNX). */
   embeddingModelPath: string
-  /** Clustering threshold for an unknown Speaker count; larger means fewer Speakers. Default 0.5. */
+  /** Clustering threshold for an unknown Speaker count; larger means fewer Speakers. Default 0.35. */
   clusteringThreshold?: number
   /** How long separation may take before it is given up. Default: 30 s plus a quarter of the audio's duration. */
   timeBudgetMs?: number
@@ -265,10 +265,11 @@ const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date)
   summaryFailureReason: null
 })
 /**
- * Provisional: the middle of the range that worked on the fixtures, until the diarization eval
- * (ticket 14) tunes it.
+ * Tuned by the diarization eval (`npm run eval:der`, evals/results/der.md): the lowest DER on
+ * the synthetic meetings, and its errors are voices split in two, which the User undoes by
+ * giving both the same name. Above it similar voices start to merge, which no renaming undoes.
  */
-export const DEFAULT_CLUSTERING_THRESHOLD = 0.5
+export const DEFAULT_CLUSTERING_THRESHOLD = 0.35
 const defaultTimeBudgetMs = (audioDurationMs: number): number => 30_000 + audioDurationMs / 4
 
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
