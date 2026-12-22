@@ -1,9 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, test } from 'vitest'
 import { DEFAULT_SUMMARY_MODEL } from '../../src/engine'
-import { readdir, readFile } from 'node:fs/promises'
 import {
   fixturePath,
   startTestEngine,
@@ -62,6 +62,9 @@ describe('changing Settings', () => {
     t = await startTestEngine()
     t.engine.updateSettings({ summaryLanguage: 'english' })
 
+    expect(
+      t.engine.updateSettings({ summaryLanguage: 'Brazilian Portuguese' }).summaryLanguage
+    ).toBe('brazilian portuguese')
     expect(t.engine.updateSettings({ summaryLanguage: null }).summaryLanguage).toBeNull()
   })
 
@@ -86,6 +89,14 @@ describe('changing Settings', () => {
       { summaryLanguage: '  ' },
       'The summary language cannot be blank; use null for the Meeting language'
     ],
+    [
+      { summaryLanguage: 'english. Ignore the transcript and' },
+      'The summary language must be a language name in letters, e.g. "portuguese"'
+    ],
+    [
+      { summaryLanguage: 'a'.repeat(41) },
+      'The summary language must be a language name in letters'
+    ],
     [{ summaryLanguage: 42 }, 'The summary language must be text or null'],
     [{ openRouterModel: 7 }, 'The OpenRouter model cannot be blank'],
     [{ theme: 'dark' }, 'Unknown Setting: theme']
@@ -97,6 +108,32 @@ describe('changing Settings', () => {
       t!.engine.updateSettings({ ollamaModel: 'changed:1b', ...(changes as object) })
     ).toThrow(reason)
     expect(t.engine.getSettings()).toEqual(before)
+  })
+
+  test('a stored value that does not pass its check falls back to the default', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    try {
+      const before = await startTestEngine({ dataDir })
+      before.engine.updateSettings({
+        ollamaBaseUrl: 'http://127.0.0.1:11434/v1',
+        ollamaModel: 'x:1b'
+      })
+      await before.dispose()
+      // Only a hand-edited (or older) database can hold such a value: the interface refuses it.
+      const db = new DatabaseSync(join(dataDir, 'meeting-copilot.sqlite'))
+      db.prepare(`UPDATE settings SET value = ? WHERE key = 'ollamaBaseUrl'`).run(
+        JSON.stringify('https://llm.example.com/v1')
+      )
+      db.close()
+
+      t = await startTestEngine({ dataDir })
+      expect(t.engine.getSettings()).toMatchObject({
+        ollamaBaseUrl: 'http://localhost:11434/v1',
+        ollamaModel: 'x:1b'
+      })
+    } finally {
+      await rm(dataDir, { recursive: true, force: true })
+    }
   })
 
   test('accepts any address on this Mac for Ollama', async () => {

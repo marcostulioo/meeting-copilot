@@ -7,6 +7,9 @@ const errorText = (error: unknown): string =>
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
 const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'italian']
 
+/** What the form edits: everything but the API key status, which the engine would refuse. */
+const editableSettings = ({ openRouterApiKey: _, ...settings }: SettingsState): Settings => settings
+
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The Settings window: summary provider and model, OpenRouter API key and summary language. */
@@ -36,7 +39,7 @@ function SummarySettings({
   onSaved(settings: SettingsState): void
 }): React.JSX.Element {
   const api = window.meetingCopilot
-  const [draft, setDraft] = useState<Settings>(settings)
+  const [draft, setDraft] = useState<Settings>(() => editableSettings(settings))
   const [status, setStatus] = useState<{ saved: boolean; error: string | null }>({
     saved: false,
     error: null
@@ -50,14 +53,8 @@ function SummarySettings({
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()
     try {
-      const saved = await api.updateSettings({
-        summaryProvider: draft.summaryProvider,
-        openRouterModel: draft.openRouterModel,
-        ollamaBaseUrl: draft.ollamaBaseUrl,
-        ollamaModel: draft.ollamaModel,
-        summaryLanguage: draft.summaryLanguage
-      })
-      setDraft(saved)
+      const saved = await api.updateSettings(draft)
+      setDraft(editableSettings(saved))
       onSaved(saved)
       setStatus({ saved: true, error: null })
     } catch (error) {

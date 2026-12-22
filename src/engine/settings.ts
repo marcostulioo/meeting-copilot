@@ -10,16 +10,8 @@ export const DEFAULT_SETTINGS: Settings = {
   summaryLanguage: null
 }
 
-/** Stored values over the defaults; a value stored by an older version is ignored if unknown. */
-export function settingsFrom(stored: Record<string, unknown>): Settings {
-  const settings: Settings = { ...DEFAULT_SETTINGS }
-  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-    if (key in stored) Object.assign(settings, { [key]: stored[key] })
-  }
-  return settings
-}
-
-const nonBlank =
+/** Trims `value` and throws "<what> cannot be blank" when nothing is left (or it is not text). */
+export const nonBlank =
   (what: string) =>
   (value: unknown): string => {
     const text = typeof value === 'string' ? value.trim() : ''
@@ -61,6 +53,10 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     if (language === '') {
       throw new Error('The summary language cannot be blank; use null for the Meeting language')
     }
+    // It goes into the summary prompt, so only a short name made of words is accepted.
+    if (language.length > 40 || !/^[a-z]+( [a-z]+)*$/.test(language)) {
+      throw new Error('The summary language must be a language name in letters, e.g. "portuguese"')
+    }
     return language
   }
 }
@@ -73,4 +69,21 @@ export function validateSettingsChange(changes: Record<string, unknown>): Partia
     valid[key] = validators[key as keyof Settings](value)
   }
   return valid as Partial<Settings>
+}
+
+/**
+ * Stored values over the defaults. Each is checked again, so a key an older version stored or a
+ * value that no longer passes its check falls back to the default instead of reaching a provider.
+ */
+export function settingsFrom(stored: Record<string, unknown>): Settings {
+  const settings: Settings = { ...DEFAULT_SETTINGS }
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    if (!(key in stored)) continue
+    try {
+      Object.assign(settings, { [key]: validators[key](stored[key]) })
+    } catch {
+      // Keep the default.
+    }
+  }
+  return settings
 }

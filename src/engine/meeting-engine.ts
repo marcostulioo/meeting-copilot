@@ -5,7 +5,7 @@ import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import { LiveRecording, type RecordedChannel } from './live-recording'
-import { settingsFrom, validateSettingsChange } from './settings'
+import { nonBlank, settingsFrom, validateSettingsChange } from './settings'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
@@ -224,7 +224,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const now = options.clock ?? (() => new Date())
   const summaryOptions = options.summary ?? {}
 
-  const getSettings = (): SettingsState => ({
+  const currentSettings = (): SettingsState => ({
     ...settingsFrom(store.getAllSettings()),
     openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
       ? 'saved'
@@ -250,7 +250,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   /** The provider the current Settings point at, built for each Summary so changes apply at once. */
   async function currentSummaryConfig(): Promise<SummaryProviderConfig> {
-    const settings = getSettings()
+    const settings = currentSettings()
     const request = { timeoutMs: summaryOptions.timeoutMs, language: settings.summaryLanguage }
     if (settings.summaryProvider === 'ollama') {
       return {
@@ -601,19 +601,18 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     getSettings() {
       assertOpen()
-      return getSettings()
+      return currentSettings()
     },
 
     updateSettings(changes) {
       assertOpen()
       store.saveSettings(validateSettingsChange(changes))
-      return getSettings()
+      return currentSettings()
     },
 
     async saveOpenRouterApiKey(key) {
       assertOpen()
-      const trimmed = typeof key === 'string' ? key.trim() : ''
-      if (trimmed === '') throw new Error('The OpenRouter API key cannot be blank')
+      const trimmed = nonBlank('The OpenRouter API key')(key)
       const encryptor = options.secretEncryptor
       if (!encryptor || !(await encryptor.isAvailable())) {
         throw new Error(
@@ -624,13 +623,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const encrypted = await encryptor.encrypt(trimmed)
       assertOpen()
       store.saveSecret(OPENROUTER_API_KEY, encrypted)
-      return getSettings()
+      return currentSettings()
     },
 
     removeOpenRouterApiKey() {
       assertOpen()
       store.deleteSecret(OPENROUTER_API_KEY)
-      return getSettings()
+      return currentSettings()
     },
 
     subscribe(listener) {
