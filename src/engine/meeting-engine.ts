@@ -372,11 +372,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const channelAudioPath = (meetingId: string, channel: Channel): string =>
     join(audioDir, `${meetingId}.${channel}.wav`)
 
+  /** Where an imported file is decoded to, for whisper-server, while it is transcribed. */
+  const decodedImportPath = (meetingId: string): string => join(tmpDir, `${meetingId}.wav`)
+
   /** Every audio file the engine may hold for a Meeting. */
   const audioFilesOf = (meetingId: string): string[] => [
-    join(tmpDir, `${meetingId}.wav`),
-    channelAudioPath(meetingId, 'microphone'),
-    channelAudioPath(meetingId, 'system')
+    decodedImportPath(meetingId),
+    ...CHANNELS.map((channel) => channelAudioPath(meetingId, channel))
   ]
 
   const deleteAudioOf = async (meetingId: string): Promise<void> => {
@@ -572,7 +574,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
-    const [wavPath] = audioFilesOf(meetingId)
+    const wavPath = decodedImportPath(meetingId)
     let transcription: Transcription
     try {
       let audioDurationMs: number
@@ -634,6 +636,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         if (store.getFinalTranscript(meeting.id).length > 0) {
           store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
           store.setStage(meeting.id, 'ready', null)
+          // The quit may have come between storing the Final Transcript and deleting the audio.
+          removeLeftoverAudio(meeting.id)
         } else if (meeting.source === 'live') {
           interrupt(meeting.id, 'Meeting Copilot quit before the Final Transcript finished')
         } else {
@@ -643,8 +647,19 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
             'Meeting Copilot quit before the Final Transcript finished. Import the file again.'
           )
           // The decoded copy of the imported file, which the quit left behind.
-          rmSync(audioFilesOf(meeting.id)[0], { force: true })
+          removeLeftoverAudio(meeting.id)
         }
+      }
+    }
+  }
+
+  /** Audio no longer needed; a file that cannot be removed must not keep the app from starting. */
+  function removeLeftoverAudio(meetingId: string): void {
+    for (const path of audioFilesOf(meetingId)) {
+      try {
+        rmSync(path, { force: true })
+      } catch (error) {
+        console.error('Could not delete leftover audio', path, error)
       }
     }
   }
