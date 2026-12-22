@@ -10,8 +10,9 @@ export interface SpeakerTurn {
 
 /** The one request a Speaker separation process gets. */
 export interface DiarizationRequest {
-  /** A 16 kHz mono 16-bit WAV file. */
+  /** A 16 kHz mono 16-bit WAV file, and where its samples are (the engine reads the header). */
   wavPath: string
+  samples: { byteOffset: number; byteLength: number; sampleRate: number }
   segmentationModelPath: string
   embeddingModelPath: string
   /** Clustering threshold: the Speaker count is unknown; larger means fewer Speakers. */

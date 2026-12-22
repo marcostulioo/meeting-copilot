@@ -3,7 +3,7 @@
 // the voice embeddings computed from the audio live only in this process's memory and are
 // never written anywhere (ADR 0004). A crash here never takes the app down.
 //
-// Keep this file thin and self-contained: it runs straight from source in tests (Node strips
+// Keep this file thin (the engine parses the WAV header) and self-contained: it runs straight from source in tests (Node strips
 // the types), so it imports only Node built-ins, sherpa-onnx and types.
 import { readFileSync } from 'node:fs'
 import sherpa from 'sherpa-onnx-node'
@@ -26,25 +26,14 @@ function reply(message: DiarizationReply): void {
   else process.send?.(message)
 }
 
-/** The samples of a 16-bit PCM WAV as floats in [-1, 1]. sherpa-onnx's own reader rejects afconvert's header. */
-function readSamples(wavPath: string, sampleRate: number): Float32Array {
+/** The WAV's 16-bit samples as floats in [-1, 1]; the engine found where they are. */
+function readSamples({ wavPath, samples }: DiarizationRequest): Float32Array {
   const wav = readFileSync(wavPath)
-  let rate = 0
-  for (let position = 12; position + 8 <= wav.length;) {
-    const id = wav.toString('ascii', position, position + 4)
-    const size = wav.readUInt32LE(position + 4)
-    if (id === 'fmt ') rate = wav.readUInt32LE(position + 12)
-    if (id === 'data') {
-      if (rate !== sampleRate) throw new Error(`Expected ${sampleRate} Hz audio, got ${rate} Hz`)
-      const samples = new Float32Array(Math.floor(Math.min(size, wav.length - position - 8) / 2))
-      for (let i = 0; i < samples.length; i++) {
-        samples[i] = wav.readInt16LE(position + 8 + 2 * i) / 32768
-      }
-      return samples
-    }
-    position += 8 + size + (size % 2)
+  const floats = new Float32Array(Math.floor(samples.byteLength / 2))
+  for (let i = 0; i < floats.length; i++) {
+    floats[i] = wav.readInt16LE(samples.byteOffset + 2 * i) / 32768
   }
-  throw new Error('The WAV file has no audio data')
+  return floats
 }
 
 onRequest((request) => {
@@ -57,7 +46,12 @@ onRequest((request) => {
       embedding: { model: request.embeddingModelPath, numThreads: request.numThreads },
       clustering: { threshold: request.threshold }
     })
-    const samples = readSamples(request.wavPath, diarization.sampleRate)
+    if (diarization.sampleRate !== request.samples.sampleRate) {
+      throw new Error(
+        `Expected ${diarization.sampleRate} Hz audio, got ${request.samples.sampleRate} Hz`
+      )
+    }
+    const samples = readSamples(request)
     const turns = diarization.process(samples).map((turn) => ({
       startMs: Math.round(turn.start * 1000),
       endMs: Math.round(turn.end * 1000),

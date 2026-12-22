@@ -1,5 +1,4 @@
 import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail } from '../../src/engine'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'

@@ -26,8 +26,19 @@ export class AfconvertDecoder implements AudioDecoder {
   }
 }
 
-/** Reads a WAV file's duration from its `fmt ` and `data` chunks. */
-export async function readWavDurationMs(path: string): Promise<number> {
+/** Where a PCM WAV file keeps its samples, and their format. */
+export interface WavLayout {
+  sampleRate: number
+  channels: number
+  bitsPerSample: number
+  byteRate: number
+  /** Byte offset of the first sample (the start of the `data` chunk's payload). */
+  dataOffset: number
+  dataBytes: number
+}
+
+/** Reads a WAV file's format and where its samples are, from its `fmt ` and `data` chunks. */
+export async function readWavLayout(path: string): Promise<WavLayout> {
   const file = await open(path, 'r')
   try {
     const header = Buffer.alloc(12)
@@ -36,7 +47,7 @@ export async function readWavDurationMs(path: string): Promise<number> {
       throw new Error('Not a WAV file')
     }
 
-    let byteRate = 0
+    let format: Omit<WavLayout, 'dataOffset' | 'dataBytes'> | undefined
     let position = 12
     const chunkHeader = Buffer.alloc(8)
     for (;;) {
@@ -45,16 +56,27 @@ export async function readWavDurationMs(path: string): Promise<number> {
       const id = chunkHeader.toString('ascii', 0, 4)
       const size = chunkHeader.readUInt32LE(4)
       if (id === 'fmt ') {
-        const fmt = Buffer.alloc(12)
-        await file.read(fmt, 0, 12, position + 8)
-        byteRate = fmt.readUInt32LE(8)
+        const fmt = Buffer.alloc(16)
+        await file.read(fmt, 0, 16, position + 8)
+        format = {
+          channels: fmt.readUInt16LE(2),
+          sampleRate: fmt.readUInt32LE(4),
+          byteRate: fmt.readUInt32LE(8),
+          bitsPerSample: fmt.readUInt16LE(14)
+        }
       } else if (id === 'data') {
-        if (!byteRate) throw new Error('WAV data chunk comes before its format')
-        return Math.round((size / byteRate) * 1000)
+        if (!format) throw new Error('WAV data chunk comes before its format')
+        return { ...format, dataOffset: position + 8, dataBytes: size }
       }
       position += 8 + size + (size % 2)
     }
   } finally {
     await file.close()
   }
+}
+
+/** Reads a WAV file's duration from its `fmt ` and `data` chunks. */
+export async function readWavDurationMs(path: string): Promise<number> {
+  const { dataBytes, byteRate } = await readWavLayout(path)
+  return Math.round((dataBytes / byteRate) * 1000)
 }
