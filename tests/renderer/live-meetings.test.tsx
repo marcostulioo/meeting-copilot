@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
+import type { Segment } from '../../src/engine/types'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
 
@@ -104,6 +105,46 @@ describe('live Meetings in the history window', () => {
     expect(segment.getByText('Others')).toBeInTheDocument()
     expect(
       within(screen.getByRole('button', { name: /Untitled Meeting/ })).getByText(/1:23/)
+    ).toBeInTheDocument()
+  })
+
+  test('offers to rename the voices of the other side, "Others" included, but not "Me"', async () => {
+    const segment = (id: number, speaker: string, text: string): Segment => ({
+      id,
+      channel: speaker === 'Me' ? 'microphone' : 'system',
+      speaker,
+      startMs: id * 2_000,
+      endMs: id * 2_000 + 1_500,
+      text
+    })
+    api.save(
+      aMeeting({
+        source: 'live',
+        title: 'Client call',
+        finalTranscript: [
+          segment(1, 'Speaker 1', 'Oi, tudo bem?'),
+          segment(2, 'Me', 'Tudo ótimo.'),
+          segment(3, 'Others', 'Pode ser.')
+        ]
+      })
+    )
+    render(<HistoryWindow />)
+    await userEvent.click(await screen.findByRole('button', { name: /Client call/ }))
+
+    const speakers = await screen.findByRole('region', { name: 'Speakers' })
+    expect(within(speakers).getByRole('button', { name: 'Rename Speaker 1' })).toBeInTheDocument()
+    expect(within(speakers).queryByRole('button', { name: 'Rename Me' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(speakers).getByRole('button', { name: 'Rename Others' }))
+    const input = screen.getByRole('textbox', { name: 'Name for Others' })
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Ana')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const theirs = within((await screen.findByText('Pode ser.')).closest('li')!)
+    expect(await theirs.findByText('Ana')).toBeInTheDocument()
+    expect(
+      within(screen.getByText('Tudo ótimo.').closest('li')!).getByText('Me')
     ).toBeInTheDocument()
   })
 })

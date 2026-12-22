@@ -319,11 +319,14 @@ let count = 0
 
 /**
  * A Meeting with sensible defaults; override what the test cares about. Unless given, its
- * Speakers are the ones its Final Transcript names, unrenamed.
+ * Speakers are the ones its Final Transcript names, unrenamed, except "Me", which the engine
+ * never lists (the User is not renamed).
  */
 export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail {
   count++
-  const named = (overrides.finalTranscript ?? []).flatMap((s) => (s.speaker ? [s.speaker] : []))
+  const named = (overrides.finalTranscript ?? []).flatMap((s) =>
+    s.speaker && s.speaker !== 'Me' ? [s.speaker] : []
+  )
   return {
     speakers: [...new Set(named)].map((label) => ({ label, name: label })),
     id: `meeting-${count}`,

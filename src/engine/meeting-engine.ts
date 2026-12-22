@@ -245,8 +245,11 @@ const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
   system: { speaker: 'Others', rank: 1 }
 }
 
-/** Speakers known from the Channel, not told apart by voice, so they are not renamed. */
-const channelSpeakers = new Set(Object.values(liveChannels).map((c) => c.speaker))
+/**
+ * The User, known from the microphone Channel: never renamed. "Others" is: when its voices
+ * could not be told apart, the User often still knows who it is (e.g. a one-on-one call).
+ */
+const ME = liveChannels.microphone.speaker
 
 /** A new Meeting, as stored before any of its work is done. */
 const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
@@ -385,9 +388,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     await Promise.all(audioFilesOf(meetingId).map((path) => rm(path, { force: true })))
   }
 
-  /** The voices Speaker separation told apart in the Meeting, with the names the User gave them. */
+  /**
+   * The Meeting's Speakers the User can name: the voices Speaker separation told apart and
+   * "Others", with the names the User gave them. Never "Me".
+   */
   const speakersOf = (id: string): Speaker[] =>
-    store.getSpeakers(id).filter((speaker) => !channelSpeakers.has(speaker.label))
+    store.getSpeakers(id).filter((speaker) => speaker.label !== ME)
 
   const getMeeting = (id: string): MeetingDetail | undefined => {
     const meeting = store.getMeeting(id)
