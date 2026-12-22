@@ -418,16 +418,6 @@ h3 {
   margin: 0;
 }
 
-.sidebar-footer {
-  margin-top: auto;
-  position: sticky;
-  bottom: 0;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-  padding: 10px 16px;
-  font-size: 12px;
-}
-
 .auto-export label {
   display: flex;
   align-items: center;
@@ -530,7 +520,7 @@ h3 {
   font-size: 12px;
 }
 
-.settings input:not([type='radio']),
+.settings input:not([type='radio'], [type='checkbox']),
 .settings select {
   font: inherit;
   font-size: 14px;

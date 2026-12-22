@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail, Summary } from '../../src/engine/types'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
+import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
 
 let api: FakeMeetingCopilotApi
@@ -120,12 +121,12 @@ describe('copying a Meeting', () => {
   })
 })
 
-describe('the auto-export control', () => {
+describe('the auto-export control in the Settings window', () => {
   const checkbox = (): HTMLElement =>
     screen.getByRole('checkbox', { name: 'Export each Meeting after its Summary' })
 
   test('starts off with no folder', async () => {
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
 
     expect(await screen.findByRole('checkbox', { name: /Export each Meeting/ })).not.toBeChecked()
     expect(screen.queryByText(/Exporting to/)).not.toBeInTheDocument()
@@ -133,14 +134,14 @@ describe('the auto-export control', () => {
 
   test('shows the saved setting', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
 
     await screen.findByText('Exporting to /Users/me/Vault')
     expect(checkbox()).toBeChecked()
   })
 
   test('asks for a folder the first time it is turned on', async () => {
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     api.folderPickerWillReturn('/Users/me/Vault')
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /Export each Meeting/ }))
@@ -151,7 +152,7 @@ describe('the auto-export control', () => {
   })
 
   test('stays off when the User cancels the folder picker', async () => {
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     api.folderPickerWillReturn(null)
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /Export each Meeting/ }))
@@ -162,7 +163,7 @@ describe('the auto-export control', () => {
 
   test('turns off and on again keeping the folder', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     await screen.findByText('Exporting to /Users/me/Vault')
 
     await userEvent.click(checkbox())
@@ -178,7 +179,7 @@ describe('the auto-export control', () => {
 
   test('lets the User change the folder', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     await screen.findByText('Exporting to /Users/me/Vault')
     api.folderPickerWillReturn('/Users/me/Obsidian')
 
@@ -190,7 +191,7 @@ describe('the auto-export control', () => {
 
   test('keeps the folder when the User cancels changing it', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     await screen.findByText('Exporting to /Users/me/Vault')
     api.folderPickerWillReturn(null)
 
@@ -201,7 +202,7 @@ describe('the auto-export control', () => {
   })
 
   test('shows why the setting could not be saved', async () => {
-    render(<HistoryWindow />)
+    render(<SettingsWindow />)
     api.folderPickerWillReturn('relative/folder')
     api.exportSettingsWillThrow(new Error('The export folder must be an absolute path'))
 
@@ -211,6 +212,15 @@ describe('the auto-export control', () => {
     expect(checkbox()).not.toBeChecked()
   })
 
+  test('is no longer in the history window', async () => {
+    render(<HistoryWindow />)
+    await screen.findByRole('button', { name: 'Settings…' })
+
+    expect(screen.queryByRole('checkbox', { name: /Export each Meeting/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('auto-export failures in the history window', () => {
   test('reports a Meeting that could not be exported automatically', async () => {
     api.save(aMeeting({ id: 'retro', title: 'Retro' }))
     render(<HistoryWindow />)

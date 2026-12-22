@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
-import { AutoExportSetting } from './AutoExportSetting'
 import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
 
@@ -178,9 +177,6 @@ export function HistoryWindow(): React.JSX.Element {
             ))}
           </ul>
         )}
-        <footer className="sidebar-footer">
-          <AutoExportSetting />
-        </footer>
       </aside>
       <main className="detail">
         {detail ? (

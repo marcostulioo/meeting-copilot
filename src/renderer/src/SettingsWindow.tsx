@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
-
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
+import { AutoExportSetting } from './AutoExportSetting'
+import { errorText } from './format'
 
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
 const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'italian']
@@ -12,7 +11,10 @@ const editableSettings = ({ openRouterApiKey: _, ...settings }: SettingsState): 
 
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** The Settings window: summary provider and model, OpenRouter API key and summary language. */
+/**
+ * The Settings window: summary provider and model, OpenRouter API key, summary language and
+ * auto-export.
+ */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
   const [settings, setSettings] = useState<SettingsState | null>(null)
@@ -142,6 +144,12 @@ function SummarySettings({
             ))}
           </select>
         </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Export</legend>
+        <AutoExportSetting />
+        <p className="hint">Saved as soon as you change it.</p>
       </fieldset>
 
       <div className="settings-actions">
