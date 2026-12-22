@@ -4,7 +4,7 @@ A local-first, bot-free meeting assistant for macOS. It captures your meetings o
 
 Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
 
-> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. You can also search every Meeting's title and transcript, and delete a Meeting with everything produced from it. Live recording, the floating transcript window and Speaker separation are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
+> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. You can also search every Meeting's title and transcript, export a Meeting to Markdown (by hand or automatically to a folder such as an Obsidian vault after each Summary), copy its Summary or transcript, and delete a Meeting with everything produced from it. Live recording, the floating transcript window and Speaker separation are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
 
 ## Demo
 
@@ -15,6 +15,42 @@ Once summarized, the Meeting gets a generated title (click **Edit title** to cha
 ![History window showing an imported Meeting and its Final Transcript](docs/images/history-window.png)
 
 Type in the search box to find Meetings by title or by what was said: accents and case don't matter and results show while you type, with the matched words highlighted. Clicking a result opens the Meeting scrolled to the matching Segment, highlighted. **Delete…** in a Meeting asks for confirmation, then removes the Meeting, its transcript, its search entries and any audio still on disk.
+
+**Export…** saves the Meeting as a Markdown file (the name comes from its date and title, e.g. `2026-12-20 1530 Lançamento da versão nova.md`); **Copy Summary** and **Copy transcript** put that part on the clipboard as Markdown, ready to paste into a chat or an email. At the bottom of the sidebar, **Export each Meeting after its Summary** asks for a folder the first time and from then on writes every Meeting there as soon as its Summary is ready (and again when it is regenerated). If the folder is gone, the sidebar says so and the Meeting is still ready. This control moves to the Settings window in a later ticket.
+
+An exported Meeting looks like this (Speakers and User Notes appear once Meetings have them):
+
+```markdown
+# Lançamento da versão nova
+
+- **Date:** 2026-12-20 15:30
+- **Duration:** 0:08
+- **Speakers:** Me, Speaker 1
+
+## Summary
+
+### Decisions
+
+- Lançar a versão nova na sexta (0:02)
+
+### Action Items
+
+- [ ] Preparar o release notes (owner: Ana, due: quinta) (0:04)
+
+### Open Questions
+
+- O suporte estará pronto? (0:06)
+
+## User Notes
+
+Ask about the support schedule.
+
+## Final Transcript
+
+**[0:00] Me:** Bom dia, vamos falar do lançamento.
+
+**[0:02] Speaker 1:** Decidimos lançar a versão nova na sexta.
+```
 
 More screenshots and GIFs will come with live recording.
 
@@ -53,18 +89,23 @@ flowchart LR
       SC[whisper-server sidecar<br/>lifecycle]
       ST[(SQLite store<br/>node:sqlite)]
       SP[Summary provider<br/>OpenAI-compatible]
+      MD[Markdown export<br/>pure renderer]
     end
+    DLG[Save dialog<br/>clipboard]
   end
   WS[[whisper-server<br/>child process]]
   OR[(OpenRouter<br/>ZDR endpoints)]
   OL[(Ollama<br/>offline mode)]
 
-  HW -- "preload: list / get / search / delete / import /<br/>rename / regenerate Summary" --> IPC
+  HW -- "preload: list / get / search / delete / import /<br/>rename / regenerate Summary / export / copy /<br/>export settings" --> IPC
   IPC -- commands & queries --> ME
   ME -- events --> IPC -- "engine:event" --> HW
   ME --> DEC
   ME --> TR --> SC -- "HTTP POST /inference<br/>localhost" --> WS
   ME --> ST
+  ME --> MD
+  IPC --> DLG
+  ME -- "auto-export .md" --> FS[(Export folder<br/>e.g. Obsidian vault)]
   ME --> SP -- "HTTPS: transcript text only<br/>JSON Schema Summary" --> OR
   SP -. "or localhost" .-> OL
 ```
@@ -77,7 +118,10 @@ flowchart LR
 - `renameMeeting(id, title)` sets a Meeting's title (trimmed, never blank); search follows it, and later Summaries keep it instead of the generated one.
 - `regenerateSummary(id)` summarizes a ready Meeting again (the retry after "Summary failed").
 - `deleteMeeting(id)` deletes the Meeting and everything produced from it (Final Transcript, Summary, search entries, audio files) and emits `meeting-deleted`.
-- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `summarizing`, `ready`, `failed` with a reason), `meeting-deleted`, plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
+- `exportMarkdown(id)` renders the Meeting as Markdown (title, date, duration, Speakers, Summary with the timestamps of each item's evidence, User Notes when present, Final Transcript with Speaker labels) plus a macOS-safe file name from its date and title; `exportMeeting(id, filePath)` writes it to a file.
+- `meetingText(id, 'summary' | 'transcript')` returns just the Summary or the Final Transcript as Markdown, for the clipboard.
+- `getExportSettings()` / `setExportSettings({ autoExport, folder })` read and persist auto-export (off by default; turning it on needs an absolute folder). While on, every Summary writes the Meeting's Markdown to the folder before the Meeting is announced ready.
+- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `summarizing`, `ready`, `failed` with a reason), `meeting-deleted`, `meeting-exported` / `meeting-export-failed` (auto-export), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
 - `close()` stops the sidecar, aborts a pending Summary request, lets in-flight work settle and closes the database.
 
 **Summary pipeline**: after the Final Transcript the Meeting moves to _summarizing_. The engine sends the transcript (each Segment as `#<id> [hh:mm:ss] <Speaker>: <text>`) and asks for this JSON Schema:
@@ -168,8 +212,8 @@ npm run test:coverage  # run once with coverage; fails below the thresholds
 
 The suite is split into two [Vitest projects](https://vitest.dev/guide/projects):
 
-- **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search, deletion and Summary tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run. Summaries are tested against a **fake OpenAI-compatible HTTP server** (`tests/support/fake-llm-server.ts`, real local HTTP, no module mocks) standing in for OpenRouter and Ollama: tests assert that every request carries the zero-data-retention routing and the JSON Schema, and simulate HTTP errors, timeouts, invalid JSON, schema violations and unknown evidence Segment IDs, plus the retry. No test calls a real provider.
-- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, deletion with confirmation, the Summary with its evidence links, "Summary failed" with its retry, and title editing.
+- **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search, deletion, Summary and export tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run. Summaries are tested against a **fake OpenAI-compatible HTTP server** (`tests/support/fake-llm-server.ts`, real local HTTP, no module mocks) standing in for OpenRouter and Ollama: tests assert that every request carries the zero-data-retention routing and the JSON Schema, and simulate HTTP errors, timeouts, invalid JSON, schema violations and unknown evidence Segment IDs, plus the retry. No test calls a real provider. Export tests give the engine a fixed clock so the Markdown of a known Meeting is asserted line by line, and auto-export writes to a temp folder.
+- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, deletion with confirmation, the Summary with its evidence links, "Summary failed" with its retry, title editing, export and copy with their feedback, and the auto-export toggle and folder.
 
 **Coverage gate.** `npm run test:coverage` fails when coverage drops below these thresholds (set in `vitest.config.mts`, never lowered to land a change):
 
@@ -203,9 +247,13 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **Validation in the engine, not only in the schema.** Strict structured outputs differ across providers (keywords like `minItems` are not supported everywhere), so the schema stays in the common subset and the engine checks the rest: at least one evidence Segment per item and no IDs outside the Meeting. A Summary that cites a Segment that doesn't exist is rejected whole instead of shown with a broken link. The trade-off is that one sloppy item fails the whole Summary; the retry and the evals (ticket 13) are what keep that in check.
 - **Provisional default model: `deepseek/deepseek-v4.1-flash`.** Picked from OpenRouter's public listings (`/api/v1/models` and `/api/v1/endpoints/zdr`) as an open-weight model (weights on Hugging Face) served by the most zero-data-retention endpoints that support structured outputs (28 at the time), at about $0.13 / $0.59 per million input/output tokens. The summary eval (ticket 13) will replace it with a measured choice.
 - **The Summary is stored as JSON in one row per Meeting**, alongside provider, model and timestamp. The items are read as a whole and never queried on their own, so a normalized table would add joins for nothing. The model stored is the one the provider reports having used (for example a dated snapshot), not just the one requested.
+- **Markdown rendering is a pure engine function.** `renderMeetingMarkdown(meeting)` has no I/O, so the format is tested with hand-built Meetings (Speakers, User Notes, hour-long timestamps, odd titles) and reused for the file, the clipboard and auto-export. The main process only shows the save dialog and writes to the clipboard. Action Items are Markdown task items (`- [ ]`) so they work as checkboxes in Obsidian; evidence is cited as timestamps (`(0:04, 0:14)`) rather than links, which read well anywhere the text is pasted.
+- **File names from date, time and title.** `2026-12-20 1530 Title.md` sorts by date in Finder and keeps two same-titled Meetings on one day apart. `/` and `:` (which Finder shows as each other), control characters and leading dots are replaced or dropped, and long titles are cut at 100 characters. Two Meetings with the same title in the same minute would still share a name; a regenerated Summary overwrites its own file, but a renamed Meeting leaves its old file behind.
+- **Auto-export never fails a Meeting.** It runs after the Summary is stored and before the Meeting is announced ready, so "ready" means the file is there. A missing folder (say, an unmounted drive) is reported with a `meeting-export-failed` event, not by creating the folder, which could silently write to the wrong disk.
+- **Settings stored in SQLite.** A small key/value `settings` table (one JSON value per key) holds the auto-export setting next to the data it applies to, with no extra settings file. The engine owns it, so the Settings window only reads and writes it through the engine.
 - **The User's title wins.** Once the User edits a title, a later Summary keeps it instead of overwriting it with a generated one.
 
-**Next:** live recording from the menu bar, the Provisional Transcript window, User Notes (searchable, and used as Summary context), export and Speaker separation (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
+**Next:** live recording from the menu bar, the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), Speaker separation and a Settings window (which takes over the auto-export control) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
 
 ## Privacy
 
