@@ -1,5 +1,9 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import type { TestEngine } from '../support/engine'
+import { startTestEngine, type TestEngine } from '../support/engine'
 import { importReady, startWithTranscripts } from '../support/fake-whisper'
 
 let t: TestEngine | undefined
@@ -196,5 +200,45 @@ describe('searching Meetings', () => {
 
       expect(() => t!.engine.renameMeeting('no-such-meeting', 'Planning')).toThrow(/not found/)
     })
+  })
+
+  test('finds Meetings saved before search existed', async () => {
+    // A database as the first released schema (version 1) left it, before the search index.
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    const db = new DatabaseSync(join(dataDir, 'meeting-copilot.sqlite'))
+    db.exec(`
+      CREATE TABLE meetings (
+        id TEXT PRIMARY KEY, source TEXT NOT NULL, stage TEXT NOT NULL, failure_reason TEXT,
+        title TEXT, created_at TEXT NOT NULL, duration_ms INTEGER, main_language TEXT
+      );
+      CREATE TABLE segments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, channel TEXT, speaker TEXT,
+        start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, text TEXT NOT NULL
+      );
+      INSERT INTO meetings VALUES
+        ('old', 'imported', 'ready', NULL, 'Kickoff do projeto', '2026-01-01T10:00:00.000Z', 5000, 'portuguese');
+      INSERT INTO segments (meeting_id, kind, start_ms, end_ms, text) VALUES
+        ('old', 'final', 1000, 4000, 'Vamos definir o escopo.'),
+        ('old', 'provisional', 1000, 4000, 'Vamos definir o esco');
+      PRAGMA user_version = 1;
+    `)
+    db.close()
+    try {
+      t = await startTestEngine({ dataDir, ownsDataDir: true })
+
+      expect(t.engine.searchMeetings('kickoff')).toMatchObject([
+        { meetingId: 'old', match: { source: 'title' } }
+      ])
+      expect(t.engine.searchMeetings('escopo')).toMatchObject([
+        { meetingId: 'old', match: { source: 'segment', startMs: 1000 } }
+      ])
+      // Provisional Segments are replaced by the Final Transcript, so they are not searched.
+      expect(t.engine.searchMeetings('esco')).toHaveLength(1)
+    } catch (error) {
+      await rm(dataDir, { recursive: true, force: true })
+      throw error
+    }
   })
 })
