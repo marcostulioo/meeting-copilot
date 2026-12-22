@@ -30,3 +30,12 @@ test('keeps notifying the other listeners when one of them throws', async () => 
     stage: 'transcribing'
   })
 })
+
+test('refuses searches, renames and deletions once closed', async () => {
+  t = await startTestEngine()
+  await t.engine.close()
+
+  expect(() => t.engine.searchMeetings('orçamento')).toThrow(/engine has been closed/)
+  expect(() => t.engine.renameMeeting('any', 'Planning')).toThrow(/engine has been closed/)
+  await expect(t.engine.deleteMeeting('any')).rejects.toThrow(/engine has been closed/)
+})

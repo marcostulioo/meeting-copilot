@@ -46,7 +46,7 @@ export interface MeetingEngine {
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
   searchMeetings(query: string): SearchHit[]
-  /** Sets the Meeting's title; search follows the new title. Throws for an unknown Meeting. */
+  /** Sets the Meeting's title, trimmed; search follows it. Throws for a blank title or an unknown Meeting. */
   renameMeeting(id: string, title: string): void
   /**
    * Deletes the Meeting and everything produced from it: Final Transcript, search entries
@@ -104,6 +104,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** The User may delete a Meeting while its Final Transcript is being produced. */
   const isDeleted = (meetingId: string): boolean => store.getMeeting(meetingId) === undefined
 
+  const assertOpen = (): void => {
+    if (closed) throw new Error('The Meeting engine has been closed')
+  }
+
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
     const [wavPath] = audioFilesOf(meetingId)
     try {
@@ -133,7 +137,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   return {
     async importFile(filePath) {
-      if (closed) throw new Error('The Meeting engine has been closed')
+      assertOpen()
       const extension = extname(filePath).toLowerCase()
       if (!(IMPORTABLE_EXTENSIONS as readonly string[]).includes(extension)) {
         throw new Error(`Unsupported audio file "${extension}". Use ${IMPORTABLE_EXTENSIONS.join(', ')}.`)
@@ -165,13 +169,20 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id) }
     },
 
-    searchMeetings: (query) => store.search(query),
+    searchMeetings(query) {
+      assertOpen()
+      return store.search(query)
+    },
 
     renameMeeting(id, title) {
-      if (!store.setTitle(id, title)) throw new Error(`Meeting not found: ${id}`)
+      assertOpen()
+      const trimmed = title.trim()
+      if (trimmed === '') throw new Error('A Meeting title cannot be blank')
+      if (!store.setTitle(id, trimmed)) throw new Error(`Meeting not found: ${id}`)
     },
 
     async deleteMeeting(id) {
+      assertOpen()
       if (!store.deleteMeeting(id)) return
       await Promise.all(audioFilesOf(id).map((path) => rm(path, { force: true })))
       emit({ type: 'meeting-deleted', meetingId: id })

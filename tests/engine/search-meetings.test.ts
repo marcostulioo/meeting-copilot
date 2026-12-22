@@ -195,6 +195,16 @@ describe('searching Meetings', () => {
       expect(hits[1].meetingTitle).toBeNull()
     })
 
+    test('trims the title and refuses a blank one', async () => {
+      t = await startWithTranscripts([{ start: 0, end: 3, text: 'Bom dia a todos.' }])
+      const meeting = await importReady(t)
+
+      t.engine.renameMeeting(meeting.id, '  Retrospectiva  ')
+      expect(() => t!.engine.renameMeeting(meeting.id, '   ')).toThrow(/title cannot be blank/)
+
+      expect(t.engine.getMeeting(meeting.id)?.title).toBe('Retrospectiva')
+    })
+
     test('refuses to rename a Meeting that does not exist', async () => {
       t = await startWithTranscripts([])
 
@@ -203,7 +213,8 @@ describe('searching Meetings', () => {
   })
 
   test('finds Meetings saved before search existed', async () => {
-    // A database as the first released schema (version 1) left it, before the search index.
+    // A deliberate exception to "only the public interface": an upgrade can only be tested
+    // from a database an older version left behind, so this writes schema version 1 by hand.
     const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
     const db = new DatabaseSync(join(dataDir, 'meeting-copilot.sqlite'))
     db.exec(`
