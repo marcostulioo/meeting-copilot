@@ -3,7 +3,13 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Meeting } from '../../src/engine'
-import { fixturePath, startTestEngine, type TestEngine } from './engine'
+import {
+  fixturePath,
+  startTestEngine,
+  withWhisperSpaces,
+  type FakeSegment,
+  type TestEngine
+} from './engine'
 
 // Engine tests that use these helpers run against a fake whisper-server
 // (tests/support/fake-whisper-server.mjs), so they need no Whisper model.
@@ -50,23 +56,15 @@ export async function startWithFakeWhisperServer(
   })
 }
 
-/** A transcript as whisper-server's verbose_json gives it: times in seconds. */
-export interface FakeSegment {
-  start: number
-  end: number
-  text: string
-}
-
 /**
- * whisper-server's answer with `segments` as the transcript. Each text gets the space whisper
- * writes before every word, as it would, so consecutive segments never read as one word split
- * in two; to simulate a split word, answer with a body of your own.
+ * whisper-server's answer with `segments` as the transcript, each text with whisper's leading
+ * space (see `withWhisperSpaces`); to simulate a split word, answer with a body of your own.
  */
 export const transcriptAnswer = (
   segments: FakeSegment[],
   language = 'portuguese'
 ): FakeInferenceAnswer => ({
-  body: { language, segments: segments.map((s) => ({ ...s, text: ` ${s.text}` })) }
+  body: { language, segments: withWhisperSpaces(segments) }
 })
 
 /**

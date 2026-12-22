@@ -38,14 +38,28 @@ export type FakeDiarization =
   | { exit: number }
   | { hang: true }
 
+/** A transcript segment as whisper-server's verbose_json gives it: times in seconds. */
+export interface FakeSegment {
+  start: number
+  end: number
+  text: string
+}
+
 /**
  * whisper-server's verbose JSON: what the fake whisper-server transcribes any audio to. Each
  * text gets the space whisper writes before every word, as whisper-server's would.
  */
 export interface FakeTranscript {
   language: string
-  segments: { start: number; end: number; text: string }[]
+  segments: FakeSegment[]
 }
+
+/**
+ * Prefixes each text with the space whisper writes before every word, so consecutive segments
+ * never read as one word split in two.
+ */
+export const withWhisperSpaces = (segments: FakeSegment[]): FakeSegment[] =>
+  segments.map((s) => ({ ...s, text: ` ${s.text}` }))
 
 export interface TestEngine {
   engine: MeetingEngine
@@ -97,7 +111,7 @@ export async function startTestEngine(
   if (overrides.fakeTranscript) {
     const modelPath = join(dataDir, 'fake-model.json')
     const { language, segments } = overrides.fakeTranscript
-    const body = { language, segments: segments.map((s) => ({ ...s, text: ` ${s.text}` })) }
+    const body = { language, segments: withWhisperSpaces(segments) }
     await writeFile(modelPath, JSON.stringify({ inference: { body } }))
     fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   }
