@@ -34,6 +34,13 @@ export interface ScoringOptions {
    * boundary, since nobody can place a boundary to the millisecond. The usual collar is 250 ms.
    */
   collarMs: number
+  /**
+   * Map each hypothesis voice to the reference Speaker it agrees with longest, even when
+   * another voice already maps there: what is left once the User gives the Speakers that are
+   * the same person the same name. A voice split in two is forgiven; two voices merged into one
+   * are not, since no renaming can split them. Default false (the standard one-to-one DER).
+   */
+  allowMerges?: boolean
 }
 
 /** A stretch of time in which the same voices speak, on each side. */
@@ -78,15 +85,24 @@ function scoredPieces(reference: Turn[], hypothesis: Turn[], collarMs: number): 
   return pieces
 }
 
+/** Each hypothesis voice to the reference Speaker with which it speaks longest. */
+function mapEachToLongest(together: number[][]): [number, number][] {
+  return (together[0] ?? []).flatMap((_, h) => {
+    const r = together.reduce((best, row, i) => (row[h] > together[best][h] ? i : best), 0)
+    return together[r][h] > 0 ? [[r, h] as [number, number]] : []
+  })
+}
+
 /**
  * Scores a hypothesis against the reference after mapping each hypothesis voice to at most one
- * reference Speaker, the mapping that makes them agree the longest (as md-eval does). Overlapped
- * speech is scored: where two reference voices speak at once, both must be found.
+ * reference Speaker, the mapping that makes them agree the longest (as md-eval does), or to
+ * any Speaker with `allowMerges`. Overlapped speech is scored: where two reference voices speak
+ * at once, both must be found.
  */
 export function scoreDiarization(
   reference: Turn[],
   hypothesis: Turn[],
-  { collarMs }: ScoringOptions
+  { collarMs, allowMerges = false }: ScoringOptions
 ): DiarizationScore {
   const pieces = scoredPieces(reference, hypothesis, collarMs)
   const referenceSpeakers = speakersOf(reference)
@@ -101,13 +117,13 @@ export function scoreDiarization(
       }
     }
   }
-  const mapping = new Map(
-    maximumWeightMatching(together).map(([r, h]) => [hypothesisSpeakers[h], referenceSpeakers[r]])
-  )
+  const pairs = allowMerges ? mapEachToLongest(together) : maximumWeightMatching(together)
+  const mapping = new Map(pairs.map(([r, h]) => [hypothesisSpeakers[h], referenceSpeakers[r]]))
 
   const errors = { speechMs: 0, missedMs: 0, falseAlarmMs: 0, confusionMs: 0 }
   for (const { durationMs, reference: refs, hypothesis: hyps } of pieces) {
-    const correct = hyps.filter((h) => refs.includes(mapping.get(h) ?? '')).length
+    // Reference voices found: two hypothesis voices mapped to the same Speaker find it once.
+    const correct = refs.filter((r) => hyps.some((h) => mapping.get(h) === r)).length
     errors.speechMs += refs.length * durationMs
     errors.missedMs += Math.max(0, refs.length - hyps.length) * durationMs
     errors.falseAlarmMs += Math.max(0, hyps.length - refs.length) * durationMs

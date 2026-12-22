@@ -117,6 +117,37 @@ describe('scoreDiarization', () => {
   })
 })
 
+describe('scoreDiarization with merges allowed', () => {
+  // What is left once the User gives two Speakers that are the same person the same name.
+  const merging = { collarMs: 0, allowMerges: true }
+
+  it('forgives a voice split in two, since both halves can be named alike', () => {
+    const hypothesis = [turn('0', 0, 6_000), turn('1', 6_000, 10_000)]
+    expect(scoreDiarization([turn('ana', 0, 10_000)], hypothesis, merging).confusionMs).toBe(0)
+  })
+
+  it('still counts two voices merged into one, which no renaming can split', () => {
+    const reference = [turn('ana', 0, 7_000), turn('bruno', 7_000, 10_000)]
+    expect(scoreDiarization(reference, [turn('0', 0, 10_000)], merging).confusionMs).toBe(3_000)
+  })
+
+  it('maps each voice to the Speaker it agrees with longest', () => {
+    // Voice 1 is mostly Bruno (4 s) and a little Ana (1 s): its second of Ana is confusion.
+    const reference = [turn('ana', 0, 10_000), turn('bruno', 10_000, 14_000)]
+    const hypothesis = [turn('0', 0, 9_000), turn('1', 9_000, 14_000)]
+    expect(scoreDiarization(reference, hypothesis, merging).confusionMs).toBe(1_000)
+  })
+
+  it('maps a voice heard only in silence to nobody: all of it is false alarm', () => {
+    const hypothesis = [turn('0', 0, 10_000), turn('1', 12_000, 13_000)]
+    expect(scoreDiarization([turn('ana', 0, 10_000)], hypothesis, merging)).toMatchObject({
+      falseAlarmMs: 1_000,
+      confusionMs: 0
+    })
+    expect(scoreDiarization([], hypothesis, merging).falseAlarmMs).toBe(11_000)
+  })
+})
+
 describe('diarizationErrorRate', () => {
   const errors = (overrides: Partial<DiarizationErrors>): DiarizationErrors => ({
     speechMs: 20_000,
