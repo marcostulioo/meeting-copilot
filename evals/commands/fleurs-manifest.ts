@@ -12,11 +12,6 @@ export const FLEURS_SOURCE = {
     '2022 (https://arxiv.org/abs/2205.12446). Audio not modified; not committed to this repo.'
 }
 
-export interface FleursManifest {
-  dataset: string
-  baseUrl: string
-  revision: string
-  license: string
-  attribution: string
+export type FleursManifest = typeof FLEURS_SOURCE & {
   clips: (FleursRecording & { sha256: string })[]
 }

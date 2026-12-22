@@ -4,15 +4,13 @@
 // Imports every clip of the synthetic meetings and of the FLEURS pt-BR subset through the
 // Meeting engine's file import (the same seam as the tests), one at a time, and writes the
 // WER and real-time factor per model to evals/results/wer.json and wer.md.
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { homedir, tmpdir, totalmem } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { test } from 'vitest'
 import { createMeetingEngine, type MeetingEngine } from '../../src/engine'
 import models from '../../src/shared/models.json'
@@ -27,15 +25,21 @@ import {
   type WerReport
 } from '../lib/wer-report'
 import type { FleursManifest } from './fleurs-manifest'
-import { FLEURS_DIR, macOSVersion, REPO_DIR, RESULTS_DIR, SYNTHETIC_MEETINGS_DIR } from './paths'
-
-const run = promisify(execFile)
-
-const modelsDir = join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
+import {
+  APP_MODELS_DIR,
+  FLEURS_DIR,
+  machineDescription,
+  macOSVersion,
+  REPO_DIR,
+  RESULTS_DIR,
+  run,
+  SYNTHETIC_MEETINGS_DIR
+} from './environment'
 
 /** The Whisper models compared, by the name used in results and EVAL_MODELS. */
 const KNOWN_MODELS = [
   { name: 'large-v3-turbo-q5_0', file: models.whisper.file },
+  // The f16 build the q5_0 default was chosen over; not in models.json, since the app never downloads it.
   { name: 'large-v3-turbo', file: 'ggml-large-v3-turbo.bin' },
   { name: 'small', file: models.testWhisper.file }
 ]
@@ -71,6 +75,9 @@ async function fleursClips(): Promise<Clip[]> {
   const manifest = JSON.parse(
     await readFile(join(FLEURS_DIR, 'manifest.json'), 'utf8')
   ) as FleursManifest
+  if (!Array.isArray(manifest.clips) || manifest.clips.length === 0) {
+    throw new Error('evals/datasets/fleurs-pt-br/manifest.json lists no clips')
+  }
   return Promise.all(
     manifest.clips.map(async (clip) => {
       const path = join(FLEURS_DIR, 'audio', clip.file)
@@ -114,8 +121,9 @@ async function transcribe(
   meetingId = (await engine.importFile(path)).id
   await ready
   const meeting = engine.getMeeting(meetingId)!
+  if (!meeting.durationMs) throw new Error(`The engine read no duration for ${path}`)
   return {
-    durationMs: meeting.durationMs ?? 0,
+    durationMs: meeting.durationMs,
     processingMs: Math.round(transcribedAt! - started),
     hypothesis: meeting.finalTranscript.map((segment) => segment.text).join(' ')
   }
@@ -144,7 +152,7 @@ async function evaluateModel(
   summaryBaseUrl: string
 ): Promise<ClipResult[]> {
   const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-eval-'))
-  const vadModelPath = join(modelsDir, models.vad.file)
+  const vadModelPath = join(APP_MODELS_DIR, models.vad.file)
   const engine = createMeetingEngine({
     dataDir,
     transcription: { modelPath, vadModelPath: existsSync(vadModelPath) ? vadModelPath : undefined },
@@ -180,8 +188,8 @@ test('WER and real-time factor per Whisper model', async () => {
       `Unknown model(s) ${unknown.join(', ')}; known: ${KNOWN_MODELS.map((m) => m.name).join(', ')}`
     )
   const selected = KNOWN_MODELS.filter((m) => !wanted || wanted.includes(m.name)).filter((m) => {
-    const installed = existsSync(join(modelsDir, m.file))
-    if (!installed) console.warn(`Skipping ${m.name}: ${m.file} is not in ${modelsDir}`)
+    const installed = existsSync(join(APP_MODELS_DIR, m.file))
+    if (!installed) console.warn(`Skipping ${m.name}: ${m.file} is not in ${APP_MODELS_DIR}`)
     return installed
   })
   if (selected.length === 0)
@@ -195,7 +203,7 @@ test('WER and real-time factor per Whisper model', async () => {
       console.log(`${model.name}: ${clips.length} clips`)
       runs.push({
         model: model.name,
-        clips: await evaluateModel(join(modelsDir, model.file), clips, provider.baseUrl)
+        clips: await evaluateModel(join(APP_MODELS_DIR, model.file), clips, provider.baseUrl)
       })
     }
   } finally {
@@ -205,7 +213,7 @@ test('WER and real-time factor per Whisper model', async () => {
   const report: WerReport = {
     generatedAt: new Date().toISOString(),
     commit: (await run('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO_DIR })).stdout.trim(),
-    machine: `${(await run('sysctl', ['-n', 'machdep.cpu.brand_string'])).stdout.trim()}, ${Math.round(totalmem() / 2 ** 30)} GB`,
+    machine: await machineDescription(),
     os: await macOSVersion(),
     normalization: NORMALIZATION_SUMMARY,
     summaries: runs.flatMap((r) => summarizeRun(r.model, r.clips)),

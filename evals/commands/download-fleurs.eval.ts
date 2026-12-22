@@ -2,7 +2,7 @@
 //
 // Downloads the public Portuguese WER set: the first recordings (one per sentence) of
 // FLEURS' pt_br test split, at a pinned revision. The archive is streamed and the download
-// stops once enough clips are found (~15 MB of a 620 MB archive). Audio goes to
+// stops once enough clips are found (~17 MB downloaded of a 620 MB archive; 21 MB of WAV). Audio goes to
 // evals/datasets/fleurs-pt-br/audio/ (not committed); the manifest with the references and
 // checksums is committed, so the WER eval can tell when the audio differs.
 import { createHash } from 'node:crypto'
@@ -14,7 +14,7 @@ import { createGunzip } from 'node:zlib'
 import { test } from 'vitest'
 import { FleursSelection, parseFleursTsv } from '../lib/fleurs'
 import { readTarEntries } from '../lib/tar'
-import { FLEURS_DIR } from './paths'
+import { FLEURS_DIR } from './environment'
 import { FLEURS_SOURCE, type FleursManifest } from './fleurs-manifest'
 
 /** Enough clips for a stable WER (~3 min of speech) while keeping the download small. */

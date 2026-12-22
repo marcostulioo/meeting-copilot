@@ -2,11 +2,11 @@
 
 On-demand measurements of how well Meeting Copilot works, kept apart from the test suite: they are slow, need the Whisper models, and write their results into the repo. They drive the same seam as the tests (the Meeting engine's file import) and never use real meetings.
 
-| Command | What it does |
-| --- | --- |
-| `npm run eval:wer` | WER and real-time factor per Whisper model on both datasets → `results/wer.json`, `results/wer.md` |
-| `npm run eval:download-fleurs` | Downloads the FLEURS pt-BR clips the WER eval needs (~21 MB, not committed) |
-| `npm run eval:generate-meetings` | Voices the meeting scripts again with macOS `say` (only after editing a script) |
+| Command                          | What it does                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run eval:wer`               | WER and real-time factor per Whisper model on both datasets → `results/wer.json`, `results/wer.md` |
+| `npm run eval:download-fleurs`   | Downloads the FLEURS pt-BR clips the WER eval needs (~17 MB download, 21 MB on disk, not committed)                      |
+| `npm run eval:generate-meetings` | Voices the meeting scripts again with macOS `say` (only after editing a script)                    |
 
 Each command is a Vitest run against `vitest.evals.config.mts`, so it runs TypeScript and imports the engine exactly like the tests do; `npm test` never picks them up. The scoring logic they use (`lib/`) is unit-tested in `tests/evals/` and is part of `npm test` and of the coverage gate.
 
@@ -46,17 +46,17 @@ Not handled (counted as errors): Roman numerals (`século III` vs `século 3`), 
 
 ### Synthetic meetings (`datasets/synthetic-meetings/`)
 
-Eight scripted meetings in Portuguese with English tech terms (deploy, pull request, rollback, microservices…), 1.5 to 3 minutes each, 2 to 4 participants, 16.7 minutes in all: a sprint planning, an incident post-mortem, a one-on-one, a roadmap, a client kickoff, a design review, a hiring sync and an architecture discussion. They contain Decisions, Action Items (with and without owner or due date) and Open Questions on purpose, with owners called by name in the dialogue, since an imported Meeting only knows "Speaker 1", "Speaker 2"….
+Eight scripted meetings in Portuguese with English tech terms (deploy, pull request, rollback, microservices…), 1.5 to 3 minutes each, 2 to 4 Speakers, 16.7 minutes in all: a sprint planning, an incident post-mortem, a one-on-one, a roadmap, a client kickoff, a design review, a hiring sync and an architecture discussion. They contain Decisions, Action Items (with and without owner or due date) and Open Questions on purpose, with owners called by name in the dialogue, since an imported Meeting only knows "Speaker 1", "Speaker 2"….
 
-Each participant is voiced by a different pt-BR macOS voice (Luciana, Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy, Shelley), so who speaks when is known to the millisecond. Turns are joined with 350–750 ms pauses and no overlap. The audio is AAC at 32 kbps (3.9 MB in all) and **committed**: `say` voices vary between macOS releases and installs, and committing the audio keeps results reproducible on any Mac. Generation is deterministic: rerunning `eval:generate-meetings` on the same macOS rewrites identical files.
+Each Speaker is voiced by a different pt-BR macOS voice (Luciana, Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy, Shelley), so who speaks when is known to the millisecond. Turns are joined with 350–750 ms pauses and no overlap. The audio is AAC at 32 kbps (3.9 MB in all) and **committed**: `say` voices vary between macOS releases and installs, and committing the audio keeps results reproducible on any Mac. Rerunning `eval:generate-meetings` on the same macOS reproduces the same turn timings, but `say` does not always write bit-identical samples (and the m4a container stores its creation time), so the generator keeps a meeting's committed audio unless its turns (text, voice, rate or timing) changed.
 
 Files per meeting:
 
-| File | Written by | Content |
-| --- | --- | --- |
-| `scripts/<id>.json` | a person | The script: participants, turns, expected Decisions, Action Items and Open Questions |
-| `<id>.m4a` | `eval:generate-meetings` | The meeting's audio |
-| `<id>.ground-truth.json` | `eval:generate-meetings` | The script plus each turn's time range in the audio |
+| File                     | Written by               | Content                                                                          |
+| ------------------------ | ------------------------ | -------------------------------------------------------------------------------- |
+| `scripts/<id>.json`      | a person                 | The script: Speakers, turns, expected Decisions, Action Items and Open Questions |
+| `<id>.m4a`               | `eval:generate-meetings` | The meeting's audio                                                              |
+| `<id>.ground-truth.json` | `eval:generate-meetings` | The script plus each turn's time range in the audio                              |
 
 To change a meeting, edit its script and run `npm run eval:generate-meetings`; never edit a ground-truth file by hand.
 
@@ -67,37 +67,46 @@ For ticket 14 (diarization error rate) and ticket 20 (Summary evals). Types and 
 ```jsonc
 {
   "schemaVersion": 1,
-  "id": "01-sprint-planning",            // also the file names
+  "id": "01-sprint-planning", // also the file names
   "title": "Planejamento da sprint 42",
   "language": "pt-BR",
-  "audio": "01-sprint-planning.m4a",     // next to this file
+  "audio": "01-sprint-planning.m4a", // next to this file
   "durationMs": 119182,
   "generatedWith": {
     "generator": "macOS say",
     "os": "macOS 26.6.2 (25G83)",
-    "voices": { "ana": "Luciana", "bruno": "Reed (Português (Brasil))" }  // full say names used
+    "voices": { "ana": "Luciana", "bruno": "Reed (Português (Brasil))" } // full say names used
   },
-  "participants": [
-    { "id": "ana", "name": "Ana", "voice": "Luciana", "rate": 180 }       // rate: words per minute
+  "speakers": [
+    { "id": "ana", "name": "Ana", "voice": "Luciana", "rate": 180 } // rate: words per minute
   ],
-  "turns": [                             // in order, never overlapping
+  "turns": [
+    // in order, never overlapping
     { "speaker": "ana", "text": "Bom dia, pessoal…", "startMs": 500, "endMs": 13212 }
   ],
   "decisions": [
     { "text": "Deploys só de segunda a quinta, nunca na sexta", "evidenceTurns": [9, 10] }
   ],
   "actionItems": [
-    { "text": "Corrigir o bug do login…", "owner": "bruno", "dueDate": "quarta-feira", "evidenceTurns": [4, 5] }
+    {
+      "text": "Corrigir o bug do login…",
+      "owner": "bruno",
+      "dueDate": "quarta-feira",
+      "evidenceTurns": [4, 5]
+    }
   ],
   "openQuestions": [
-    { "text": "O banco será migrado para o Postgres 17 nesta sprint ou na próxima?", "evidenceTurns": [11, 12] }
+    {
+      "text": "O banco será migrado para o Postgres 17 nesta sprint ou na próxima?",
+      "evidenceTurns": [11, 12]
+    }
   ]
 }
 ```
 
 - **Speaker turns**: `startMs`/`endMs` mark where the voice starts and stops (each turn's silence is trimmed before joining). They are exact up to the AAC encoder's handling of the first few milliseconds, well within the usual 250 ms DER collar.
 - **`evidenceTurns`**: 1-based positions in `turns` of the turns that support the item. A Summary's evidence Segments can be matched to turns by time overlap.
-- **`owner`**: a participant `id`, or `null` when nobody took the item on aloud; the participant's `name` is how the dialogue refers to them. **`dueDate`**: the due date as said (`"quarta-feira"`, `"dia 15"`, `"semana que vem"`), or `null`.
+- **`owner`**: a Speaker `id`, or `null` when nobody took the item on aloud; the Speaker's `name` is how the dialogue refers to them. **`dueDate`**: the due date as said (`"quarta-feira"`, `"dia 15"`, `"semana que vem"`), or `null`.
 - Item `text` is how a careful person would write it; matching a generated Summary to it needs a fuzzy or LLM-judged comparison, not string equality.
 
 ### FLEURS pt-BR (`datasets/fleurs-pt-br/`)

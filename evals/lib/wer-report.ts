@@ -1,4 +1,4 @@
-import { normalizeForWer } from './normalize'
+import { normalizeForWer, type NormalizeOptions } from './normalize'
 import { countWordErrors, sumWordErrors, wordErrorRate, type WordErrors } from './wer'
 
 /** One clip transcribed by one model, as the WER eval measured it. */
@@ -14,6 +14,8 @@ export interface ClipMeasurement {
 
 export interface ClipResult extends ClipMeasurement {
   errors: WordErrors
+  /** The errors with accents folded on both sides. */
+  errorsWithoutDiacritics: WordErrors
   wer: number
   /** WER with accents folded on both sides: the gap to `wer` is accent-only errors. */
   werWithoutDiacritics: number
@@ -44,19 +46,20 @@ export interface WerReport {
   runs: { model: string; clips: ClipResult[] }[]
 }
 
-const errorsWithoutDiacritics = (reference: string, hypothesis: string): WordErrors =>
-  countWordErrors(
-    normalizeForWer(reference, { removeDiacritics: true }),
-    normalizeForWer(hypothesis, { removeDiacritics: true })
-  )
-
 export function scoreClip(clip: ClipMeasurement): ClipResult {
-  const errors = countWordErrors(normalizeForWer(clip.reference), normalizeForWer(clip.hypothesis))
+  const score = (options?: NormalizeOptions): WordErrors =>
+    countWordErrors(
+      normalizeForWer(clip.reference, options),
+      normalizeForWer(clip.hypothesis, options)
+    )
+  const errors = score()
+  const errorsWithoutDiacritics = score({ removeDiacritics: true })
   return {
     ...clip,
     errors,
+    errorsWithoutDiacritics,
     wer: wordErrorRate(errors),
-    werWithoutDiacritics: wordErrorRate(errorsWithoutDiacritics(clip.reference, clip.hypothesis))
+    werWithoutDiacritics: wordErrorRate(errorsWithoutDiacritics)
   }
 }
 
@@ -77,9 +80,7 @@ export function summarizeRun(model: string, clips: ClipResult[]): DatasetSummary
       errors,
       wer: wordErrorRate(errors),
       werWithoutDiacritics: wordErrorRate(
-        sumWordErrors(
-          ofDataset.map((clip) => errorsWithoutDiacritics(clip.reference, clip.hypothesis))
-        )
+        sumWordErrors(ofDataset.map((clip) => clip.errorsWithoutDiacritics))
       ),
       realTimeFactor: processingMs / audioMs
     }
