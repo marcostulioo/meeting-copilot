@@ -73,6 +73,7 @@ export type EngineEvent =
       stage: MeetingStage
       reason?: string
     }
+  | { type: 'meeting-deleted'; meetingId: string }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 

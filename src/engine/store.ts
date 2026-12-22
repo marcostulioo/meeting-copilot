@@ -242,6 +242,14 @@ export class Store {
   }
 
   /**
+   * Deletes the Meeting and, through ON DELETE CASCADE foreign keys and the search triggers,
+   * everything stored for it. Returns false when there was no such Meeting.
+   */
+  deleteMeeting(id: string): boolean {
+    return this.db.prepare('DELETE FROM meetings WHERE id = ?').run(id).changes > 0
+  }
+
+  /**
    * Meetings whose title or Final Transcript matches the User's query. Title matches come
    * first, then Segments, each ranked by FTS5's bm25 (best first).
    */

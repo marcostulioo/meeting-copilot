@@ -48,6 +48,12 @@ export interface MeetingEngine {
   searchMeetings(query: string): SearchHit[]
   /** Sets the Meeting's title; search follows the new title. Throws for an unknown Meeting. */
   renameMeeting(id: string, title: string): void
+  /**
+   * Deletes the Meeting and everything produced from it: Final Transcript, search entries
+   * and audio files. A Meeting still being transcribed is dropped when its job ends.
+   * Emits "meeting-deleted"; does nothing for an unknown Meeting.
+   */
+  deleteMeeting(id: string): Promise<void>
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -92,12 +98,19 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     emit({ type: 'meeting-stage-changed', meetingId, stage, ...(reason ? { reason } : {}) })
   }
 
+  /** Every audio file the engine may hold for a Meeting. Live capture will add its Channel files. */
+  const audioFilesOf = (meetingId: string): string[] => [join(tmpDir, `${meetingId}.wav`)]
+
+  /** The User may delete a Meeting while its Final Transcript is being produced. */
+  const isDeleted = (meetingId: string): boolean => store.getMeeting(meetingId) === undefined
+
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
-    const wavPath = join(tmpDir, `${meetingId}.wav`)
+    const [wavPath] = audioFilesOf(meetingId)
     try {
       const { durationMs } = await decoder.toWhisperWav(filePath, wavPath)
       store.setDuration(meetingId, durationMs)
       const transcription = await transcriber.transcribe(wavPath)
+      if (isDeleted(meetingId)) return
       store.saveFinalTranscript(
         meetingId,
         transcription.language,
@@ -106,6 +119,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       )
       moveToStage(meetingId, 'ready')
     } catch (error) {
+      if (isDeleted(meetingId)) return
       const reason = closed
         ? 'Meeting Copilot was closed before the Final Transcript finished'
         : error instanceof Error
@@ -155,6 +169,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     renameMeeting(id, title) {
       if (!store.setTitle(id, title)) throw new Error(`Meeting not found: ${id}`)
+    },
+
+    async deleteMeeting(id) {
+      if (!store.deleteMeeting(id)) return
+      await Promise.all(audioFilesOf(id).map((path) => rm(path, { force: true })))
+      emit({ type: 'meeting-deleted', meetingId: id })
     },
 
     subscribe(listener) {
