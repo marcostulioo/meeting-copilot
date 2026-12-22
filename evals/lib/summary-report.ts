@@ -46,11 +46,11 @@ export interface ModelResult {
   score: number
   /** The score of each run alone, to show the spread between runs of the same model. */
   scoreByRun: number[]
-  /** Of the requests that got an answer (any HTTP status). */
+  /** Of the requests the upstream answered (any HTTP status). */
   latencyMs: { median: number; max: number } | null
   /** Mean per Summary that reported usage. */
   tokens: { prompt: number; completion: number; reasoning: number } | null
-  /** `allCharged`: every cost is what OpenRouter charged (not priced from tokens). */
+  /** `allCharged`: no cost was priced from tokens; every known one is what OpenRouter charged. */
   costUsd: { total: number; perSummary: number; allCharged: boolean }
   /** How many requests each provider served. */
   providers: Record<string, number>
@@ -104,7 +104,8 @@ export function summarizeModel(model: string, attempts: SummaryAttempt[]): Model
     provider: scores.filter((s) => s.failure?.kind === 'provider').length
   }
   const runs = [...new Set(attempts.map((a) => a.run))].sort((a, b) => a - b)
-  const latencies = attempts.flatMap((a) => (a.call ? [a.call.latencyMs] : []))
+  // Only requests the upstream answered: a relay that could not reach it measured no model.
+  const latencies = attempts.flatMap((a) => (a.call && !a.call.error ? [a.call.latencyMs] : []))
   const usages = attempts.flatMap((a) => (a.usage ? [a.usage] : []))
   const costs = attempts.flatMap((a) => (a.cost ? [a.cost] : []))
   const totalCost = costs.reduce((sum, c) => sum + c.usd, 0)
@@ -140,7 +141,7 @@ export function summarizeModel(model: string, attempts: SummaryAttempt[]): Model
     costUsd: {
       total: totalCost,
       perSummary: ratio(totalCost, attempts.length),
-      allCharged: costs.length === attempts.length && costs.every((c) => c.charged)
+      allCharged: costs.every((c) => c.charged)
     },
     providers
   }

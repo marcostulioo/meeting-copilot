@@ -213,6 +213,12 @@ describe('dueDateCorrect', () => {
     ['dia 15', '15', true],
     ['dia 15', 'dia 16', false],
     ['quarta-feira', 'sexta', false],
+    // A shared word is not enough: the weekday, the week or the deadline must be the same.
+    ['próxima sexta-feira', 'próxima segunda', false],
+    ['semana que vem', 'essa semana', false],
+    ['fim da sprint', 'fim do mês', false],
+    ['essa semana', 'nesta semana', true],
+    ['hoje à tarde', 'amanhã', false],
     ['quarta-feira', null, false],
     [null, 'amanhã', false],
     [null, null, true]

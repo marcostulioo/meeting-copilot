@@ -130,6 +130,21 @@ describe('summarizeModel', () => {
     expect(result.providers).toEqual({ DeepInfra: 2, Fireworks: 1 })
   })
 
+  it('leaves out of latency and cost the requests that never got an answer', () => {
+    const result = summarizeModel('a/model', [
+      attempt(),
+      attempt({
+        meetingId: 'm2',
+        call: { model: 'a/model', status: 502, latencyMs: 3, error: 'ECONNRESET' },
+        usage: undefined,
+        cost: null
+      })
+    ])
+    expect(result.latencyMs).toEqual({ median: 4_000, max: 4_000 })
+    // Nothing was priced from tokens, so no footnote.
+    expect(result.costUsd.allCharged).toBe(true)
+  })
+
   it('scores each run apart, to show how much the same model varies', () => {
     const missedHalf = score({ decisions: { expected: 2, generated: 1, matched: 1 } })
     const result = summarizeModel('a/model', [

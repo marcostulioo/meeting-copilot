@@ -117,22 +117,32 @@ export function ownerCorrect(
   return folded(generatedOwner).some((word) => names.has(word))
 }
 
-/**
- * "semana que vem" and "próxima semana" say the same; the "dia" of "dia 15" says nothing
- * (and would make "dia 15" and "dia 16" half alike).
- */
-const dueDateTokens = (text: string): Set<string> =>
-  itemTokens(text.replace(/\bque vem\b/giu, 'próxima').replace(/\bdia\b/giu, ' '))
+/** A whole word, accents included (`\b` only knows ASCII letters). */
+const word = (words: string): RegExp => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'giu')
 
 /**
- * The due date is right when both say none, or when the two share at least half their content
- * words (Dice ≥ 0.5): "quarta" for "quarta-feira", "hoje" for "hoje à tarde", "próxima semana"
- * for "semana que vem". A date the model worked out ("2026-01-15" for "dia 15") counts as wrong:
- * the meeting never said it.
+ * The content words of a due date, with the same date said the same way: "semana que vem" is
+ * "próxima semana", "final" is "fim", and the "dia" of "dia 15", the time of day and "nesta"
+ * say nothing about which day it is.
+ */
+const dueDateTokens = (text: string): Set<string> =>
+  itemTokens(
+    text
+      .replace(word('que vem'), 'próxima')
+      .replace(word('final'), 'fim')
+      .replace(word('dia|manhã|tarde|noite|nesta|neste|nessa|nesse'), ' ')
+  )
+
+/**
+ * The due date is right when both say none, or when both name the same day with the same
+ * words once normalized: "quarta" for "quarta-feira", "hoje" for "hoje à tarde", "próxima
+ * semana" for "semana que vem". Sharing a word is not enough ("próxima segunda" is not
+ * "próxima sexta-feira"). A date the model worked out ("2026-01-15" for "dia 15") counts as
+ * wrong: the meeting never said it.
  */
 export function dueDateCorrect(expected: string | null, generated: string | null): boolean {
   if (expected === null || generated === null) return expected === generated
-  return dice(dueDateTokens(expected), dueDateTokens(generated)) >= 0.5
+  return dice(dueDateTokens(expected), dueDateTokens(generated)) === 1
 }
 
 const counts = (expected: number, generated: number, matched: number): CategoryCounts => ({

@@ -64,8 +64,8 @@ Per model, pooled over every meeting and run (micro-average: a meeting with more
 
 - **Decision and Action Item precision, recall and F1.** Precision = matched ÷ items the model wrote; recall = matched ÷ items the ground truth expects; F1 = their harmonic mean.
 - **Open Question recall** (precision is in the JSON too).
-- **Owner and due-date accuracy**, over matched Action Items. The owner is right when it names the expected Speaker by the name the dialogue uses ("Fábio" in "Fábio Souza"), or when both say nobody; "Speaker 2" counts as wrong, since the meetings name every owner aloud. The due date is right when both say none or when they share at least half their content words (Dice ≥ 0.5, so "quarta" for "quarta-feira", "hoje" for "hoje à tarde", "próxima semana" for "semana que vem"); a date the model worked out ("2027-01-15" for "dia 15") counts as wrong, since the meeting never said it.
-- **Evidence-link validity**: of the matched items, how many cite at least one Segment that overlaps in time a turn the ground truth gives as evidence. Whisper cuts Segments differently from the script's turns, so a Segment maps to every turn its time range overlaps.
+- **Owner and due-date accuracy**, over matched Action Items. The owner is right when it names the expected Speaker by the name the dialogue uses ("Fábio" in "Fábio Souza"), or when both say nobody; "Speaker 2" counts as wrong, since the meetings name every owner aloud. The due date is right when both say none or when both name the same day with the same content words once normalized ("quarta" for "quarta-feira", "hoje" for "hoje à tarde", "próxima semana" for "semana que vem", "final da sprint" for "fim da sprint"); sharing one word is not enough ("próxima segunda" is not "próxima sexta-feira"); a date the model worked out ("2027-01-15" for "dia 15") counts as wrong, since the meeting never said it.
+- **Evidence-link validity**: of the matched items, how many cite at least one Segment that overlaps in time a turn the ground truth gives as evidence. Whisper cuts Segments differently from the script's turns, so a Segment maps to every turn its time range overlaps. One overlapping Segment is enough: extra, wrong Segments cited next to it are not penalized.
 - **Failure rate**, split into **schema failures** (invalid JSON, wrong shape, evidence citing Segments that don't exist: the engine rejects the Summary) and provider failures (HTTP errors, timeouts). A failed Summary finds nothing, so it also costs recall.
 - **Latency** (median and max, from the relay passing the request on to the whole answer arriving), **tokens** (prompt, completion, reasoning) and **cost** per Summary.
 
@@ -106,6 +106,7 @@ Left out: larger reasoning models (`z-ai/glm-5.3`, `moonshotai/kimi-k3.1-pro`) a
 ### Limits
 
 - **Synthetic meetings are easy**: clean speech, scripted Decisions said explicitly, short meetings (1.5–3 min, under 2,000 prompt tokens each). Real hour-long meetings have longer prompts, implicit decisions and crosstalk; read the results as a ranking of models, not as a forecast of precision on real meetings.
+- **Every meeting has Decisions and Action Items**, so the eval never checks that a model returns empty lists for a meeting that settled nothing instead of inventing items; a meeting without them would be a useful addition to the dataset.
 - **Small set**: 17 Decisions, 22 Action Items and 11 Open Questions. A difference of a few points of F1 is within noise, hence the 0.05 near-tie rule.
 - Providers change: endpoints, quantizations and prices move from week to week, and the results record which provider served each request.
 
