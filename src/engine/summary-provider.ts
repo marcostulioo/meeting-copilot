@@ -41,7 +41,7 @@ const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 
 /**
- * Provisional default until the summary eval picks one (ticket 13): an open-weight model
+ * Provisional default until the summary eval picks one (ticket 20): an open-weight model
  * (weights on Hugging Face) served by many zero-data-retention endpoints with structured outputs.
  */
 export const DEFAULT_SUMMARY_MODEL = 'deepseek/deepseek-v4.1-flash'
@@ -101,6 +101,29 @@ export const isLocalUrl = (baseUrl: string): boolean => {
   )
 }
 
+/**
+ * The Chat Completions request for a Meeting's Summary. `openRouter` adds the privacy routing
+ * (ADR 0003). Exported so the summary eval can size the prompt it will pay for.
+ */
+export function summaryRequestBody(
+  segments: Segment[],
+  options: { model: string; language?: string | null; openRouter: boolean }
+): Record<string, unknown> {
+  return {
+    model: options.model,
+    messages: [
+      { role: 'system', content: `${SYSTEM_PROMPT}\n${languageInstruction(options.language)}` },
+      { role: 'user', content: `Transcript:\n${transcriptForPrompt(segments)}` }
+    ],
+    temperature: 0,
+    response_format: {
+      type: 'json_schema',
+      json_schema: { name: 'meeting_summary', strict: true, schema: summaryJsonSchema }
+    },
+    ...(options.openRouter ? { provider: OPENROUTER_PRIVACY } : {})
+  }
+}
+
 /** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter or Ollama). */
 export class ChatCompletionsSummaryProvider implements SummaryProvider {
   readonly name: SummaryProviderName
@@ -122,22 +145,11 @@ export class ChatCompletionsSummaryProvider implements SummaryProvider {
       throw new Error('No OpenRouter API key: add it in Settings and generate the Summary again')
     }
 
-    const body = {
+    const body = summaryRequestBody(segments, {
       model,
-      messages: [
-        {
-          role: 'system',
-          content: `${SYSTEM_PROMPT}\n${languageInstruction(this.config.language)}`
-        },
-        { role: 'user', content: `Transcript:\n${transcriptForPrompt(segments)}` }
-      ],
-      temperature: 0,
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: 'meeting_summary', strict: true, schema: summaryJsonSchema }
-      },
-      ...(this.name === 'openrouter' ? { provider: OPENROUTER_PRIVACY } : {})
-    }
+      language: this.config.language,
+      openRouter: this.name === 'openrouter'
+    })
 
     const timeout = AbortSignal.timeout(timeoutMs)
     let response: Response
