@@ -38,7 +38,10 @@ export type FakeDiarization =
   | { exit: number }
   | { hang: true }
 
-/** whisper-server's verbose JSON: what the fake whisper-server transcribes any audio to. */
+/**
+ * whisper-server's verbose JSON: what the fake whisper-server transcribes any audio to. Each
+ * text gets the space whisper writes before every word, as whisper-server's would.
+ */
 export interface FakeTranscript {
   language: string
   segments: { start: number; end: number; text: string }[]
@@ -93,7 +96,9 @@ export async function startTestEngine(
   let fakeTranscription: TranscriptionOverrides = {}
   if (overrides.fakeTranscript) {
     const modelPath = join(dataDir, 'fake-model.json')
-    await writeFile(modelPath, JSON.stringify({ inference: { body: overrides.fakeTranscript } }))
+    const { language, segments } = overrides.fakeTranscript
+    const body = { language, segments: segments.map((s) => ({ ...s, text: ` ${s.text}` })) }
+    await writeFile(modelPath, JSON.stringify({ inference: { body } }))
     fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   }
   let diarization = overrides.diarization

@@ -57,11 +57,16 @@ export interface FakeSegment {
   text: string
 }
 
+/**
+ * whisper-server's answer with `segments` as the transcript. Each text gets the space whisper
+ * writes before every word, as it would, so consecutive segments never read as one word split
+ * in two; to simulate a split word, answer with a body of your own.
+ */
 export const transcriptAnswer = (
   segments: FakeSegment[],
   language = 'portuguese'
 ): FakeInferenceAnswer => ({
-  body: { language, segments }
+  body: { language, segments: segments.map((s) => ({ ...s, text: ` ${s.text}` })) }
 })
 
 /**
