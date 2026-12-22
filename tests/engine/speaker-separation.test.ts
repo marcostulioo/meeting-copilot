@@ -1,3 +1,5 @@
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail } from '../../src/engine'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'
@@ -8,7 +10,8 @@ import {
   startTestEngine,
   type FakeDiarization,
   type FakeTranscript,
-  type TestEngine
+  type TestEngine,
+  whisperModel
 } from '../support/engine'
 
 // tests/fixtures/speakers-pt-br.m4a: five turns by three macOS `say` voices, 0.6 s apart.
@@ -84,6 +87,30 @@ describe.skipIf(!diarizationModels)(
         'Speaker 2'
       ])
     })
+
+    test.skipIf(!whisperModel)(
+      'labels a real transcription and keeps nothing of the voices on disk but the labels',
+      async () => {
+        t = await startTestEngine({ diarization: {} })
+
+        const meeting = await importSpeakers(t)
+
+        const byText = (words: string): string | null | undefined =>
+          meeting.finalTranscript.find((s) => s.text.toLowerCase().includes(words))?.speaker
+        expect(byText('bom dia')).toBe('Speaker 1')
+        expect(byText('pagamento')).toBe('Speaker 2')
+        expect(byText('desempenho?')).toBe('Speaker 3')
+        expect(meeting.speakers.map((s) => s.label)).toEqual([
+          'Speaker 1',
+          'Speaker 2',
+          'Speaker 3'
+        ])
+        // ADR 0004: no audio and no voice data left behind, only the database.
+        expect(await readdir(join(t.dataDir, 'tmp'))).toEqual([])
+        const files = await readdir(t.dataDir)
+        expect(files.filter((f) => !f.startsWith('meeting-copilot.sqlite'))).toEqual(['tmp'])
+      }
+    )
   }
 )
 

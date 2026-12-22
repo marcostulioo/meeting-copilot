@@ -44,6 +44,10 @@ export default defineConfig(({ mode }) => {
           // Entry files and type-only modules.
           'src/engine/index.ts',
           'src/engine/types.ts',
+          'src/engine/diarization-protocol.ts',
+          // Entry of the Speaker separation process: it runs in a child process, out of the
+          // coverage tool's reach, and is exercised by the engine tests through that process.
+          'src/engine/diarization-worker.ts',
           'src/renderer/src/main.tsx',
           '**/*.d.ts'
         ],
