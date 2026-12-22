@@ -6,7 +6,6 @@
   "description": "Local-first, bot-free meeting assistant for macOS",
   "main": "./out/main/index.js",
   "author": "Marcos Tulio",
-  "license": "MIT",
   "engines": {
     "node": ">=24"
   },

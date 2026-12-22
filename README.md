@@ -1,0 +1,143 @@
+# Meeting Copilot
+
+A local-first, bot-free meeting assistant for macOS. It captures your calls on any platform without putting a bot in the room, transcribes them **on your Mac** with whisper.cpp, and hands back what matters.
+
+Notes taken by hand during calls are incomplete, and the alternatives either add a visible bot to the call, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
+
+> **Status: early MVP.** You can import an audio file (mp3, m4a, wav) and get its Final Transcript, with timestamps, in a history window. Live recording, the floating transcript window, Speaker separation and Summaries (Decisions, Action Items and Open Questions with evidence) are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
+
+## Demo
+
+Screenshots and GIFs of the main flows will be added once live recording lands. For now: open the history window, click **Import audio…**, pick a file, and its Meeting moves from _Transcribing_ to _Ready_, showing the Final Transcript as timestamped Segments.
+
+## Stack
+
+| Technology | Why |
+| --- | --- |
+| **Electron + TypeScript** | One language for capture, UI and the AI pipeline. Electron's own loopback capture (Core Audio Tap, macOS 14.2+) records system audio without a native helper ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
+| **electron-vite + React** | Fast HMR and one config for main, preload and renderer; React for the windows. |
+| **whisper.cpp (`whisper-server`)** | Local transcription with Metal on Apple Silicon. Runs as a sidecar process that only lives while there is work, so the ~1.6 GB model is not held in memory all day ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md), [ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
+| **Whisper large-v3-turbo + Silero VAD** | Multilingual (Portuguese with English mixed in), fast on the M-series GPU; VAD skips silence. |
+| **SQLite via `node:sqlite`** | Built into Node and Electron, so no native addon to rebuild per Electron version (see [Decisions](#decisions-and-learnings)). |
+| **`afconvert`** | Ships with macOS and decodes mp3/m4a/wav to the 16 kHz mono WAV Whisper wants, so there is no ffmpeg dependency. |
+| **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. |
+
+## Architecture
+
+Two layers. The **Meeting engine** (`src/engine/`) is plain TypeScript with no Electron dependency and owns all domain behavior. The **Electron shell** (`src/main/`, `src/preload/`, `src/renderer/`) only renders UI and forwards calls and events; its IPC handlers contain no domain logic.
+
+```mermaid
+flowchart LR
+  subgraph Renderer["Renderer (React)"]
+    HW[History window]
+  end
+  subgraph Main["Electron main process"]
+    IPC[Thin IPC bridge]
+    subgraph Engine["Meeting engine (no Electron)"]
+      ME[Meeting engine API]
+      DEC[Audio decoder<br/>afconvert]
+      TR[Transcriber]
+      SC[whisper-server sidecar<br/>lifecycle]
+      ST[(SQLite store<br/>node:sqlite)]
+    end
+  end
+  WS[[whisper-server<br/>child process]]
+
+  HW -- "preload: list / get / import" --> IPC
+  IPC -- commands & queries --> ME
+  ME -- events --> IPC -- "engine:event" --> HW
+  ME --> DEC
+  ME --> TR --> SC -- "HTTP POST /inference<br/>localhost" --> WS
+  ME --> ST
+```
+
+**Engine interface** (`src/engine/index.ts`): commands in, events and queries out.
+
+- `importFile(path)` creates an imported Meeting and produces its Final Transcript in the background.
+- `listMeetings()`, `getMeeting(id)` (with the Final Transcript Segments).
+- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `ready`, `failed` with a reason), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
+- `close()` stops the sidecar, lets in-flight work settle and closes the database.
+
+**whisper-server lifecycle**: started on demand on a free localhost port, reused while there is work, stopped after an idle timeout (3 minutes by default). If it crashes, the Meeting fails with a reason and the app keeps running.
+
+```
+src/
+  engine/     Meeting engine: store, decoder, transcriber, sidecar (no Electron)
+  main/       Electron main process: app lifecycle, windows, IPC bridge
+  preload/    Sandboxed bridge exposing window.meetingCopilot
+  renderer/   React history window
+  shared/     IPC contract and model list shared across layers
+scripts/      setup-models.mts
+tests/        Engine integration tests and audio fixtures
+```
+
+The domain vocabulary (Meeting, Segment, Channel, Speaker, Final Transcript…) is defined in [`GLOSSARY.md`](GLOSSARY.md); architectural decisions live in [`docs/adr/`](docs/adr/).
+
+## How to run
+
+### Prerequisites
+
+- macOS 14.2 or newer on Apple Silicon
+- Node.js 24+ and npm
+- whisper.cpp: `brew install whisper.cpp` (provides `whisper-server`)
+- About 2 GB of free disk space for the models
+
+No Xcode, cmake or ffmpeg needed.
+
+### Install and set up
+
+```bash
+git clone https://github.com/marcostulioo/meeting-copilot.git
+cd meeting-copilot
+npm install                # also downloads the Electron binary
+npm run setup:models       # Whisper large-v3-turbo + Silero VAD
+```
+
+`setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/`, skipping files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer.
+
+### Environment variables
+
+All optional. Copy [`.env.example`](.env.example) to `.env` to override:
+
+| Variable | Default |
+| --- | --- |
+| `WHISPER_SERVER_PATH` | `/opt/homebrew/bin/whisper-server`, then `PATH` |
+| `MEETING_COPILOT_WHISPER_MODEL` | `<app data>/models/ggml-large-v3-turbo.bin` |
+| `MEETING_COPILOT_TEST_WHISPER_MODEL` | `<app data>/models/ggml-small.bin`, then the app's model |
+
+### Commands
+
+```bash
+npm run dev         # run the app from source with HMR
+npm run build       # typecheck and build to out/
+npm start           # run the built app
+npm run typecheck   # main/engine and renderer
+```
+
+The app stores its data (SQLite database, models) in `~/Library/Application Support/Meeting Copilot/`.
+
+**Troubleshooting:** if `npm run dev` builds the main and preload scripts but never opens the window, Vite's native file watcher is stalled. Run `VITE_USE_POLLING=1 npm run dev` to use a polling watcher instead.
+
+## Tests
+
+```bash
+npm test            # run once
+npm run test:watch  # watch mode
+```
+
+Tests drive the Meeting engine through its public interface only: real `whisper-server`, real SQLite in a temp folder, and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Failure cases that need no model (undecodable file, missing model, missing `whisper-server`) always run.
+
+## Decisions and learnings
+
+- **SQLite driver: built-in `node:sqlite` instead of `better-sqlite3`.** The engine has to run in Electron's main process and in plain Node under Vitest. `better-sqlite3` is a native addon that must be rebuilt against Electron's ABI on every Electron upgrade, which in turn means a different binary for tests. Electron 45 ships Node 24 with `node:sqlite` (SQLite 3.54, FTS5 included), so the same code runs everywhere with nothing to compile. The trade-off is an API still marked experimental in Node, and a synchronous one, which is fine for a single-user local database.
+- **whisper-server as an on-demand sidecar, not a Node addon** ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). The model's memory lives in a separate process that exits after an idle timeout, and a Whisper crash fails one Meeting instead of the app. When the server dies, the HTTP socket usually breaks before the exit is reported, so the engine waits briefly for the exit and reports the crash, not a bare `ECONNRESET`.
+- **Decoding with `afconvert` behind an `AudioDecoder` interface.** whisper-server's `--convert` needs ffmpeg. macOS already ships a decoder, and the interface leaves room for another implementation later.
+- **Streaming multipart over `node:http` instead of `fetch`.** Transcribing a long Meeting can take longer than `fetch`'s default headers timeout, and streaming avoids loading a large WAV into memory.
+- **Imported Meetings have no Channel and no Speaker.** Speaker separation comes later; until then the labels stay honest about what is known.
+- **One test seam.** Tests never reach into the store or the sidecar; they import files and observe events and queries, so the internals can be refactored freely.
+
+**Next:** live recording from the menu bar, the Provisional Transcript window, Summaries via OpenRouter, search, export and Speaker separation (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
+
+## Privacy
+
+Audio never leaves your Mac ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md)). whisper-server listens only on `127.0.0.1`. Recording other people without their knowledge may be regulated where you live; follow local law and your company's policies.
