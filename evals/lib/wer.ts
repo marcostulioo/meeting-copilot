@@ -39,7 +39,11 @@ export function countWordErrors(reference: string[], hypothesis: string[]): Word
           substitutions: diagonal.substitutions + (same ? 0 : 1)
         },
         { ...previous[j], cost: previous[j].cost + 1, deletions: previous[j].deletions + 1 },
-        { ...current[j - 1], cost: current[j - 1].cost + 1, insertions: current[j - 1].insertions + 1 }
+        {
+          ...current[j - 1],
+          cost: current[j - 1].cost + 1,
+          insertions: current[j - 1].insertions + 1
+        }
       ]
       current.push(candidates.reduce((best, cell) => (cell.cost < best.cost ? cell : best)))
     }

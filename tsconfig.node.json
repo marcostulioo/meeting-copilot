@@ -3,12 +3,14 @@
   "include": [
     "electron.vite.config.*",
     "vitest.config.*",
+    "vitest.evals.config.*",
     "src/main/**/*",
     "src/preload/**/*",
     "src/engine/**/*",
     "src/shared/**/*",
     "scripts/**/*",
-    "tests/**/*"
+    "tests/**/*",
+    "evals/**/*"
   ],
   "compilerOptions": {
     "composite": true,

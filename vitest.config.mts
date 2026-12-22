@@ -43,7 +43,8 @@ export default defineConfig(({ mode }) => {
       ],
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.{ts,tsx}'],
+        // The eval harness's scoring logic is covered too; the eval commands that drive Whisper are not.
+        include: ['src/**/*.{ts,tsx}', 'evals/lib/**/*.ts'],
         exclude: [
           // Thin Electron wiring with no domain logic (see AGENTS.md).
           'src/main/**',
@@ -63,7 +64,8 @@ export default defineConfig(({ mode }) => {
         reporter: ['text', 'html'],
         thresholds: {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
-          'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 }
+          'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },
+          'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }
         }
       }
     }
