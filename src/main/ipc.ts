@@ -15,6 +15,7 @@ export function registerIpc(engine: MeetingEngine): void {
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string) => engine.searchMeetings(query))
   ipcMain.handle(IpcChannel.deleteMeeting, (_event, id: string) => engine.deleteMeeting(id))
+  ipcMain.handle(IpcChannel.finishMeeting, (_event, id: string) => engine.finishMeeting(id))
   ipcMain.handle(IpcChannel.regenerateSummary, (_event, id: string) => engine.regenerateSummary(id))
   ipcMain.handle(IpcChannel.renameMeeting, (_event, id: string, title: string) =>
     engine.renameMeeting(id, title)

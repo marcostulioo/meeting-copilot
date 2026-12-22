@@ -16,6 +16,7 @@ export const IpcChannel = {
   getMeeting: 'meetings:get',
   searchMeetings: 'meetings:search',
   deleteMeeting: 'meetings:delete',
+  finishMeeting: 'meetings:finish',
   importAudioFiles: 'meetings:import-audio-files',
   regenerateSummary: 'meetings:regenerate-summary',
   renameMeeting: 'meetings:rename',
@@ -44,6 +45,11 @@ export interface MeetingCopilotApi {
   getMeeting(id: string): Promise<MeetingDetail | undefined>
   searchMeetings(query: string): Promise<SearchHit[]>
   deleteMeeting(id: string): Promise<void>
+  /**
+   * Finishes an interrupted Meeting, or tries a recorded one whose Final Transcript failed
+   * again, from the audio saved so far; progress arrives as engine events.
+   */
+  finishMeeting(id: string): Promise<void>
   /** Asks the User to pick audio files and imports each one. */
   importAudioFiles(): Promise<ImportResult>
   /** Generates the Meeting's Summary again; progress arrives as engine events. */

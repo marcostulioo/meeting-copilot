@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
+import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
 
@@ -151,6 +152,7 @@ export function HistoryWindow(): React.JSX.Element {
             onChange={(event) => setQuery(event.target.value)}
           />
         </header>
+        <InterruptedMeetings meetings={meetings.filter((m) => m.stage === 'interrupted')} />
         {importError && <p className="error">{importError}</p>}
         {exportFailure && <p className="error">{exportFailure}</p>}
         {searching && searchError && <p className="error">Search failed: {searchError}</p>}

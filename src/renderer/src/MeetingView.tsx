@@ -104,7 +104,20 @@ export function MeetingView({
       </header>
 
       {meeting.stage === 'failed' && (
-        <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
+        <div className="meeting-problem">
+          <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
+          {/* A recorded Meeting keeps its audio when its Final Transcript fails. */}
+          {meeting.source === 'live' && <FinishMeeting meeting={meeting} label="Try again" />}
+        </div>
+      )}
+      {meeting.stage === 'interrupted' && (
+        <div className="meeting-problem">
+          <p className="error">
+            Interrupted: {meeting.failureReason}. Finish it from the audio saved so far, or delete
+            it.
+          </p>
+          <FinishMeeting meeting={meeting} label="Finish Meeting" />
+        </div>
       )}
       {meeting.stage === 'recording' && (
         <p className="empty">Recording… The Final Transcript comes after the Meeting stops.</p>
@@ -501,6 +514,29 @@ function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Eleme
         </p>
       )}
     </div>
+  )
+}
+
+/** Finishes a recorded Meeting from its saved audio; the engine's stage events show the progress. */
+function FinishMeeting({ meeting, label }: { meeting: Meeting; label: string }): React.JSX.Element {
+  const [error, setError] = useState<string | null>(null)
+
+  async function finish(): Promise<void> {
+    setError(null)
+    try {
+      await window.meetingCopilot.finishMeeting(meeting.id)
+    } catch (failure) {
+      setError(`Could not finish it: ${errorText(failure)}`)
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={finish}>
+        {label}
+      </button>
+      {error && <p className="error">{error}</p>}
+    </>
   )
 }
 

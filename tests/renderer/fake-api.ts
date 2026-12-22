@@ -31,6 +31,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private heldSearches: Map<string, () => void> | undefined
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
   private regenerateFailure: unknown
+  private finishFailure: unknown
+  /** IDs of the Meetings the User asked to finish (or try again), in order. */
+  readonly finishRequests: string[] = []
   private renameFailure: unknown
   private speakerRenameFailure: unknown
   /** IDs of the Meetings the User asked to summarize again, in order. */
@@ -112,6 +115,11 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Makes the next "generate Summary" calls fail, as the engine refuses them. */
   regenerateWillThrow(error: unknown): void {
     this.regenerateFailure = error
+  }
+
+  /** Makes the next "Finish" / "Try again" calls fail, as the engine refuses them. */
+  finishWillThrow(error: unknown): void {
+    this.finishFailure = error
   }
 
   /** Makes the next renames fail, as the engine refuses them. */
@@ -215,6 +223,16 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   async regenerateSummary(id: string): Promise<void> {
     if (this.regenerateFailure !== undefined) throw this.regenerateFailure
     this.regenerateRequests.push(id)
+  }
+
+  /** Like the engine: the Meeting moves to transcribing and "meeting-stage-changed" says so. */
+  async finishMeeting(id: string): Promise<void> {
+    if (this.finishFailure !== undefined) throw this.finishFailure
+    this.finishRequests.push(id)
+    const meeting = this.meetings.get(id)
+    if (!meeting) throw new Error(`Meeting not found: ${id}`)
+    this.save({ ...meeting, stage: 'transcribing', failureReason: null })
+    this.emit({ type: 'meeting-stage-changed', meetingId: id, stage: 'transcribing' })
   }
 
   async renameMeeting(id: string, title: string): Promise<void> {
