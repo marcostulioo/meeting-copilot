@@ -1,4 +1,4 @@
-import type { MeetingStage } from '../../engine/types'
+import type { MeetingStage, SummaryProviderName } from '../../engine/types'
 
 /** 83_000 → "1:23", 3_723_000 → "1:02:03". */
 export function formatTimestamp(ms: number): string {
@@ -24,6 +24,11 @@ export const stageLabel: Record<MeetingStage, string> = {
   summarizing: 'Summarizing',
   ready: 'Ready',
   failed: 'Failed'
+}
+
+export const providerLabel: Record<SummaryProviderName, string> = {
+  openrouter: 'OpenRouter',
+  ollama: 'Ollama'
 }
 
 /** Shown until the Meeting gets a generated title. */

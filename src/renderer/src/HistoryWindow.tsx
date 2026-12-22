@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
-import { formatDate, formatDuration, formatTimestamp, stageLabel, UNTITLED } from './format'
-
-/** A request to scroll to and highlight a Segment; a new object on every click, so repeats scroll again. */
-interface Highlight {
-  segmentId: number
-}
+import { formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
+import { MeetingView, StageBadge, type Highlight } from './MeetingView'
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -109,6 +105,12 @@ export function HistoryWindow(): React.JSX.Element {
     }
   }
 
+  async function refreshSelected(): Promise<void> {
+    await refreshList()
+    void runSearch(currentQuery.current)
+    if (selectedId) setDetail(await api.getMeeting(selectedId))
+  }
+
   function open(meetingId: string, segmentId: number | null): void {
     setSelectedId(meetingId)
     setHighlight(segmentId === null ? null : { segmentId })
@@ -165,6 +167,7 @@ export function HistoryWindow(): React.JSX.Element {
             key={detail.id}
             meeting={detail}
             highlight={highlight}
+            onTitleChanged={refreshSelected}
             // The engine's "meeting-deleted" event updates the list and closes the Meeting.
             onDelete={() => api.deleteMeeting(detail.id)}
           />
@@ -214,113 +217,5 @@ function SearchResults({
         )
       })}
     </ul>
-  )
-}
-
-function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element {
-  return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
-}
-
-function MeetingView({
-  meeting,
-  highlight,
-  onDelete
-}: {
-  meeting: MeetingDetail
-  highlight: Highlight | null
-  onDelete(): Promise<void>
-}): React.JSX.Element {
-  const highlighted = useRef<HTMLLIElement>(null)
-
-  useEffect(() => {
-    highlighted.current?.scrollIntoView({ block: 'center' })
-  }, [highlight, meeting.id])
-
-  return (
-    <article>
-      <header className="detail-header">
-        <div className="detail-title">
-          <h2>{meeting.title ?? UNTITLED}</h2>
-          <DeleteMeeting onDelete={onDelete} />
-        </div>
-        <p className="meeting-meta">
-          {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} ·{' '}
-          {meeting.source === 'imported' ? 'Imported' : 'Recorded'} <StageBadge meeting={meeting} />
-        </p>
-      </header>
-
-      {meeting.stage === 'failed' && (
-        <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
-      )}
-      {meeting.stage === 'transcribing' && <p className="empty">Producing the Final Transcript…</p>}
-
-      {meeting.finalTranscript.length > 0 && (
-        <section>
-          <h3>Final Transcript</h3>
-          <ol className="transcript">
-            {meeting.finalTranscript.map((segment) => {
-              const isHighlighted = segment.id === highlight?.segmentId
-              return (
-                <li
-                  key={segment.id}
-                  ref={isHighlighted ? highlighted : undefined}
-                  className={isHighlighted ? 'segment highlighted' : 'segment'}
-                  aria-current={isHighlighted ? 'true' : undefined}
-                >
-                  <time className="segment-time">{formatTimestamp(segment.startMs)}</time>
-                  <div>
-                    {segment.speaker && <span className="segment-speaker">{segment.speaker}</span>}
-                    <p className="segment-text">{segment.text}</p>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
-      {meeting.stage === 'ready' && meeting.finalTranscript.length === 0 && (
-        <p className="empty">No speech was found in this audio.</p>
-      )}
-    </article>
-  )
-}
-
-/** "Delete…" asks for confirmation before deleting the Meeting for good. */
-function DeleteMeeting({ onDelete }: { onDelete(): Promise<void> }): React.JSX.Element {
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function confirm(): Promise<void> {
-    setError(null)
-    try {
-      await onDelete()
-    } catch (failure) {
-      setError(errorMessage(failure))
-      setConfirming(false)
-    }
-  }
-
-  if (!confirming) {
-    return (
-      <div className="delete-meeting">
-        <button type="button" className="danger" onClick={() => setConfirming(true)}>
-          Delete…
-        </button>
-        {error && <p className="error">Could not delete this Meeting: {error}</p>}
-      </div>
-    )
-  }
-  return (
-    <div className="delete-meeting confirm" role="alertdialog" aria-label="Delete this Meeting?">
-      <p>
-        Delete this Meeting, its transcript and everything produced from it? This cannot be undone.
-      </p>
-      <button type="button" className="danger" onClick={confirm}>
-        Delete Meeting
-      </button>
-      <button type="button" onClick={() => setConfirming(false)}>
-        Cancel
-      </button>
-    </div>
   )
 }

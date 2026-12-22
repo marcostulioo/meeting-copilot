@@ -21,6 +21,10 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** When set, searchMeetings waits for the test to release each answer. */
   private heldSearches: Map<string, () => void> | undefined
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
+  private regenerateFailure: unknown
+  private editTitleFailure: unknown
+  /** IDs of the Meetings the User asked to summarize again, in order. */
+  readonly regenerateRequests: string[] = []
   /** When set, getMeeting waits for the test to release each answer. */
   private heldAnswers: Map<string, () => void> | undefined
 
@@ -33,7 +37,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** What the next "Import audio…" returns: the files the engine imported and the ones it refused. */
   importWillReturn(result: Partial<ImportResult>): void {
     this.nextImport = async () => {
-      for (const meeting of result.imported ?? []) this.save({ ...meeting, finalTranscript: [] })
+      for (const meeting of result.imported ?? []) {
+        this.save({ ...meeting, finalTranscript: [], summary: null })
+      }
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
     }
   }
@@ -53,6 +59,16 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   importWillThrow(error: unknown): void {
     this.nextImport = () => Promise.reject(error)
+  }
+
+  /** Makes the next "generate Summary" calls fail, as the engine refuses them. */
+  regenerateWillThrow(error: unknown): void {
+    this.regenerateFailure = error
+  }
+
+  /** Makes the next title edits fail, as the engine refuses them. */
+  editTitleWillThrow(error: unknown): void {
+    this.editTitleFailure = error
   }
 
   /** Delivers an engine event to the window, as the main process forwards it. */
@@ -78,7 +94,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async listMeetings(): Promise<Meeting[]> {
     return [...this.meetings.values()]
-      .map(({ finalTranscript: _, ...meeting }) => meeting)
+      .map(({ finalTranscript: _, summary: __, ...meeting }) => meeting)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
@@ -117,6 +133,23 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     return this.nextImport()
   }
 
+  async regenerateSummary(id: string): Promise<void> {
+    if (this.regenerateFailure !== undefined) throw this.regenerateFailure
+    this.regenerateRequests.push(id)
+  }
+
+  async editTitle(id: string, title: string): Promise<Meeting> {
+    if (this.editTitleFailure !== undefined) throw this.editTitleFailure
+    const meeting = this.meetings.get(id)
+    if (!meeting) throw new Error(`No Meeting with id ${id}`)
+    const {
+      finalTranscript: _,
+      summary: __,
+      ...updated
+    } = this.save({ ...meeting, title: title.trim() })
+    return updated
+  }
+
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {
     this.listeners.add(listener)
     this.subscriptionCount++
@@ -138,7 +171,9 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     createdAt: new Date(Date.UTC(2026, 11, count)).toISOString(),
     durationMs: 60_000,
     mainLanguage: 'portuguese',
+    summaryFailureReason: null,
     finalTranscript: [],
+    summary: null,
     ...overrides
   }
 }
