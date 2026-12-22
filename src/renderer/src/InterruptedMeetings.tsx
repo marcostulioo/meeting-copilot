@@ -6,7 +6,11 @@ import { errorText, formatDate, formatDuration, UNTITLED } from './format'
  * The Meetings Meeting Copilot quit before finishing (a crash, a shutdown), each with what to
  * do about it: finish it from the audio saved so far, or discard it. Hidden when there are none.
  */
-export function InterruptedMeetings({ meetings }: { meetings: Meeting[] }): React.JSX.Element | null {
+export function InterruptedMeetings({
+  meetings
+}: {
+  meetings: Meeting[]
+}): React.JSX.Element | null {
   if (meetings.length === 0) return null
   const one = meetings.length === 1
   return (

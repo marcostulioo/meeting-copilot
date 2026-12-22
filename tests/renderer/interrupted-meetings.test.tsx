@@ -53,7 +53,9 @@ describe('the interrupted Meetings banner', () => {
     await screen.findByRole('region', { name: 'Interrupted Meetings' })
     expect(banner()).toHaveTextContent('before finishing 2 Meetings. Finish each')
 
-    const item = within(banner()).getByText(/Client call/).closest('li')!
+    const item = within(banner())
+      .getByText(/Client call/)
+      .closest('li')!
     await userEvent.click(within(item).getByRole('button', { name: 'Finish' }))
 
     expect(api.finishRequests).toEqual([first.id])

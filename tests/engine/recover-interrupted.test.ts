@@ -3,16 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { EngineEvent } from '../../src/engine'
-import {
-  fakeWhisperServer,
-  fixturePath,
-  startTestEngine,
-  type TestEngine
-} from '../support/engine'
-import {
-  transcriptAnswer,
-  type FakeWhisperBehavior
-} from '../support/fake-whisper'
+import { fakeWhisperServer, fixturePath, startTestEngine, type TestEngine } from '../support/engine'
+import { transcriptAnswer, type FakeWhisperBehavior } from '../support/fake-whisper'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'
 import { appendBothInFrames, appendInFrames, tone, zeros } from '../support/pcm'
 
@@ -97,7 +89,10 @@ describe('a Meeting interrupted while recording', () => {
   test('skips a Channel that saved only zeros, as stopping would', async () => {
     const crashed = await startEngine({ inference: transcriptAnswer([]) })
     const meeting = await crashed.engine.startMeeting()
-    appendBothInFrames(crashed.engine, meeting.id, { microphone: tone(2_000), system: zeros(3_000) })
+    appendBothInFrames(crashed.engine, meeting.id, {
+      microphone: tone(2_000),
+      system: zeros(3_000)
+    })
 
     const next = await startEngine({
       inferenceByDurationMs: {
@@ -119,7 +114,10 @@ describe('a Meeting interrupted while recording', () => {
     const meeting = await crashed.engine.startMeeting()
 
     const next = await startEngine({ inference: transcriptAnswer([]) })
-    expect(next.engine.getMeeting(meeting.id)).toMatchObject({ stage: 'interrupted', durationMs: 0 })
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      stage: 'interrupted',
+      durationMs: 0
+    })
 
     await next.engine.finishMeeting(meeting.id)
     await next.waitForStage(meeting.id, 'ready')
@@ -175,7 +173,10 @@ describe('a Meeting interrupted while recording', () => {
 
 describe('a Meeting whose work was cut short when Meeting Copilot quit', () => {
   /** Answers so late that the engine is always gone first, as when the app crashed mid-job. */
-  const neverAnswered = { ...transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]), delayMs: 60_000 }
+  const neverAnswered = {
+    ...transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]),
+    delayMs: 60_000
+  }
 
   test('a live Meeting being transcribed is interrupted, and can be finished from its audio', async () => {
     const crashed = await startEngine({ inference: neverAnswered })
@@ -287,7 +288,9 @@ describe('finishing a Meeting', () => {
   })
 
   test('refuses a Meeting that is not interrupted and an unknown one', async () => {
-    const t = await startEngine({ inference: transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]) })
+    const t = await startEngine({
+      inference: transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }])
+    })
     const recording = await t.engine.startMeeting()
     await expect(t.engine.finishMeeting(recording.id)).rejects.toThrow(
       /Only an interrupted Meeting.*\(this one is recording\)/
