@@ -3,7 +3,7 @@
   "id": "01-sprint-planning",
   "title": "Planejamento da sprint 42",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "ana",
       "name": "Ana",
@@ -84,11 +84,18 @@
   "decisions": [
     {
       "text": "O bug do login com Google é a prioridade número um da sprint",
-      "evidenceTurns": [2, 3, 4]
+      "evidenceTurns": [
+        2,
+        3,
+        4
+      ]
     },
     {
       "text": "Deploys só de segunda a quinta, nunca na sexta",
-      "evidenceTurns": [9, 10]
+      "evidenceTurns": [
+        9,
+        10
+      ]
     }
   ],
   "actionItems": [
@@ -96,25 +103,36 @@
       "text": "Corrigir o bug do login e abrir o pull request para a Carla revisar",
       "owner": "bruno",
       "dueDate": "quarta-feira",
-      "evidenceTurns": [4, 5]
+      "evidenceTurns": [
+        4,
+        5
+      ]
     },
     {
       "text": "Escrever os testes de integração do checkout e subir a cobertura para pelo menos 80%",
       "owner": "carla",
       "dueDate": "quinta-feira",
-      "evidenceTurns": [7, 8]
+      "evidenceTurns": [
+        7,
+        8
+      ]
     },
     {
       "text": "Perguntar ao time de infra o prazo da migração para o Postgres 17",
       "owner": "bruno",
       "dueDate": "hoje",
-      "evidenceTurns": [13]
+      "evidenceTurns": [
+        13
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "O banco será migrado para o Postgres 17 nesta sprint ou na próxima?",
-      "evidenceTurns": [11, 12]
+      "evidenceTurns": [
+        11,
+        12
+      ]
     }
   ]
 }

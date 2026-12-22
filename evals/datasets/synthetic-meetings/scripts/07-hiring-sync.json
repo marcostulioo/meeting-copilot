@@ -3,7 +3,7 @@
   "id": "07-hiring-sync",
   "title": "Alinhamento da vaga de backend",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "tiago",
       "name": "Tiago",
@@ -80,7 +80,12 @@
   "decisions": [
     {
       "text": "Kafka sai dos requisitos obrigatórios da vaga e vira um diferencial",
-      "evidenceTurns": [2, 5, 6, 7]
+      "evidenceTurns": [
+        2,
+        5,
+        6,
+        7
+      ]
     }
   ],
   "actionItems": [
@@ -88,23 +93,36 @@
       "text": "Atualizar a descrição da vaga de backend",
       "owner": "tiago",
       "dueDate": "hoje",
-      "evidenceTurns": [7, 8]
+      "evidenceTurns": [
+        7,
+        8
+      ]
     },
     {
       "text": "Levar a faixa salarial ao RH e ao financeiro e dar uma resposta ao Wagner",
       "owner": "vera",
       "dueDate": "próxima terça",
-      "evidenceTurns": [9, 10]
+      "evidenceTurns": [
+        9,
+        10
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "A faixa salarial da vaga será revisada?",
-      "evidenceTurns": [9, 10]
+      "evidenceTurns": [
+        9,
+        10
+      ]
     },
     {
       "text": "Vale a pena abrir a vaga para pessoas de fora do Brasil, trabalhando remoto?",
-      "evidenceTurns": [11, 12, 13]
+      "evidenceTurns": [
+        11,
+        12,
+        13
+      ]
     }
   ]
 }

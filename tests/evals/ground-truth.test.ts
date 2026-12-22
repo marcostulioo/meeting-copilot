@@ -11,7 +11,7 @@ const script = parseMeetingScript({
   id: 'test-meeting',
   title: 'Reunião de teste',
   language: 'pt-BR',
-  participants: [
+  speakers: [
     { id: 'ana', name: 'Ana', voice: 'Luciana', rate: 180 },
     { id: 'bruno', name: 'Bruno', voice: 'Reed', rate: 175 }
   ],
@@ -36,9 +36,11 @@ const generated = () =>
     {
       audio: 'test-meeting.m4a',
       durationMs: 4400,
-      generator: 'macOS say',
-      os: 'macOS 26.6.2',
-      voices: { ana: 'Luciana', bruno: 'Reed (Português (Brasil))' }
+      generatedWith: {
+        generator: 'macOS say',
+        os: 'macOS 26.6.2',
+        voices: { ana: 'Luciana', bruno: 'Reed (Português (Brasil))' }
+      }
     }
   )
 
@@ -63,9 +65,7 @@ describe('buildGroundTruth', () => {
       buildGroundTruth(script, [{ startMs: 0, endMs: 1 }], {
         audio: 'x.m4a',
         durationMs: 10,
-        generator: 'macOS say',
-        os: 'macOS',
-        voices: {}
+        generatedWith: { generator: 'macOS say', os: 'macOS', voices: {} }
       })
     ).toThrow(/2 turns but 1 timings/)
   })

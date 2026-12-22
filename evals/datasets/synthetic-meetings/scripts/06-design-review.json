@@ -3,7 +3,7 @@
   "id": "06-design-review",
   "title": "Revisão das telas de onboarding",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "rafael",
       "name": "Rafael",
@@ -78,15 +78,24 @@
   "decisions": [
     {
       "text": "Aumentar o contraste do botão de pular do onboarding",
-      "evidenceTurns": [4, 5]
+      "evidenceTurns": [
+        4,
+        5
+      ]
     },
     {
       "text": "Pedir acesso à câmera só quando a pessoa for usá-la pela primeira vez",
-      "evidenceTurns": [6, 7]
+      "evidenceTurns": [
+        6,
+        7
+      ]
     },
     {
       "text": "Colocar um fundo sólido atrás do texto das ilustrações em todas as telas",
-      "evidenceTurns": [8, 9]
+      "evidenceTurns": [
+        8,
+        9
+      ]
     }
   ],
   "actionItems": [
@@ -94,19 +103,26 @@
       "text": "Atualizar o protótipo com as mudanças",
       "owner": "rafael",
       "dueDate": "amanhã",
-      "evidenceTurns": [12]
+      "evidenceTurns": [
+        12
+      ]
     },
     {
       "text": "Marcar uma nova rodada de testes com usuários",
       "owner": "sofia",
       "dueDate": "semana que vem",
-      "evidenceTurns": [13]
+      "evidenceTurns": [
+        13
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "Quem vai revisar as traduções dos textos para o espanhol?",
-      "evidenceTurns": [10, 11]
+      "evidenceTurns": [
+        10,
+        11
+      ]
     }
   ]
 }

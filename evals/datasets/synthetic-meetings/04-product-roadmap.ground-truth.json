@@ -14,7 +14,7 @@
       "marina": "Grandma (Português (Brasil))"
     }
   },
-  "participants": [
+  "speakers": [
     {
       "id": "julia",
       "name": "Júlia",
@@ -147,45 +147,71 @@
   "decisions": [
     {
       "text": "A API pública é a prioridade do primeiro trimestre",
-      "evidenceTurns": [3, 5, 7, 8, 9]
+      "evidenceTurns": [
+        3,
+        5,
+        7,
+        8,
+        9
+      ]
     },
     {
       "text": "A exportação de relatórios em PDF entra logo depois da API pública",
-      "evidenceTurns": [7]
+      "evidenceTurns": [
+        7
+      ]
     },
     {
       "text": "O modo escuro fica para o segundo trimestre",
-      "evidenceTurns": [7]
+      "evidenceTurns": [
+        7
+      ]
     },
     {
       "text": "Não prometer aos clientes data de entrega da API antes de terminar o design técnico",
-      "evidenceTurns": [9, 10]
+      "evidenceTurns": [
+        9,
+        10
+      ]
     }
   ],
   "actionItems": [
     {
       "text": "Escrever o documento de design da API, incluindo como versioná-la",
-      "evidenceTurns": [10, 11, 16],
       "owner": "lucas",
-      "dueDate": "dia 31"
+      "dueDate": "dia 31",
+      "evidenceTurns": [
+        10,
+        11,
+        15,
+        16
+      ]
     },
     {
       "text": "Conversar com os dois clientes enterprise sobre os endpoints de que precisam",
-      "evidenceTurns": [12],
       "owner": "marina",
-      "dueDate": "semana que vem"
+      "dueDate": "semana que vem",
+      "evidenceTurns": [
+        12
+      ]
     },
     {
       "text": "Atualizar o roadmap no Notion e compartilhar com a empresa",
-      "evidenceTurns": [17],
       "owner": "julia",
-      "dueDate": "hoje à tarde"
+      "dueDate": "hoje à tarde",
+      "evidenceTurns": [
+        17
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "O uso da API será cobrado à parte ou incluído no plano enterprise?",
-      "evidenceTurns": [13, 14, 16]
+      "evidenceTurns": [
+        13,
+        14,
+        16
+      ]
     }
   ]
 }

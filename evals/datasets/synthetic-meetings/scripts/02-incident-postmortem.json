@@ -3,7 +3,7 @@
   "id": "02-incident-postmortem",
   "title": "Post-mortem do incidente na API de pagamentos",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "diego",
       "name": "Diego",
@@ -110,15 +110,25 @@
   "decisions": [
     {
       "text": "Migrations em tabelas com mais de um milhão de linhas precisam de revisão do time de dados",
-      "evidenceTurns": [6, 7, 8]
+      "evidenceTurns": [
+        6,
+        7,
+        8
+      ]
     },
     {
       "text": "A cópia do volume de produção em staging fica para depois",
-      "evidenceTurns": [7, 8]
+      "evidenceTurns": [
+        7,
+        8
+      ]
     },
     {
       "text": "Criar um alerta de latência no p99 da API de pagamentos",
-      "evidenceTurns": [12, 13]
+      "evidenceTurns": [
+        12,
+        13
+      ]
     }
   ],
   "actionItems": [
@@ -126,41 +136,61 @@
       "text": "Escrever um runbook de rollback, incluindo quem tem permissão para reverter",
       "owner": "gabi",
       "dueDate": "próxima sexta-feira",
-      "evidenceTurns": [4, 9, 10, 11]
+      "evidenceTurns": [
+        4,
+        9,
+        10,
+        11
+      ]
     },
     {
       "text": "Configurar no Datadog o alerta de latência no p99",
       "owner": "elisa",
       "dueDate": "quarta-feira",
-      "evidenceTurns": [13, 14]
+      "evidenceTurns": [
+        13,
+        14
+      ]
     },
     {
       "text": "Levar à diretoria a pergunta sobre o reembolso de quem pagou duas vezes",
       "owner": "diego",
       "dueDate": null,
-      "evidenceTurns": [17]
+      "evidenceTurns": [
+        17
+      ]
     },
     {
       "text": "Revisar as migrations que estão na fila para ver se alguma tem o mesmo risco",
       "owner": "fabio",
       "dueDate": null,
-      "evidenceTurns": [18]
+      "evidenceTurns": [
+        18
+      ]
     },
     {
       "text": "Mandar o resumo no canal do incidente",
       "owner": "diego",
       "dueDate": "hoje",
-      "evidenceTurns": [19]
+      "evidenceTurns": [
+        19
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "Os clientes afetados serão avisados por e-mail?",
-      "evidenceTurns": [15]
+      "evidenceTurns": [
+        15
+      ]
     },
     {
       "text": "Quem pagou duas vezes será reembolsado automaticamente?",
-      "evidenceTurns": [15, 16, 17]
+      "evidenceTurns": [
+        15,
+        16,
+        17
+      ]
     }
   ]
 }

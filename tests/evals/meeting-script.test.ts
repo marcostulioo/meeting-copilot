@@ -7,7 +7,7 @@ const validScript = () => ({
   id: 'test-meeting',
   title: 'Reunião de teste',
   language: 'pt-BR',
-  participants: [
+  speakers: [
     { id: 'ana', name: 'Ana', voice: 'Luciana', rate: 180 },
     { id: 'bruno', name: 'Bruno', voice: 'Reed', rate: 175 }
   ],
@@ -34,34 +34,30 @@ describe('parseMeetingScript', () => {
     ['has another schema version', (s) => ({ ...s, schemaVersion: 2 }), /schemaVersion must be 1/],
     ['has an id that is not a file name', (s) => ({ ...s, id: 'Sprint Planning' }), /id must be/],
     ['has a blank title', (s) => ({ ...s, title: ' ' }), /title must be a non-empty string/],
+    ['has a single speaker', (s) => ({ ...s, speakers: [s.speakers[0]] }), /2 to 4 speakers/],
     [
-      'has a single participant',
-      (s) => ({ ...s, participants: [s.participants[0]] }),
-      /2 to 4 participants/
+      'repeats a speaker id',
+      (s) => ({ ...s, speakers: [s.speakers[0], { ...s.speakers[1], id: 'ana' }] }),
+      /speaker id "ana" is repeated/
     ],
     [
-      'repeats a participant id',
-      (s) => ({ ...s, participants: [s.participants[0], { ...s.participants[1], id: 'ana' }] }),
-      /participant id "ana" is repeated/
-    ],
-    [
-      'gives two participants the same voice',
+      'gives two speakers the same voice',
       (s) => ({
         ...s,
-        participants: [s.participants[0], { ...s.participants[1], voice: 'Luciana' }]
+        speakers: [s.speakers[0], { ...s.speakers[1], voice: 'Luciana' }]
       }),
-      /voice "Luciana" is used by more than one participant/
+      /voice "Luciana" is used by more than one speaker/
     ],
     [
       'has a rate that is not a number',
-      (s) => ({ ...s, participants: [s.participants[0], { ...s.participants[1], rate: 'fast' }] }),
-      /participants\[1\]\.rate must be a positive number/
+      (s) => ({ ...s, speakers: [s.speakers[0], { ...s.speakers[1], rate: 'fast' }] }),
+      /speakers\[1\]\.rate must be a positive number/
     ],
     ['has no turns', (s) => ({ ...s, turns: [] }), /at least one turn/],
     [
-      'has a turn by someone who is not a participant',
+      'has a turn by someone who is not a speaker',
       (s) => ({ ...s, turns: [...s.turns, { speaker: 'carla', text: 'Oi' }] }),
-      /turns\[3\]\.speaker "carla" is not a participant/
+      /turns\[3\]\.speaker "carla" is not a speaker/
     ],
     [
       'has a blank turn',
@@ -69,9 +65,9 @@ describe('parseMeetingScript', () => {
       /turns\[3\]\.text must be a non-empty string/
     ],
     [
-      'has a participant who never speaks',
+      'has a speaker who never speaks',
       (s) => ({ ...s, turns: s.turns.filter((t) => t.speaker === 'ana') }),
-      /participant "bruno" never speaks/
+      /speaker "bruno" never speaks/
     ],
     [
       'cites a turn that does not exist as evidence',
@@ -84,9 +80,9 @@ describe('parseMeetingScript', () => {
       /openQuestions\[0\]\.evidenceTurns must list turn numbers/
     ],
     [
-      'gives an Action Item to someone who is not a participant',
+      'gives an Action Item to someone who is not a speaker',
       (s) => ({ ...s, actionItems: [{ ...s.actionItems[0], owner: 'carla' }] }),
-      /actionItems\[0\]\.owner "carla" is not a participant/
+      /actionItems\[0\]\.owner "carla" is not a speaker/
     ],
     [
       'gives an Action Item a due date that is not text',

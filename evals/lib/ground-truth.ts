@@ -3,10 +3,12 @@
 // evals/README.md; ticket 14 (DER) reads the Speaker turns, ticket 20 (Summary evals) the
 // expected Decisions, Action Items and Open Questions.
 
+import type { TurnTiming } from './audio'
+
 export const SCHEMA_VERSION = 1
 
 /** Someone in the scripted meeting, voiced by one macOS `say` voice. */
-export interface Participant {
+export interface Speaker {
   /** Short id used by turns and Action Item owners, e.g. "ana". */
   id: string
   /** The name others call them by in the dialogue, e.g. "Ana". */
@@ -18,7 +20,7 @@ export interface Participant {
 }
 
 export interface ScriptTurn {
-  /** A participant id. */
+  /** A speaker id. */
   speaker: string
   text: string
 }
@@ -31,7 +33,7 @@ export interface ExpectedItem {
 }
 
 export interface ExpectedActionItem extends ExpectedItem {
-  /** A participant id, or null when nobody took it on aloud. */
+  /** A speaker id, or null when nobody took it on aloud. */
   owner: string | null
   /** The due date as said in the meeting (e.g. "sexta-feira"), or null when none was said. */
   dueDate: string | null
@@ -45,7 +47,7 @@ export interface MeetingScript {
   title: string
   /** BCP 47 tag of the main language, e.g. "pt-BR". */
   language: string
-  participants: Participant[]
+  speakers: Speaker[]
   turns: ScriptTurn[]
   decisions: ExpectedItem[]
   actionItems: ExpectedActionItem[]
@@ -113,25 +115,24 @@ function validateScript(json: unknown): MeetingScript {
     fail('id must be lowercase letters, digits and hyphens (it names the files)')
   }
 
-  const participantList = list(script.participants, 'participants')
-  if (participantList.length < 2 || participantList.length > 4)
-    fail('a meeting has 2 to 4 participants')
-  const participants = participantList.map((value, i): Participant => {
-    const p = object(value, `participants[${i}]`)
+  const speakerList = list(script.speakers, 'speakers')
+  if (speakerList.length < 2 || speakerList.length > 4) fail('a meeting has 2 to 4 speakers')
+  const speakers = speakerList.map((value, i): Speaker => {
+    const p = object(value, `speakers[${i}]`)
     if (typeof p.rate !== 'number' || !(p.rate > 0))
-      fail(`participants[${i}].rate must be a positive number`)
+      fail(`speakers[${i}].rate must be a positive number`)
     return {
-      id: text(p.id, `participants[${i}].id`),
-      name: text(p.name, `participants[${i}].name`),
-      voice: text(p.voice, `participants[${i}].voice`),
+      id: text(p.id, `speakers[${i}].id`),
+      name: text(p.name, `speakers[${i}].name`),
+      voice: text(p.voice, `speakers[${i}].voice`),
       rate: p.rate
     }
   })
   const ids = new Set<string>()
   const voices = new Set<string>()
-  for (const p of participants) {
-    if (ids.has(p.id)) fail(`participant id "${p.id}" is repeated`)
-    if (voices.has(p.voice)) fail(`voice "${p.voice}" is used by more than one participant`)
+  for (const p of speakers) {
+    if (ids.has(p.id)) fail(`speaker id "${p.id}" is repeated`)
+    if (voices.has(p.voice)) fail(`voice "${p.voice}" is used by more than one speaker`)
     ids.add(p.id)
     voices.add(p.voice)
   }
@@ -141,11 +142,11 @@ function validateScript(json: unknown): MeetingScript {
   const turns = turnList.map((value, i): ScriptTurn => {
     const t = object(value, `turns[${i}]`)
     const speaker = text(t.speaker, `turns[${i}].speaker`)
-    if (!ids.has(speaker)) fail(`turns[${i}].speaker "${speaker}" is not a participant`)
+    if (!ids.has(speaker)) fail(`turns[${i}].speaker "${speaker}" is not a speaker`)
     return { speaker, text: text(t.text, `turns[${i}].text`) }
   })
-  for (const p of participants) {
-    if (!turns.some((t) => t.speaker === p.id)) fail(`participant "${p.id}" never speaks`)
+  for (const p of speakers) {
+    if (!turns.some((t) => t.speaker === p.id)) fail(`speaker "${p.id}" never speaks`)
   }
 
   const items = (key: 'decisions' | 'openQuestions'): ExpectedItem[] =>
@@ -156,13 +157,11 @@ function validateScript(json: unknown): MeetingScript {
       const item = parseItem(value, path, turns.length)
       const { owner, dueDate } = value as Json
       if (owner !== null && (typeof owner !== 'string' || !ids.has(owner))) {
-        fail(
-          `${path}.owner "${String(owner)}" is not a participant (use null when nobody took it on)`
-        )
+        fail(`${path}.owner "${String(owner)}" is not a speaker (use null when nobody took it on)`)
       }
       if (dueDate !== null && typeof dueDate !== 'string')
         fail(`${path}.dueDate must be a string or null`)
-      return { ...item, owner, dueDate }
+      return { text: item.text, owner, dueDate, evidenceTurns: item.evidenceTurns }
     }
   )
 
@@ -171,7 +170,7 @@ function validateScript(json: unknown): MeetingScript {
     id: script.id,
     title: text(script.title, 'title'),
     language: text(script.language, 'language'),
-    participants,
+    speakers,
     turns,
     decisions: items('decisions'),
     actionItems,
@@ -180,9 +179,16 @@ function validateScript(json: unknown): MeetingScript {
 }
 
 /** A turn of the generated meeting: who spoke, what, and exactly when in the audio. */
-export interface GroundTruthTurn extends ScriptTurn {
-  startMs: number
-  endMs: number
+export interface GroundTruthTurn extends ScriptTurn, TurnTiming {}
+
+/** How a meeting's audio was produced. */
+export interface GenerationInfo {
+  /** e.g. "macOS say". */
+  generator: string
+  /** e.g. "macOS 26.6.2 (25G83)": voices can change between releases. */
+  os: string
+  /** The full `say` voice name used for each speaker id. */
+  voices: Record<string, string>
 }
 
 /**
@@ -193,40 +199,31 @@ export interface MeetingGroundTruth extends Omit<MeetingScript, 'turns'> {
   /** File name of the audio, in the same folder. */
   audio: string
   durationMs: number
-  generatedWith: {
-    /** e.g. "macOS say". */
-    generator: string
-    /** e.g. "macOS 26.6.2 (25G83)": voices can change between releases. */
-    os: string
-    /** The full `say` voice name used for each participant id. */
-    voices: Record<string, string>
-  }
+  generatedWith: GenerationInfo
   turns: GroundTruthTurn[]
 }
 
 export interface GeneratedAudio {
   audio: string
   durationMs: number
-  generator: string
-  os: string
-  voices: Record<string, string>
+  generatedWith: GenerationInfo
 }
 
 export function buildGroundTruth(
   script: MeetingScript,
-  timings: { startMs: number; endMs: number }[],
+  timings: TurnTiming[],
   generated: GeneratedAudio
 ): MeetingGroundTruth {
   if (timings.length !== script.turns.length) {
     throw new Error(`The script has ${script.turns.length} turns but ${timings.length} timings`)
   }
-  const { turns, participants, decisions, actionItems, openQuestions, ...header } = script
+  const { turns, speakers, decisions, actionItems, openQuestions, ...header } = script
   return {
     ...header,
     audio: generated.audio,
     durationMs: generated.durationMs,
-    generatedWith: { generator: generated.generator, os: generated.os, voices: generated.voices },
-    participants,
+    generatedWith: generated.generatedWith,
+    speakers,
     turns: turns.map((turn, i) => ({ ...turn, ...timings[i] })),
     decisions,
     actionItems,
@@ -269,11 +266,16 @@ export function parseGroundTruth(json: unknown): MeetingGroundTruth {
     return buildGroundTruth(script, turns, {
       audio,
       durationMs,
-      generator: text(generatedWith.generator, 'generatedWith.generator'),
-      os: text(generatedWith.os, 'generatedWith.os'),
-      voices: Object.fromEntries(
-        Object.entries(voices).map(([id, voice]) => [id, text(voice, `generatedWith.voices.${id}`)])
-      )
+      generatedWith: {
+        generator: text(generatedWith.generator, 'generatedWith.generator'),
+        os: text(generatedWith.os, 'generatedWith.os'),
+        voices: Object.fromEntries(
+          Object.entries(voices).map(([id, voice]) => [
+            id,
+            text(voice, `generatedWith.voices.${id}`)
+          ])
+        )
+      }
     })
   })
 }

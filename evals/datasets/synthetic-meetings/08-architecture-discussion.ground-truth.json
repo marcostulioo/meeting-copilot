@@ -15,7 +15,7 @@
       "bia": "Flo (Português (Brasil))"
     }
   },
-  "participants": [
+  "speakers": [
     {
       "id": "xavier",
       "name": "Xavier",
@@ -172,41 +172,65 @@
   "decisions": [
     {
       "text": "Não migrar para microservices agora",
-      "evidenceTurns": [3, 4, 9]
+      "evidenceTurns": [
+        3,
+        4,
+        9
+      ]
     },
     {
       "text": "Evoluir para um monolito modular, começando pelo módulo de billing",
-      "evidenceTurns": [6, 7, 8, 9]
+      "evidenceTurns": [
+        6,
+        7,
+        8,
+        9
+      ]
     }
   ],
   "actionItems": [
     {
       "text": "Fazer um levantamento dos testes flaky e trazer a lista",
-      "evidenceTurns": [11, 12, 13],
       "owner": "bia",
-      "dueDate": "próxima segunda-feira"
+      "dueDate": "próxima segunda-feira",
+      "evidenceTurns": [
+        11,
+        12,
+        13
+      ]
     },
     {
       "text": "Escrever um RFC com as fronteiras dos módulos e mandar para revisão",
-      "evidenceTurns": [14],
       "owner": "zeca",
-      "dueDate": "fim da sprint"
+      "dueDate": "fim da sprint",
+      "evidenceTurns": [
+        14
+      ]
     },
     {
       "text": "Configurar o cache de dependências no GitHub Actions",
-      "evidenceTurns": [15],
       "owner": "yara",
-      "dueDate": null
+      "dueDate": null,
+      "evidenceTurns": [
+        15
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "No monolito modular, os módulos continuam com um banco só ou cada um ganha o próprio schema?",
-      "evidenceTurns": [17, 18, 19]
+      "evidenceTurns": [
+        17,
+        18,
+        19
+      ]
     },
     {
       "text": "A migração do Redis da versão 6 para a 7 quebra alguma coisa?",
-      "evidenceTurns": [20, 21]
+      "evidenceTurns": [
+        20,
+        21
+      ]
     }
   ]
 }

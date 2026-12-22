@@ -3,7 +3,7 @@
   "id": "03-one-on-one",
   "title": "Conversa individual entre Helena e Igor",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "helena",
       "name": "Helena",
@@ -74,7 +74,11 @@
   "decisions": [
     {
       "text": "Igor vai liderar o onboarding das três pessoas novas que chegam em fevereiro",
-      "evidenceTurns": [5, 6, 7]
+      "evidenceTurns": [
+        5,
+        6,
+        7
+      ]
     }
   ],
   "actionItems": [
@@ -82,19 +86,28 @@
       "text": "Apresentar uma tech talk sobre Kubernetes na reunião geral de engenharia",
       "owner": "igor",
       "dueDate": "dia 15",
-      "evidenceTurns": [8, 9, 10]
+      "evidenceTurns": [
+        8,
+        9,
+        10
+      ]
     },
     {
       "text": "Mandar para o Igor o formulário de pedido de treinamento",
       "owner": "helena",
       "dueDate": "sexta",
-      "evidenceTurns": [12]
+      "evidenceTurns": [
+        12
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "Há orçamento para o Igor ir à KubeCon este ano?",
-      "evidenceTurns": [11, 12]
+      "evidenceTurns": [
+        11,
+        12
+      ]
     }
   ]
 }

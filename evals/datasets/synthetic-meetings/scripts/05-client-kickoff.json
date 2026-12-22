@@ -3,7 +3,7 @@
   "id": "05-client-kickoff",
   "title": "Kickoff do aplicativo de agendamento",
   "language": "pt-BR",
-  "participants": [
+  "speakers": [
     {
       "id": "nina",
       "name": "Nina",
@@ -104,7 +104,12 @@
   "decisions": [
     {
       "text": "O aplicativo será feito em React Native, para iOS e Android",
-      "evidenceTurns": [9, 10, 11, 12]
+      "evidenceTurns": [
+        9,
+        10,
+        11,
+        12
+      ]
     }
   ],
   "actionItems": [
@@ -112,31 +117,44 @@
       "text": "Pedir ao fornecedor a documentação da API do sistema da clínica",
       "owner": "otavio",
       "dueDate": "essa semana",
-      "evidenceTurns": [6, 7]
+      "evidenceTurns": [
+        6,
+        7
+      ]
     },
     {
       "text": "Montar uma proposta com duas opções de cronograma e mandar para o Otávio",
       "owner": "nina",
       "dueDate": null,
-      "evidenceTurns": [17]
+      "evidenceTurns": [
+        17
+      ]
     },
     {
       "text": "Preparar uma estimativa técnica das duas opções de cronograma",
       "owner": "paula",
       "dueDate": null,
-      "evidenceTurns": [18]
+      "evidenceTurns": [
+        18
+      ]
     },
     {
       "text": "Levar à diretoria a opção de lançar uma primeira versão sem integração",
       "owner": "otavio",
       "dueDate": null,
-      "evidenceTurns": [16]
+      "evidenceTurns": [
+        16
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "A diretoria aceita lançar em julho uma primeira versão sem integração, só com agendamento manual?",
-      "evidenceTurns": [14, 15, 16]
+      "evidenceTurns": [
+        14,
+        15,
+        16
+      ]
     }
   ]
 }

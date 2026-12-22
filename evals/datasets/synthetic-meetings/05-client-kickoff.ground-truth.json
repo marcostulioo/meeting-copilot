@@ -14,7 +14,7 @@
       "paula": "Flo (Português (Brasil))"
     }
   },
-  "participants": [
+  "speakers": [
     {
       "id": "nina",
       "name": "Nina",
@@ -153,39 +153,57 @@
   "decisions": [
     {
       "text": "O aplicativo será feito em React Native, para iOS e Android",
-      "evidenceTurns": [9, 10, 11, 12]
+      "evidenceTurns": [
+        9,
+        10,
+        11,
+        12
+      ]
     }
   ],
   "actionItems": [
     {
       "text": "Pedir ao fornecedor a documentação da API do sistema da clínica",
-      "evidenceTurns": [6, 7],
       "owner": "otavio",
-      "dueDate": "essa semana"
+      "dueDate": "essa semana",
+      "evidenceTurns": [
+        6,
+        7
+      ]
     },
     {
       "text": "Montar uma proposta com duas opções de cronograma e mandar para o Otávio",
-      "evidenceTurns": [17],
       "owner": "nina",
-      "dueDate": null
+      "dueDate": null,
+      "evidenceTurns": [
+        17
+      ]
     },
     {
       "text": "Preparar uma estimativa técnica das duas opções de cronograma",
-      "evidenceTurns": [18],
       "owner": "paula",
-      "dueDate": null
+      "dueDate": null,
+      "evidenceTurns": [
+        18
+      ]
     },
     {
       "text": "Levar à diretoria a opção de lançar uma primeira versão sem integração",
-      "evidenceTurns": [16],
       "owner": "otavio",
-      "dueDate": null
+      "dueDate": null,
+      "evidenceTurns": [
+        16
+      ]
     }
   ],
   "openQuestions": [
     {
       "text": "A diretoria aceita lançar em julho uma primeira versão sem integração, só com agendamento manual?",
-      "evidenceTurns": [14, 15, 16]
+      "evidenceTurns": [
+        14,
+        15,
+        16
+      ]
     }
   ]
 }
