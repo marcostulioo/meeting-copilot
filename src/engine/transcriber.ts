@@ -23,9 +23,16 @@ export interface Transcriber {
   close(): Promise<void>
 }
 
+/** A segment as whisper-server writes it: times in seconds, text with its leading spaces. */
+interface WhisperSegment {
+  start: number
+  end: number
+  text: string
+}
+
 interface VerboseJson {
   language?: string
-  segments?: { start: number; end: number; text: string }[]
+  segments?: WhisperSegment[]
   error?: string
 }
 
@@ -68,7 +75,7 @@ export class WhisperServerTranscriber implements Transcriber {
  * each Segment by its time range. A segment left with nothing but the fragment is dropped and
  * its end time goes to the Segment that took it.
  */
-function toSegments(raw: { start: number; end: number; text: string }[]): TranscribedSegment[] {
+function toSegments(raw: WhisperSegment[]): TranscribedSegment[] {
   const segments: TranscribedSegment[] = []
   let previousText = ''
   for (const { start, end, text } of raw) {
@@ -87,11 +94,16 @@ function toSegments(raw: { start: number; end: number; text: string }[]): Transc
   return segments
 }
 
-/** A character of a script written without spaces between words (Chinese, Japanese, Thai…). */
-const UNSPACED =
-  '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Tibetan}]'
-const ENDS_IN_SPACED_WORD = new RegExp(`(?!${UNSPACED})\\S$`, 'u')
-const HAS_UNSPACED = new RegExp(UNSPACED, 'u')
+/**
+ * A character of a script written without spaces between words (Chinese, Japanese, Thai…),
+ * or of the full-width punctuation those scripts use (。，？).
+ */
+const UNSPACED_SCRIPT_CHAR =
+  '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Tibetan}\\u3000-\\u303F\\uFF00-\\uFFEF]'
+const ENDS_IN_SPACED_WORD = new RegExp(`(?!${UNSPACED_SCRIPT_CHAR})\\S$`, 'u')
+const HAS_UNSPACED = new RegExp(UNSPACED_SCRIPT_CHAR, 'u')
+/** Opening brackets and quotes (and Spanish ¿ ¡) start something new, never finish a word. */
+const OPENS_SOMETHING = /^[\p{Ps}\p{Pi}¿¡]/u
 
 /**
  * Whether `fragment`, at the start of a segment, finishes the word `previousText` ends with.
@@ -99,7 +111,11 @@ const HAS_UNSPACED = new RegExp(UNSPACED, 'u')
  * are never joined.
  */
 function continuesWord(previousText: string, fragment: string): boolean {
-  return ENDS_IN_SPACED_WORD.test(previousText) && !HAS_UNSPACED.test(fragment)
+  return (
+    ENDS_IN_SPACED_WORD.test(previousText) &&
+    !HAS_UNSPACED.test(fragment) &&
+    !OPENS_SOMETHING.test(fragment)
+  )
 }
 
 /**

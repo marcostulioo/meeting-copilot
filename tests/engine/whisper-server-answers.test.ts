@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { fixturePath, type TestEngine } from '../support/engine'
+import type { Segment } from '../../src/engine'
+import { fixturePath, type FakeSegment, type TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer as startEngine } from '../support/fake-whisper'
 import { appendBothInFrames, appendInFrames, tone } from '../support/pcm'
 
@@ -125,8 +126,8 @@ describe('closing the engine while whisper-server is starting', () => {
 
 /** Imports a file whose transcript is `segments` and returns its Final Transcript. */
 async function importTranscribedAs(
-  segments: { start: number; end: number; text: string }[]
-): Promise<{ startMs: number; endMs: number; text: string }[]> {
+  segments: FakeSegment[]
+): Promise<Pick<Segment, 'startMs' | 'endMs' | 'text'>[]> {
   const engine = await startWithFakeWhisperServer({
     inference: { body: { language: 'portuguese', segments } }
   })
@@ -176,6 +177,38 @@ describe('words whisper-server splits across segments', () => {
       { startMs: 0, endMs: 2000, text: '大家好。' },
       { startMs: 2000, endMs: 4000, text: '今天讨论架构。' },
       { startMs: 4000, endMs: 6000, text: 'では、始めましょう。' }
+    ])
+  })
+
+  test('keeps apart a segment after full-width punctuation, even if it is in Latin letters', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 0, end: 2, text: '大家好。' },
+        { start: 2, end: 3, text: 'OK，' },
+        { start: 3, end: 4, text: '开始。' }
+      ])
+    ).toEqual([
+      { startMs: 0, endMs: 2000, text: '大家好。' },
+      { startMs: 2000, endMs: 3000, text: 'OK，' },
+      { startMs: 3000, endMs: 4000, text: '开始。' }
+    ])
+  })
+
+  test('keeps apart a segment that opens with a bracket or a quote, which starts no word', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 0, end: 2, text: ' Bom dia' },
+        { start: 2, end: 3, text: '(risos)' },
+        { start: 3, end: 4, text: '[Música]' },
+        { start: 4, end: 6, text: '“Olá”, disse ela' },
+        { start: 6, end: 8, text: '¿Qué tal?' }
+      ])
+    ).toEqual([
+      { startMs: 0, endMs: 2000, text: 'Bom dia' },
+      { startMs: 2000, endMs: 3000, text: '(risos)' },
+      { startMs: 3000, endMs: 4000, text: '[Música]' },
+      { startMs: 4000, endMs: 6000, text: '“Olá”, disse ela' },
+      { startMs: 6000, endMs: 8000, text: '¿Qué tal?' }
     ])
   })
 
