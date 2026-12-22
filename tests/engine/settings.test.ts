@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import { DEFAULT_SUMMARY_MODEL } from '../../src/engine'
-import { startTestEngine, type TestEngine } from '../support/engine'
+import { readdir, readFile } from 'node:fs/promises'
+import {
+  fixturePath,
+  startTestEngine,
+  type FakeTranscript,
+  type TestEngine
+} from '../support/engine'
+import { FakeKeychain } from '../support/fake-keychain'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -102,5 +109,183 @@ describe('changing Settings', () => {
     ]) {
       expect(t.engine.updateSettings({ ollamaBaseUrl: url }).ollamaBaseUrl).toBe(url)
     }
+  })
+})
+
+const transcript: FakeTranscript = {
+  language: 'portuguese',
+  segments: [{ start: 0, end: 4, text: 'Bom dia, vamos começar.' }]
+}
+
+/** Imports a Meeting and returns the Authorization header its Summary request carried, if any. */
+async function authorizationOfNextSummary(engine: TestEngine): Promise<string | undefined> {
+  const before = engine.llm.requests.length
+  const meeting = await engine.engine.importFile(fixturePath('planning-pt-br.m4a'))
+  await engine.waitForStage(meeting.id, 'ready')
+  const request = engine.llm.requests[before]
+  return request?.headers.authorization
+}
+
+describe('the OpenRouter API key', () => {
+  test('a saved key is used instead of the environment one, and never shown back', async () => {
+    t = await startTestEngine({
+      fakeTranscript: transcript,
+      secretEncryptor: new FakeKeychain(),
+      summary: { environmentApiKey: 'sk-or-from-env' }
+    })
+    expect(t.engine.getSettings().openRouterApiKey).toBe('environment')
+
+    const settings = await t.engine.saveOpenRouterApiKey('  sk-or-v1-saved  ')
+
+    expect(settings.openRouterApiKey).toBe('saved')
+    expect(JSON.stringify(t.engine.getSettings())).not.toContain('sk-or-v1-saved')
+    expect(await authorizationOfNextSummary(t)).toBe('Bearer sk-or-v1-saved')
+  })
+
+  test('is stored only encrypted: no file in the data folder holds it as text', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    try {
+      const before = await startTestEngine({ dataDir, secretEncryptor: new FakeKeychain() })
+      await before.engine.saveOpenRouterApiKey('sk-or-v1-plain-text-check')
+      await before.dispose()
+
+      for (const name of await readdir(dataDir, { recursive: true })) {
+        const content = await readFile(join(dataDir, name)).catch(() => Buffer.alloc(0))
+        expect(content.includes('sk-or-v1-plain-text-check'), name).toBe(false)
+      }
+    } finally {
+      await rm(dataDir, { recursive: true, force: true })
+    }
+  })
+
+  test('survives a restart', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    try {
+      const keychain = new FakeKeychain()
+      const before = await startTestEngine({ dataDir, secretEncryptor: keychain })
+      await before.engine.saveOpenRouterApiKey('sk-or-v1-kept')
+      await before.dispose()
+
+      t = await startTestEngine({
+        dataDir,
+        fakeTranscript: transcript,
+        secretEncryptor: keychain,
+        summary: { environmentApiKey: undefined }
+      })
+      expect(t.engine.getSettings().openRouterApiKey).toBe('saved')
+      expect(await authorizationOfNextSummary(t)).toBe('Bearer sk-or-v1-kept')
+    } finally {
+      await rm(dataDir, { recursive: true, force: true })
+    }
+  })
+
+  test('removing it falls back to the environment key, then to none', async () => {
+    t = await startTestEngine({
+      fakeTranscript: transcript,
+      secretEncryptor: new FakeKeychain(),
+      summary: { environmentApiKey: 'sk-or-from-env' }
+    })
+    await t.engine.saveOpenRouterApiKey('sk-or-v1-saved')
+
+    expect(t.engine.removeOpenRouterApiKey().openRouterApiKey).toBe('environment')
+    expect(await authorizationOfNextSummary(t)).toBe('Bearer sk-or-from-env')
+  })
+
+  test('with neither a saved nor an environment key, the Summary asks for one in Settings', async () => {
+    t = await startTestEngine({
+      fakeTranscript: transcript,
+      secretEncryptor: new FakeKeychain(),
+      summary: { environmentApiKey: undefined }
+    })
+    await t.engine.saveOpenRouterApiKey('sk-or-v1-saved')
+    expect(t.engine.removeOpenRouterApiKey().openRouterApiKey).toBe('missing')
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForStage(meeting.id, 'ready')
+
+    expect(t.llm.requests).toHaveLength(0)
+    expect(t.engine.getMeeting(meeting.id)?.summaryFailureReason).toBe(
+      'No OpenRouter API key: add it in Settings and generate the Summary again'
+    )
+  })
+
+  test('is refused when this Mac cannot encrypt it, rather than stored in plain text', async () => {
+    const keychain = new FakeKeychain()
+    keychain.available = false
+    t = await startTestEngine({
+      secretEncryptor: keychain,
+      summary: { environmentApiKey: undefined }
+    })
+
+    await expect(t.engine.saveOpenRouterApiKey('sk-or-v1-saved')).rejects.toThrow(
+      'The API key was not saved: this Mac cannot encrypt it (the Keychain is unavailable). ' +
+        'Set OPENROUTER_API_KEY in .env instead.'
+    )
+    expect(t.engine.getSettings().openRouterApiKey).toBe('missing')
+  })
+
+  test('is refused when the engine runs with no encryption at all', async () => {
+    t = await startTestEngine({ summary: { environmentApiKey: undefined } })
+
+    await expect(t.engine.saveOpenRouterApiKey('sk-or-v1-saved')).rejects.toThrow(
+      'The API key was not saved: this Mac cannot encrypt it'
+    )
+    expect(t.engine.getSettings().openRouterApiKey).toBe('missing')
+  })
+
+  test('a blank key is refused', async () => {
+    t = await startTestEngine({ secretEncryptor: new FakeKeychain() })
+
+    await expect(t.engine.saveOpenRouterApiKey('   ')).rejects.toThrow(
+      'The OpenRouter API key cannot be blank'
+    )
+  })
+
+  test('a saved key that can no longer be decrypted fails the Summary with a way out', async () => {
+    const keychain = new FakeKeychain()
+    t = await startTestEngine({ fakeTranscript: transcript, secretEncryptor: keychain })
+    await t.engine.saveOpenRouterApiKey('sk-or-v1-saved')
+    keychain.decryptError = new Error('Keychain item not found')
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForStage(meeting.id, 'ready')
+
+    expect(t.llm.requests).toHaveLength(0)
+    expect(t.engine.getMeeting(meeting.id)?.summaryFailureReason).toBe(
+      'Could not decrypt the saved OpenRouter API key (Keychain item not found). ' +
+        'Save it again in Settings and generate the Summary again.'
+    )
+  })
+
+  test('a saved key cannot be used by an engine started with no encryption', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    try {
+      const before = await startTestEngine({ dataDir, secretEncryptor: new FakeKeychain() })
+      await before.engine.saveOpenRouterApiKey('sk-or-v1-saved')
+      await before.dispose()
+
+      t = await startTestEngine({ dataDir, fakeTranscript: transcript })
+      const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+      await t.waitForStage(meeting.id, 'ready')
+
+      expect(t.llm.requests).toHaveLength(0)
+      expect(t.engine.getMeeting(meeting.id)?.summaryFailureReason).toMatch(
+        /^Could not decrypt the saved OpenRouter API key \(no encryption available\)/
+      )
+    } finally {
+      await rm(dataDir, { recursive: true, force: true })
+    }
+  })
+
+  test('Ollama gets no API key even when one is saved', async () => {
+    t = await startTestEngine({ fakeTranscript: transcript, secretEncryptor: new FakeKeychain() })
+    await t.engine.saveOpenRouterApiKey('sk-or-v1-saved')
+    t.useOllama()
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForStage(meeting.id, 'ready')
+
+    expect(t.ollama.requests).toHaveLength(1)
+    expect(t.ollama.requests[0].headers.authorization).toBeUndefined()
   })
 })

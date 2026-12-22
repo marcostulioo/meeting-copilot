@@ -6,7 +6,8 @@ import {
   type MeetingEngine,
   type MeetingEngineOptions,
   type EngineEvent,
-  type MeetingStage
+  type MeetingStage,
+  type SecretEncryptor
 } from '../../src/engine'
 import { FakeLlmServer } from './fake-llm-server'
 import { findTestWhisperModel, findVadModel, missingModelMessage } from './models'
@@ -53,6 +54,8 @@ export async function startTestEngine(
     /** What time it is for the engine, e.g. to give a Meeting a known date. */
     clock?: MeetingEngineOptions['clock']
     dataDir?: string
+    /** Encrypts the saved API key, as the app's Keychain-backed safeStorage does. */
+    secretEncryptor?: SecretEncryptor
     /** Remove the given data folder on dispose too (a folder made without one always is). */
     ownsDataDir?: boolean
   } = {}
@@ -81,7 +84,8 @@ export async function startTestEngine(
       ...overrides.transcription
     },
     summary,
-    clock: overrides.clock
+    clock: overrides.clock,
+    secretEncryptor: overrides.secretEncryptor
   })
 
   const events: EngineEvent[] = []

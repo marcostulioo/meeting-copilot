@@ -37,6 +37,20 @@ import { defaultWhisperServerPath } from './whisper-server-path'
 
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
 
+/**
+ * Encrypts secrets (the OpenRouter API key) before the engine stores them. The app uses
+ * Electron's safeStorage, whose key lives in the macOS Keychain; tests use a fake.
+ */
+export interface SecretEncryptor {
+  /** False when this machine cannot encrypt (e.g. no Keychain): secrets are then never saved. */
+  isAvailable(): Promise<boolean>
+  encrypt(plainText: string): Promise<Uint8Array>
+  decrypt(encrypted: Uint8Array): Promise<string>
+}
+
+/** Name of the OpenRouter API key in the store's secrets. */
+const OPENROUTER_API_KEY = 'openrouter-api-key'
+
 export interface MeetingEngineOptions {
   /** Folder for the SQLite database and audio (live recordings in `audio/`). */
   dataDir: string
@@ -62,6 +76,8 @@ export interface MeetingEngineOptions {
   }
   /** What time it is; defaults to the system clock. Tests pass a fixed one. */
   clock?: () => Date
+  /** Without one, the API key cannot be saved and only `summary.environmentApiKey` works. */
+  secretEncryptor?: SecretEncryptor
 }
 
 /** The Meeting engine's public interface: commands in, events and queries out. */
@@ -144,6 +160,13 @@ export interface MeetingEngine {
    * uses them; there is nothing to restart.
    */
   updateSettings(changes: Partial<Settings>): SettingsState
+  /**
+   * Saves the OpenRouter API key, trimmed and encrypted (macOS Keychain); it is never stored in
+   * plain text and never returned. Refused when this Mac cannot encrypt it.
+   */
+  saveOpenRouterApiKey(key: string): Promise<SettingsState>
+  /** Forgets the saved API key; the environment one, if any, is used again. */
+  removeOpenRouterApiKey(): SettingsState
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -203,11 +226,30 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   const getSettings = (): SettingsState => ({
     ...settingsFrom(store.getAllSettings()),
-    openRouterApiKey: summaryOptions.environmentApiKey ? 'environment' : 'missing'
+    openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
+      ? 'saved'
+      : summaryOptions.environmentApiKey
+        ? 'environment'
+        : 'missing'
   })
 
+  /** The saved API key, decrypted, or else the environment one. */
+  async function openRouterApiKey(): Promise<string | undefined> {
+    const saved = store.getSecret(OPENROUTER_API_KEY)
+    if (!saved) return summaryOptions.environmentApiKey || undefined
+    try {
+      if (!options.secretEncryptor) throw new Error('no encryption available')
+      return await options.secretEncryptor.decrypt(saved)
+    } catch (error) {
+      throw new Error(
+        `Could not decrypt the saved OpenRouter API key (${errorMessage(error)}). ` +
+          'Save it again in Settings and generate the Summary again.'
+      )
+    }
+  }
+
   /** The provider the current Settings point at, built for each Summary so changes apply at once. */
-  function currentSummaryConfig(): SummaryProviderConfig {
+  async function currentSummaryConfig(): Promise<SummaryProviderConfig> {
     const settings = getSettings()
     const request = { timeoutMs: summaryOptions.timeoutMs, language: settings.summaryLanguage }
     if (settings.summaryProvider === 'ollama') {
@@ -222,7 +264,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       provider: 'openrouter',
       baseUrl: summaryOptions.openRouterBaseUrl ?? OPENROUTER_BASE_URL,
       model: settings.openRouterModel,
-      apiKey: summaryOptions.environmentApiKey || undefined,
+      apiKey: await openRouterApiKey(),
       ...request
     }
   }
@@ -301,7 +343,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     moveToStage(meetingId, 'summarizing')
     try {
       const segments = store.getFinalTranscript(meetingId)
-      const summaryProvider = new ChatCompletionsSummaryProvider(currentSummaryConfig())
+      const summaryProvider = new ChatCompletionsSummaryProvider(await currentSummaryConfig())
       const result = await summaryProvider.summarize(segments, closing.signal)
       if (isDeleted(meetingId)) return
       store.saveSummary(
@@ -565,6 +607,29 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     updateSettings(changes) {
       assertOpen()
       store.saveSettings(validateSettingsChange(changes))
+      return getSettings()
+    },
+
+    async saveOpenRouterApiKey(key) {
+      assertOpen()
+      const trimmed = typeof key === 'string' ? key.trim() : ''
+      if (trimmed === '') throw new Error('The OpenRouter API key cannot be blank')
+      const encryptor = options.secretEncryptor
+      if (!encryptor || !(await encryptor.isAvailable())) {
+        throw new Error(
+          'The API key was not saved: this Mac cannot encrypt it (the Keychain is unavailable). ' +
+            'Set OPENROUTER_API_KEY in .env instead.'
+        )
+      }
+      const encrypted = await encryptor.encrypt(trimmed)
+      assertOpen()
+      store.saveSecret(OPENROUTER_API_KEY, encrypted)
+      return getSettings()
+    },
+
+    removeOpenRouterApiKey() {
+      assertOpen()
+      store.deleteSecret(OPENROUTER_API_KEY)
       return getSettings()
     },
 
