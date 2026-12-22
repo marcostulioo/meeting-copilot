@@ -1,11 +1,12 @@
 # Evals
 
-On-demand measurements of how well Meeting Copilot works, kept apart from the test suite: they are slow, need the Whisper models, and write their results into the repo. They drive the same seam as the tests (the Meeting engine's file import) and never use real meetings.
+On-demand measurements of how well Meeting Copilot works, kept apart from the test suite: they are slow, need the Whisper models (the summary eval also an OpenRouter key and a few cents), and write their results into the repo. They drive the same seam as the tests (the Meeting engine's file import) and never use real meetings.
 
 | Command                          | What it does                                                                                       |
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `npm run eval:wer`               | WER and real-time factor per Whisper model on both datasets → `results/wer.json`, `results/wer.md` |
 | `npm run eval:download-fleurs`   | Downloads the FLEURS pt-BR clips the WER eval needs (~17 MB download, 21 MB on disk, not committed)                      |
+| `npm run eval:summary`           | Summary quality, latency and cost per OpenRouter model → `results/summary.json`, `results/summary.md` (asks for `--yes` before spending) |
 | `npm run eval:generate-meetings` | Voices the meeting scripts again with macOS `say` (only after editing a script)                    |
 
 Each command is a Vitest run against `vitest.evals.config.mts`, so it runs TypeScript and imports the engine exactly like the tests do; `npm test` never picks them up. The scoring logic they use (`lib/`) is unit-tested in `tests/evals/` and is part of `npm test` and of the coverage gate.
@@ -41,6 +42,72 @@ Both the reference and the transcript go through `lib/normalize.ts` before scori
 **Diacritics are kept.** In Portuguese they distinguish words (`é`/`e`, `está`/`esta`, `avó`/`avô`), and a transcript that drops them reads wrong and summarizes worse. This follows Whisper's own multilingual normalizer, which keeps them too. The second WER column shows how much of the error is accents.
 
 Not handled (counted as errors): Roman numerals (`século III` vs `século 3`), times written as `14h30`, ordinals (`1º`), and spellings like `e-mail` vs `email`.
+
+## Running the summary eval
+
+```bash
+npm run setup:models                                 # Whisper turbo q5_0, VAD, Speaker separation
+npm run eval:summary                                 # prints the estimated cost and stops: nothing is sent
+OPENROUTER_API_KEY=sk-or-… npm run eval:summary -- --yes   # runs it (the key may also come from .env)
+EVAL_MODELS=z-ai/glm-5.3-flash EVAL_RUNS=1 npm run eval:summary -- --yes   # fewer models or runs
+```
+
+It is the only eval that costs money, so without `--yes` it only prints an estimate: the prompt of each meeting is the engine's real request body (`summaryRequestBody`) for the scripted transcript, counted at 3 characters a token (an overestimate: Portuguese and JSON run 3.5–4.5), plus an assumed 3,000 completion tokens per Summary (the JSON is 500–1,000; reasoning models spend more), priced at the cheapest and the dearest of the model's zero-data-retention endpoints from OpenRouter's public [`/api/v1/endpoints/zdr`](https://openrouter.ai/api/v1/endpoints/zdr) list (no key needed). With the three candidates, 8 meetings and 3 runs, that was **$0.04 to $0.36** on 2026-12-22. The real cost is what OpenRouter reports in each answer's `usage.cost`, and goes into the results.
+
+**What runs.** The eight synthetic meetings are imported once through the Meeting engine (Whisper turbo q5_0, Silero VAD and Speaker separation, as in the app), so every model summarizes the same Final Transcripts, errors included: the eval measures what ships, not a perfect transcript. Then, per model and run, the eval switches Settings to the model and regenerates each meeting's Summary, one request at a time. The engine's OpenRouter base URL points at a local relay (`lib/summary-relay.ts`) that passes each request on unchanged and records what the engine does not keep: usage, cost, the provider that served it and the latency. The relay refuses any request without the engine's privacy routing (`zdr: true`, `data_collection: "deny"`, `require_parameters: true`) and fails the eval, and relays only to OpenRouter or localhost. `EVAL_SUMMARY_UPSTREAM=http://127.0.0.1:…/v1` swaps OpenRouter for a local OpenAI-compatible server to try the harness for free; those results are printed, not written.
+
+Each meeting is summarized **3 times per model** (`EVAL_RUNS`): even at temperature 0, OpenRouter may route each request to a different provider, with a different quantization, so the same model can answer differently. The results show the score of each run apart.
+
+### Metrics
+
+Per model, pooled over every meeting and run (micro-average: a meeting with more items weighs more):
+
+- **Decision and Action Item precision, recall and F1.** Precision = matched ÷ items the model wrote; recall = matched ÷ items the ground truth expects; F1 = their harmonic mean.
+- **Open Question recall** (precision is in the JSON too).
+- **Owner and due-date accuracy**, over matched Action Items. The owner is right when it names the expected Speaker by the name the dialogue uses ("Fábio" in "Fábio Souza"), or when both say nobody; "Speaker 2" counts as wrong, since the meetings name every owner aloud. The due date is right when both say none or when they share at least half their content words (Dice ≥ 0.5, so "quarta" for "quarta-feira", "hoje" for "hoje à tarde", "próxima semana" for "semana que vem"); a date the model worked out ("2027-01-15" for "dia 15") counts as wrong, since the meeting never said it.
+- **Evidence-link validity**: of the matched items, how many cite at least one Segment that overlaps in time a turn the ground truth gives as evidence. Whisper cuts Segments differently from the script's turns, so a Segment maps to every turn its time range overlaps.
+- **Failure rate**, split into **schema failures** (invalid JSON, wrong shape, evidence citing Segments that don't exist: the engine rejects the Summary) and provider failures (HTTP errors, timeouts). A failed Summary finds nothing, so it also costs recall.
+- **Latency** (median and max, from the relay passing the request on to the whole answer arriving), **tokens** (prompt, completion, reasoning) and **cost** per Summary.
+
+### Matching rule
+
+A generated item counts as an expected one by a deterministic lexical rule (`lib/item-matching.ts`), not an LLM judge: a judge would add its own cost, variance and bias (and could favor models of its own family), while a fixed rule scores the same Summary the same way on every run and can be read and tested.
+
+1. Both texts go through the WER normalization (numbers spelled out), with diacritics folded, stopwords dropped (articles, prepositions, pronouns, question words, auxiliaries, the "feira" of weekdays) and each word cut to its first **4 letters**, a crude Portuguese stemmer ("migração"/"migrar", "leva"/"levar").
+2. Similarity is the **Dice coefficient** of the two word sets: 2 × shared ÷ (size A + size B).
+3. Pairs at **0.4 or more** are candidates; the most similar pair is taken first, then the most similar among the rest, one to one, so a Decision written three times counts once and two items that share words ("Montar uma proposta com duas opções de cronograma…" and "Preparar uma estimativa técnica das duas opções de cronograma") pair with their own.
+4. Matching is within a category: a Decision written as an Action Item counts as a miss and an extra.
+
+The threshold, the stem length and Dice (over Jaccard and the overlap coefficient) were chosen on a calibration set: every expected item of the dataset reworded by hand the way a model writes it, owners and due dates folded into the text (`tests/evals/fixtures/reworded-items.json`). With these settings every reworded item pairs with its own and with no other (a test). The lowest true pair scores 0.40 ("Levar à diretoria a pergunta sobre o reembolso de quem pagou duas vezes" vs "Diego leva para a diretoria a questão do reembolso dos clientes cobrados em duplicidade"), the highest wrong one 0.43, which the one-to-one pairing resolves. A lexical rule misses synonyms a person would accept, so **precision and recall are lower bounds**; they compare models fairly as long as no model paraphrases much more than the others. Evidence is deliberately not part of the match, so an item with the right text and the wrong evidence shows up as an evidence failure instead of a miss.
+
+### Picking the default model
+
+Written down before the first run (`WINNER_RULE` in `lib/summary-report.ts`, applied by the eval and printed with the results):
+
+1. **Eligible**: at most 10% of Summaries failed, at least 80% of the found items' evidence links valid, median latency at most 30 s and at most $0.01 per Summary.
+2. Among eligible models the best **score**, the mean of the Decision F1 and the Action Item F1, wins.
+3. When others score within **0.05** of the best (the noise level of 8 meetings), the fastest of them wins instead: at these prices every candidate costs a fraction of a cent per Summary, while latency is what the User waits for at the end of a meeting.
+4. No eligible model: the provisional default stays, and the results say why.
+
+The eval does not change the default; `DEFAULT_SUMMARY_MODEL` in `src/engine/summary-provider.ts` is changed by hand, in the commit that adds the results.
+
+### Candidate models
+
+Open-weight models (weights on Hugging Face) with zero-data-retention endpoints that support structured outputs on OpenRouter, from [`/api/v1/endpoints/zdr`](https://openrouter.ai/api/v1/endpoints/zdr) on 2026-12-22; three families, so the comparison is not one lab against itself:
+
+| Model                          | Why                                                                                                      | ZDR endpoints with structured outputs | Price per M tokens (in / out, cheapest endpoint) |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------: | ------------------------------------------------ |
+| `deepseek/deepseek-v4.1-flash` | The provisional default (ticket 03): sparse MoE, 1M context                                              |                                    27 | $0.03 / $0.20                                    |
+| `z-ai/glm-5.3-flash`           | Another family at the same price, with the most ZDR endpoints (resilience if one provider goes down)     |                                    42 | $0.04 / $0.13                                    |
+| `google/gemma-4-31b-it`        | A dense model from a third family, strong in multilingual text, 256K context (enough for a long meeting) |                                    16 | $0.10 / $0.10                                    |
+
+Left out: larger reasoning models (`z-ai/glm-5.3`, `moonshotai/kimi-k3.1-pro`) at 10–40× the output price and with long thinking before answering, and closed models, which ADR 0003 rules out.
+
+### Limits
+
+- **Synthetic meetings are easy**: clean speech, scripted Decisions said explicitly, short meetings (1.5–3 min, under 2,000 prompt tokens each). Real hour-long meetings have longer prompts, implicit decisions and crosstalk; read the results as a ranking of models, not as a forecast of precision on real meetings.
+- **Small set**: 17 Decisions, 22 Action Items and 11 Open Questions. A difference of a few points of F1 is within noise, hence the 0.05 near-tie rule.
+- Providers change: endpoints, quantizations and prices move from week to week, and the results record which provider served each request.
 
 ## Datasets
 
