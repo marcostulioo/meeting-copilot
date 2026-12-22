@@ -105,7 +105,7 @@ describe('whisper-server answers with little or blank text', () => {
 })
 
 describe('closing the engine while whisper-server is starting', () => {
-  test('returns promptly instead of waiting for the startup timeout, and fails the Meeting', async () => {
+  test('returns promptly instead of waiting for the startup timeout, and interrupts the Meeting', async () => {
     const engine = await startWithFakeWhisperServer({ neverReady: true })
     const meeting = await engine.engine.startMeeting()
     appendInFrames(engine.engine, meeting.id, 'microphone', tone(1_000))
@@ -117,7 +117,7 @@ describe('closing the engine while whisper-server is starting', () => {
     await engine.engine.close()
 
     expect(Date.now() - closing).toBeLessThan(2_000)
-    expect(await engine.waitForStage(meeting.id, 'failed')).toMatchObject({
+    expect(await engine.waitForStage(meeting.id, 'interrupted')).toMatchObject({
       reason: 'Meeting Copilot was closed before the Final Transcript finished'
     })
   })

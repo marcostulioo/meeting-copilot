@@ -152,7 +152,7 @@ describe('a Meeting interrupted while recording', () => {
     await next.waitForStage(meeting.id, 'ready')
   })
 
-  test('closing the engine while it is being finished fails it, keeping its audio for a retry', async () => {
+  test('closing the engine while it is being finished leaves it interrupted', async () => {
     const crashed = await startEngine({ inference: transcriptAnswer([]) })
     const meeting = await crashed.engine.startMeeting()
     appendInFrames(crashed.engine, meeting.id, 'microphone', tone(1_000))
@@ -163,11 +163,17 @@ describe('a Meeting interrupted while recording', () => {
     await next.engine.finishMeeting(meeting.id)
     await next.engine.close()
 
-    expect(await next.waitForStage(meeting.id, 'failed')).toMatchObject({
+    expect(await next.waitForStage(meeting.id, 'interrupted')).toMatchObject({
       reason: 'Meeting Copilot was closed before the Final Transcript finished'
     })
     expect(await audioFilesOf(meeting.id)).toEqual([`${meeting.id}.microphone.wav`])
     await expect(next.engine.finishMeeting(meeting.id)).rejects.toThrow(/engine has been closed/)
+
+    const after = await startEngine({ inference: transcriptAnswer([]) })
+    expect(after.engine.getMeeting(meeting.id)).toMatchObject({
+      stage: 'interrupted',
+      durationMs: 1_000
+    })
   })
 })
 

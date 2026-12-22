@@ -224,6 +224,7 @@ export interface MeetingEngine {
 }
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
+const CLOSED_MID_TRANSCRIPT = 'Meeting Copilot was closed before the Final Transcript finished'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
@@ -491,13 +492,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     return { language, segments }
   }
 
-  /** Fails the Meeting whose Final Transcript could not be produced, unless it was deleted. */
+  /**
+   * Fails the Meeting whose Final Transcript could not be produced, unless it was deleted. A
+   * live Meeting cut short by closing the engine is interrupted instead, as a crash would
+   * leave it: its audio is still there, so the next launch offers to finish it.
+   */
   function failFinalTranscript(meetingId: string, error: unknown): void {
-    if (isDeleted(meetingId)) return
-    const reason = closed
-      ? 'Meeting Copilot was closed before the Final Transcript finished'
-      : errorMessage(error)
-    moveToStage(meetingId, 'failed', reason)
+    const meeting = store.getMeeting(meetingId)
+    if (!meeting) return
+    if (!closed) moveToStage(meetingId, 'failed', errorMessage(error))
+    else if (meeting.source === 'live') moveToStage(meetingId, 'interrupted', CLOSED_MID_TRANSCRIPT)
+    else moveToStage(meetingId, 'failed', CLOSED_MID_TRANSCRIPT)
   }
 
   /** After the Final Transcript: summarize it, or be ready at once when no speech was found. */

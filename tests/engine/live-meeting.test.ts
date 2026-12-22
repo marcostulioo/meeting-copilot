@@ -366,7 +366,7 @@ describe('a live Meeting', () => {
       expect(await audioFilesOf(t, deleted.id)).toEqual([])
     })
 
-    test('closing the engine fails it with a reason and keeps its audio', async () => {
+    test('closing the engine interrupts it, keeping its audio to be finished later', async () => {
       t = await startWithFakeWhisperServer({ inference: slowTranscript })
       const meeting = await t.engine.startMeeting()
       appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
@@ -374,7 +374,7 @@ describe('a live Meeting', () => {
 
       await t.engine.close()
 
-      expect(await t.waitForStage(meeting.id, 'failed')).toMatchObject({
+      expect(await t.waitForStage(meeting.id, 'interrupted')).toMatchObject({
         reason: 'Meeting Copilot was closed before the Final Transcript finished'
       })
       expect(await audioFilesOf(t, meeting.id)).toEqual([`${meeting.id}.microphone.wav`])
