@@ -3,6 +3,8 @@
 // model never gives, or a transcript they choose. It takes the same flags; the file passed
 // as `--model` is JSON that says how to behave:
 //   { "exitOnStart": { "code": 3, "output": "..." } }        print `output` and exit while starting
+//   { "neverReady": true }                                    keep answering /health with 503, as
+//                                                             whisper-server does while it loads
 //   { "inference": { "status": 500, "body": ..., "delayMs": 0 } }  answer POST /inference with this
 //   { "inference": [answer1, answer2, ...] }                  answer the nth request with the nth
 //                                                             answer (the last one repeats)
@@ -23,6 +25,10 @@ if (behavior.exitOnStart) {
   process.exitCode = behavior.exitOnStart.code
 } else {
   createServer((req, res) => {
+    if (req.url === '/health' && behavior.neverReady) {
+      res.writeHead(503, { 'Content-Type': 'application/json' }).end('{"status":"loading model"}')
+      return
+    }
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"status":"ok"}')
       return

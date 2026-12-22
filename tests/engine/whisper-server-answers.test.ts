@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { fixturePath, type TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer as startEngine } from '../support/fake-whisper'
+import { appendInFrames, tone } from '../support/pcm'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -99,6 +100,25 @@ describe('whisper-server answers with little or blank text', () => {
     expect(engine.engine.getMeeting(meeting.id)).toMatchObject({
       mainLanguage: null,
       finalTranscript: []
+    })
+  })
+})
+
+describe('closing the engine while whisper-server is starting', () => {
+  test('returns promptly instead of waiting for the startup timeout, and fails the Meeting', async () => {
+    const engine = await startWithFakeWhisperServer({ neverReady: true })
+    const meeting = await engine.engine.startMeeting()
+    appendInFrames(engine.engine, meeting.id, 'microphone', tone(1_000))
+    await engine.engine.stopMeeting(meeting.id)
+    // Long enough for whisper-server to be spawned and polled a few times.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+
+    const closing = Date.now()
+    await engine.engine.close()
+
+    expect(Date.now() - closing).toBeLessThan(2_000)
+    expect(await engine.waitForStage(meeting.id, 'failed')).toMatchObject({
+      reason: 'Meeting Copilot was closed before the Final Transcript finished'
     })
   })
 })

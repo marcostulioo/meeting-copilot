@@ -19,6 +19,8 @@ export interface FakeInferenceAnswer {
 /** How the fake whisper-server behaves; it reads this from the file passed as `--model`. */
 export type FakeWhisperBehavior =
   | { exitOnStart: { code: number; output: string } }
+  /** Listens but never reports ready, like a whisper-server still loading its model. */
+  | { neverReady: true }
   | { inference: InferenceAnswers; inferenceByDurationMs?: AnswersByDuration }
   | { inference?: InferenceAnswers; inferenceByDurationMs: AnswersByDuration }
 

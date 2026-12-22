@@ -49,6 +49,8 @@ export class WhisperSidecar {
   private busy = 0
   private idleTimer: NodeJS.Timeout | undefined
   private closed = false
+  /** Aborted by close(), so a server still starting is given up at once. */
+  private readonly closing = new AbortController()
 
   constructor(private readonly options: WhisperSidecarOptions) {}
 
@@ -75,6 +77,7 @@ export class WhisperSidecar {
 
   async close(): Promise<void> {
     this.closed = true
+    this.closing.abort()
     this.clearIdleTimer()
     await this.starting?.catch(() => undefined)
     await Promise.all([...this.live].map((server) => this.stop(server, 'closed')))
@@ -161,17 +164,27 @@ export class WhisperSidecar {
       this.options.onStopped?.(server.stopReason ?? 'crashed')
     })
 
+    // Loading a model can take up to the startup timeout; closing must not wait for it.
+    let giveUp = (): void => {}
+    const closedWhileStarting = new Promise<never>((_, reject) => {
+      giveUp = () => reject(new Error('The transcriber was closed while whisper-server was starting'))
+    })
+    if (this.closing.signal.aborted) giveUp()
+    this.closing.signal.addEventListener('abort', giveUp)
+
     const stopPolling = new AbortController()
     try {
       await Promise.race([
         waitUntilReady(url, STARTUP_TIMEOUT_MS, stopPolling.signal),
-        startupFailed
+        startupFailed,
+        closedWhileStarting
       ])
     } catch (error) {
       child.kill('SIGKILL')
       throw error
     } finally {
       stopPolling.abort()
+      this.closing.signal.removeEventListener('abort', giveUp)
     }
 
     server.ready = true
