@@ -1,12 +1,12 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
-import { IMPORTABLE_EXTENSIONS, type Meeting, type MeetingEngine } from '../engine'
-import { IpcChannel } from '../shared/ipc'
+import { IMPORTABLE_EXTENSIONS, type MeetingEngine } from '../engine'
+import { IpcChannel, type ImportResult } from '../shared/ipc'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
 export function registerIpc(engine: MeetingEngine): void {
   ipcMain.handle(IpcChannel.listMeetings, () => engine.listMeetings())
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
-  ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<Meeting[]> => {
+  ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<ImportResult> => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     const options: Electron.OpenDialogOptions = {
       title: 'Import audio',
@@ -16,8 +16,16 @@ export function registerIpc(engine: MeetingEngine): void {
     const { canceled, filePaths } = parent
       ? await dialog.showOpenDialog(parent, options)
       : await dialog.showOpenDialog(options)
-    if (canceled) return []
-    return Promise.all(filePaths.map((path) => engine.importFile(path)))
+    const result: ImportResult = { imported: [], failed: [] }
+    if (canceled) return result
+    for (const filePath of filePaths) {
+      try {
+        result.imported.push(await engine.importFile(filePath))
+      } catch (error) {
+        result.failed.push({ filePath, reason: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    return result
   })
 
   engine.subscribe((engineEvent) => {

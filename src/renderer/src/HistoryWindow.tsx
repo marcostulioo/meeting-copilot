@@ -41,8 +41,9 @@ export function HistoryWindow(): React.JSX.Element {
   async function importAudio(): Promise<void> {
     setImportError(null)
     try {
-      const imported = await api.importAudioFiles()
+      const { imported, failed } = await api.importAudioFiles()
       if (imported.length > 0) setSelectedId(imported[0].id)
+      if (failed.length > 0) setImportError(failed.map((f) => f.reason).join('\n'))
       await refreshList()
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error))

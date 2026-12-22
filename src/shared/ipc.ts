@@ -9,11 +9,17 @@ export const IpcChannel = {
   engineEvent: 'engine:event'
 } as const
 
+export interface ImportResult {
+  imported: Meeting[]
+  /** Files the engine refused, with the reason. */
+  failed: { filePath: string; reason: string }[]
+}
+
 export interface MeetingCopilotApi {
   listMeetings(): Promise<Meeting[]>
   getMeeting(id: string): Promise<MeetingDetail | undefined>
-  /** Asks the User to pick audio files and imports each one. Resolves with the new Meetings. */
-  importAudioFiles(): Promise<Meeting[]>
+  /** Asks the User to pick audio files and imports each one. */
+  importAudioFiles(): Promise<ImportResult>
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }
