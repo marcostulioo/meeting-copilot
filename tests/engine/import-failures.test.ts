@@ -72,6 +72,18 @@ describe('importing an audio file that cannot be transcribed', () => {
     expect(failed).toMatchObject({ reason: expect.stringMatching(/brew install whisper\.cpp/) })
   })
 
+  test('fails the Meeting with a reason when whisper-server cannot be run', async () => {
+    // A file that exists but is not executable, e.g. a wrong WHISPER_SERVER_PATH.
+    t = await startTestEngine({
+      transcription: { modelPath: fixturePath('planning-pt-br.m4a'), whisperServerPath: fixturePath('planning-pt-br.m4a') }
+    })
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    const failed = await t.waitForStage(meeting.id, 'failed')
+
+    expect(failed).toMatchObject({ reason: expect.stringMatching(/EACCES/) })
+  })
+
   test('fails the Meeting with a reason when the engine closes before the Final Transcript is done', async () => {
     t = await startTestEngine()
 
