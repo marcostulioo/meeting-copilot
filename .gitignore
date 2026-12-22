@@ -25,3 +25,6 @@ models/
 
 # test coverage reports
 coverage/
+
+# eval audio downloaded by `npm run eval:download-fleurs`, never committed
+evals/datasets/fleurs-pt-br/audio/
