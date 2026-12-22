@@ -268,7 +268,7 @@ const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date)
  * Provisional: the middle of the range that worked on the fixtures, until the diarization eval
  * (ticket 14) tunes it.
  */
-const DEFAULT_CLUSTERING_THRESHOLD = 0.5
+export const DEFAULT_CLUSTERING_THRESHOLD = 0.5
 const defaultTimeBudgetMs = (audioDurationMs: number): number => 30_000 + audioDurationMs / 4
 
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {

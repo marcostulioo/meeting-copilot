@@ -1,5 +1,9 @@
 // Public interface of the Meeting engine. Nothing in here may depend on Electron.
-export { createMeetingEngine, IMPORTABLE_EXTENSIONS } from './meeting-engine'
+export {
+  createMeetingEngine,
+  DEFAULT_CLUSTERING_THRESHOLD,
+  IMPORTABLE_EXTENSIONS
+} from './meeting-engine'
 export type {
   DiarizationOptions,
   MeetingEngine,
