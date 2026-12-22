@@ -118,4 +118,69 @@ describe('a live Meeting', () => {
       expect(await audioFilesOf(t, meeting.id)).toEqual([])
     })
   })
+
+  describe('Channel silent warning', () => {
+    const silentWarnings = (events: EngineEvent[]): EngineEvent[] =>
+      events.filter((e) => e.type === 'channel-silent')
+
+    test('warns when a Channel delivers only zeros for 5 seconds', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(6_000))
+      appendInFrames(t.engine, meeting.id, 'system', zeros(4_900))
+      expect(silentWarnings(t.events)).toEqual([])
+
+      appendInFrames(t.engine, meeting.id, 'system', zeros(100))
+      expect(silentWarnings(t.events)).toEqual([
+        { type: 'channel-silent', meetingId: meeting.id, channel: 'system' }
+      ])
+    })
+
+    test('warns once per silent stretch, and again after the Channel had sound in between', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+
+      // Zeros that end a frame with sound count towards the stretch.
+      appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(50), zeros(12_000)))
+      appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(1_000), zeros(5_000)))
+
+      expect(silentWarnings(t.events)).toEqual([
+        { type: 'channel-silent', meetingId: meeting.id, channel: 'microphone' },
+        { type: 'channel-silent', meetingId: meeting.id, channel: 'microphone' }
+      ])
+    })
+
+    test('does not warn for a quiet Channel that is not all zeros', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+      // Near-silence with a faint sample every second, as a real microphone's noise floor.
+      const quiet = zeros(10_000)
+      for (let i = 0; i < quiet.length; i += 16_000) quiet[i] = 1
+
+      appendInFrames(t.engine, meeting.id, 'microphone', quiet)
+
+      expect(silentWarnings(t.events)).toEqual([])
+    })
+
+    test('a Channel of only zeros is not transcribed, so Whisper cannot invent speech from silence', async () => {
+      t = await startWithFakeWhisperServer({
+        inferenceByDurationMs: {
+          2_000: transcriptAnswer([{ start: 0.2, end: 1.5, text: 'Alguém me ouve?' }]),
+          // What Whisper may hallucinate over digital silence.
+          3_000: transcriptAnswer([{ start: 0, end: 3, text: 'Obrigado por assistir.' }])
+        }
+      })
+      const meeting = await t.engine.startMeeting()
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(2_000))
+      appendInFrames(t.engine, meeting.id, 'system', zeros(3_000))
+
+      await t.engine.stopMeeting(meeting.id)
+      await t.waitForStage(meeting.id, 'ready')
+
+      const detail = t.engine.getMeeting(meeting.id)
+      expect(detail?.durationMs).toBe(3_000)
+      expect(detail?.finalTranscript.map((s) => [s.speaker, s.text])).toEqual([['Me', 'Alguém me ouve?']])
+    })
+  })
 })
