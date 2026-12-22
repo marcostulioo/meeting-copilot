@@ -36,7 +36,13 @@ function startEngine(): MeetingEngine {
   })
 }
 
+// One copy of the app per data folder: on start the engine takes Meetings left in a working
+// stage for interrupted ones, which would be wrong while another copy is still working on them.
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.on('second-instance', () => openHistoryWindow())
+
 void app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return
   engine = startEngine()
   registerIpc(engine)
   openHistoryWindow()
