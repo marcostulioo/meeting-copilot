@@ -1,0 +1,3630 @@
+{
+  "generatedAt": "2026-12-22T23:41:15.720Z",
+  "commit": "10e1db0",
+  "machine": "Apple M5, 16 GB",
+  "os": "macOS 26.6.2 (25G83)",
+  "collarMs": 250,
+  "whisperModel": "ggml-large-v3-turbo-q5_0.bin",
+  "engineDefault": 0.35,
+  "lowestDer": 0.35,
+  "meetings": [
+    {
+      "id": "01-sprint-planning",
+      "durationMs": 119182,
+      "speakers": 3,
+      "voices": [
+        "Luciana",
+        "Reed",
+        "Shelley"
+      ]
+    },
+    {
+      "id": "02-incident-postmortem",
+      "durationMs": 180214,
+      "speakers": 4,
+      "voices": [
+        "Rocko",
+        "Flo",
+        "Eddy",
+        "Sandy"
+      ]
+    },
+    {
+      "id": "03-one-on-one",
+      "durationMs": 97254,
+      "speakers": 2,
+      "voices": [
+        "Luciana",
+        "Grandpa"
+      ]
+    },
+    {
+      "id": "04-product-roadmap",
+      "durationMs": 133697,
+      "speakers": 3,
+      "voices": [
+        "Sandy",
+        "Eddy",
+        "Grandma"
+      ]
+    },
+    {
+      "id": "05-client-kickoff",
+      "durationMs": 126074,
+      "speakers": 3,
+      "voices": [
+        "Shelley",
+        "Rocko",
+        "Flo"
+      ]
+    },
+    {
+      "id": "06-design-review",
+      "durationMs": 88463,
+      "speakers": 2,
+      "voices": [
+        "Reed",
+        "Luciana"
+      ]
+    },
+    {
+      "id": "07-hiring-sync",
+      "durationMs": 90587,
+      "speakers": 3,
+      "voices": [
+        "Grandpa",
+        "Sandy",
+        "Eddy"
+      ]
+    },
+    {
+      "id": "08-architecture-discussion",
+      "durationMs": 164965,
+      "speakers": 4,
+      "voices": [
+        "Rocko",
+        "Shelley",
+        "Reed",
+        "Flo"
+      ]
+    }
+  ],
+  "endToEnd": {
+    "threshold": 0.35,
+    "segments": 325,
+    "correct": 305,
+    "unlabeled": 0
+  },
+  "summaries": [
+    {
+      "threshold": 0.25,
+      "meetings": 8,
+      "der": 0.23925171956160218,
+      "missed": 0.0020466806455149123,
+      "falseAlarm": 0.0043569224453810325,
+      "confusion": 0.23284811647070622,
+      "derWithoutCollar": 0.261279152663204,
+      "derAfterMerges": 0.02633279143916052,
+      "exactSpeakerCount": 0,
+      "tooFewSpeakers": 0,
+      "tooManySpeakers": 8,
+      "speakerCountError": 3.75,
+      "labelAccuracy": 0.7476923076923077,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.03324550495983751
+    },
+    {
+      "threshold": 0.3,
+      "meetings": 8,
+      "der": 0.12436471266003177,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0015825331259052627,
+      "confusion": 0.12201482006703317,
+      "derWithoutCollar": 0.14323077489799413,
+      "derAfterMerges": 0.022185784957422044,
+      "exactSpeakerCount": 1,
+      "tooFewSpeakers": 0,
+      "tooManySpeakers": 7,
+      "speakerCountError": 1.375,
+      "labelAccuracy": 0.8676923076923077,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.05504200168726435
+    },
+    {
+      "threshold": 0.35,
+      "meetings": 8,
+      "der": 0.06874281329374474,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0012035181915506492,
+      "confusion": 0.06677193563510075,
+      "derWithoutCollar": 0.08655927608869474,
+      "derAfterMerges": 0.021806770023067433,
+      "exactSpeakerCount": 5,
+      "tooFewSpeakers": 0,
+      "tooManySpeakers": 3,
+      "speakerCountError": 0.5,
+      "labelAccuracy": 0.9323076923076923,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.05720106033769277
+    },
+    {
+      "threshold": 0.4,
+      "meetings": 8,
+      "der": 0.11163447566490882,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0010729038141730593,
+      "confusion": 0.10979421238364241,
+      "derWithoutCollar": 0.1289976229325255,
+      "derAfterMerges": 0.09336712202881446,
+      "exactSpeakerCount": 4,
+      "tooFewSpeakers": 2,
+      "tooManySpeakers": 2,
+      "speakerCountError": 0.5,
+      "labelAccuracy": 0.8923076923076924,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.03968169877933221
+    },
+    {
+      "threshold": 0.45,
+      "meetings": 8,
+      "der": 0.09336712202881446,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0010729038141730593,
+      "confusion": 0.09152685874754807,
+      "derWithoutCollar": 0.11070373765149201,
+      "derAfterMerges": 0.09336712202881446,
+      "exactSpeakerCount": 6,
+      "tooFewSpeakers": 2,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.25,
+      "labelAccuracy": 0.9107692307692308,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.03332547009503856
+    },
+    {
+      "threshold": 0.5,
+      "meetings": 8,
+      "der": 0.0921869278332241,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0010729038141730593,
+      "confusion": 0.0903466645519577,
+      "derWithoutCollar": 0.10960729631868739,
+      "derAfterMerges": 0.0921869278332241,
+      "exactSpeakerCount": 6,
+      "tooFewSpeakers": 2,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.25,
+      "labelAccuracy": 0.9138461538461539,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.04849285711429817
+    },
+    {
+      "threshold": 0.55,
+      "meetings": 8,
+      "der": 0.0921869278332241,
+      "missed": 0.0007673594670933403,
+      "falseAlarm": 0.0010729038141730593,
+      "confusion": 0.0903466645519577,
+      "derWithoutCollar": 0.10960729631868739,
+      "derAfterMerges": 0.0921869278332241,
+      "exactSpeakerCount": 6,
+      "tooFewSpeakers": 2,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.25,
+      "labelAccuracy": 0.9138461538461539,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.046712633291884735
+    },
+    {
+      "threshold": 0.6,
+      "meetings": 8,
+      "der": 0.11620248027373041,
+      "missed": 0.0003731839353645424,
+      "falseAlarm": 0.0010729038141730593,
+      "confusion": 0.11475639252419281,
+      "derWithoutCollar": 0.13379834580372835,
+      "derAfterMerges": 0.11620248027373041,
+      "exactSpeakerCount": 5,
+      "tooFewSpeakers": 3,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.375,
+      "labelAccuracy": 0.8892307692307693,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.03466388654546618
+    },
+    {
+      "threshold": 0.65,
+      "meetings": 8,
+      "der": 0.15269986915238265,
+      "missed": 0,
+      "falseAlarm": 0.0009597824337656825,
+      "confusion": 0.15174008671861697,
+      "derWithoutCollar": 0.16994949002476745,
+      "derAfterMerges": 0.15269986915238265,
+      "exactSpeakerCount": 5,
+      "tooFewSpeakers": 3,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.5,
+      "labelAccuracy": 0.8553846153846154,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.034204087018060124
+    },
+    {
+      "threshold": 0.7,
+      "meetings": 8,
+      "der": 0.24892651308592795,
+      "missed": 0,
+      "falseAlarm": 0.0011347124034678116,
+      "confusion": 0.24779180068246012,
+      "derWithoutCollar": 0.2675858572069349,
+      "derAfterMerges": 0.24892651308592795,
+      "exactSpeakerCount": 2,
+      "tooFewSpeakers": 6,
+      "tooManySpeakers": 0,
+      "speakerCountError": 0.875,
+      "labelAccuracy": 0.7569230769230769,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.038300301068734034
+    },
+    {
+      "threshold": 0.75,
+      "meetings": 8,
+      "der": 0.31615793144144627,
+      "missed": 0,
+      "falseAlarm": 0.0012513323832692312,
+      "confusion": 0.31490659905817703,
+      "derWithoutCollar": 0.33854142966415524,
+      "derAfterMerges": 0.31615793144144627,
+      "exactSpeakerCount": 2,
+      "tooFewSpeakers": 6,
+      "tooManySpeakers": 0,
+      "speakerCountError": 1.125,
+      "labelAccuracy": 0.6923076923076923,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.033611345453382326
+    },
+    {
+      "threshold": 0.8,
+      "meetings": 8,
+      "der": 0.4241223763420044,
+      "missed": 0,
+      "falseAlarm": 0.0017178123024749093,
+      "confusion": 0.42240456403952953,
+      "derWithoutCollar": 0.45451068596923466,
+      "derAfterMerges": 0.4241223763420044,
+      "exactSpeakerCount": 2,
+      "tooFewSpeakers": 6,
+      "tooManySpeakers": 0,
+      "speakerCountError": 1.5,
+      "labelAccuracy": 0.5815384615384616,
+      "unlabeledShare": 0,
+      "realTimeFactor": 0.033459411696500324
+    }
+  ],
+  "runs": [
+    {
+      "threshold": 0.25,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 3915,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 33107,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 7
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 17,
+            "falseAlarmMs": 3410,
+            "confusionMs": 35598,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 7
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 8843,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 7
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 5983,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 557,
+            "falseAlarmMs": 152,
+            "confusionMs": 34913,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 9
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 632,
+            "falseAlarmMs": 1633,
+            "confusionMs": 38132,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 9
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 557,
+            "falseAlarmMs": 152,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 9
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 44,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3341,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 12710,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2501,
+            "confusionMs": 14210,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 29,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4361,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 811,
+            "confusionMs": 48908,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 9
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 124,
+            "falseAlarmMs": 2143,
+            "confusionMs": 53784,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 9
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 811,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 9
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4203,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 540,
+            "falseAlarmMs": 387,
+            "confusionMs": 7744,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 844,
+            "falseAlarmMs": 1817,
+            "confusionMs": 9162,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 540,
+            "falseAlarmMs": 387,
+            "confusionMs": 1573,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2975,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 24962,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 6
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1715,
+            "confusionMs": 27712,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 6
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 6
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 19,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 2969,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 859,
+            "confusionMs": 16889,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 8
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 2528,
+            "confusionMs": 19119,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 8
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 859,
+            "confusionMs": 578,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 8
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 22,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5513,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 692,
+            "confusionMs": 20431,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 8
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2186,
+            "confusionMs": 22929,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 8
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 692,
+            "confusionMs": 3554,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 8
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 45,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.3,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 6189,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 33107,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 17,
+            "falseAlarmMs": 3410,
+            "confusionMs": 35598,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 8843,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 9753,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 5880,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 6612,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 5539,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 12710,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2501,
+            "confusionMs": 14210,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 29,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 7942,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 422,
+            "confusionMs": 26084,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 6
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 119,
+            "falseAlarmMs": 1783,
+            "confusionMs": 28785,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 6
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 422,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 6
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 39,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 6713,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 1573,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1497,
+            "confusionMs": 1755,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 1573,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 36,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 5031,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 4859,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 5109,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 4800,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 15175,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1246,
+            "confusionMs": 17155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 23,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 9099,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 0,
+            "confusionMs": 5238,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 1544,
+            "confusionMs": 6238,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 0,
+            "confusionMs": 3554,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 50,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.35,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 6964,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 33107,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 17,
+            "falseAlarmMs": 3410,
+            "confusionMs": 35598,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 685,
+            "confusionMs": 8843,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 10834,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 5880,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 6612,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 6731,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 7081,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 12644,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 119,
+            "falseAlarmMs": 1361,
+            "confusionMs": 13869,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 47,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 6635,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 1573,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1497,
+            "confusionMs": 1755,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 1573,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 36,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 5367,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 4539,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1263,
+            "confusionMs": 998,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 9075,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 3554,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 4054,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 3554,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 51,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.4,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 7337,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 24207,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 26196,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 9075,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 5880,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 6612,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 5
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3246,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4330,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4201,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 3058,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 2960,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1263,
+            "confusionMs": 998,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5492,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 35324,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 40,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.45,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 3898,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 13132,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6045,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 2791,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 2541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 55,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3253,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4449,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4115,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2948,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 3159,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1263,
+            "confusionMs": 998,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5473,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 35324,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 40,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.5,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 3951,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 13132,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 7006,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 1779,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 56,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 4037,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 5401,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4536,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2946,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 7920,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1263,
+            "confusionMs": 998,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 12717,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 35324,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 40,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.55,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 4022,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 13132,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6401,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 1779,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 56,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3307,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4682,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 16486,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 3493,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 2956,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 451,
+            "falseAlarmMs": 1263,
+            "confusionMs": 998,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 338,
+            "falseAlarmMs": 50,
+            "confusionMs": 498,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 28,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5386,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 35324,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 40,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.6,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 3937,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 13132,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 5958,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 1779,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 56,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3297,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4363,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4102,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2930,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 3238,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 113,
+            "falseAlarmMs": 1584,
+            "confusionMs": 23343,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 20,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 6854,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 510,
+            "falseAlarmMs": 2202,
+            "confusionMs": 35324,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 320,
+            "falseAlarmMs": 97,
+            "confusionMs": 32828,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 40,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.65,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 4716,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3152,
+            "confusionMs": 13132,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 573,
+            "confusionMs": 11882,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6219,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1498,
+            "confusionMs": 1779,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 1529,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 4
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 56,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3408,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4385,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 103,
+            "falseAlarmMs": 1412,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 53,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4181,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2943,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 2964,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 113,
+            "falseAlarmMs": 1584,
+            "confusionMs": 23343,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 20,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5403,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 186,
+            "falseAlarmMs": 2181,
+            "confusionMs": 69036,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 29,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.7,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 4015,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3642,
+            "confusionMs": 32155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6414,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 34657,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1937,
+            "confusionMs": 36857,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 34657,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 3
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 44,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3336,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 5259,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30962,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 88,
+            "falseAlarmMs": 2561,
+            "confusionMs": 33953,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30962,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 39,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 5059,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 304,
+            "falseAlarmMs": 1514,
+            "confusionMs": 33138,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30734,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 26,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 3981,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 4117,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 113,
+            "falseAlarmMs": 1584,
+            "confusionMs": 23343,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 20,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 6136,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 186,
+            "falseAlarmMs": 2181,
+            "confusionMs": 69036,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 29,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.75,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 4033,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3642,
+            "confusionMs": 32155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6017,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 59818,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1937,
+            "confusionMs": 63768,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 59818,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 35,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3263,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4413,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30962,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 88,
+            "falseAlarmMs": 2561,
+            "confusionMs": 33953,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 30962,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 39,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4239,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 63123,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 256,
+            "falseAlarmMs": 4790,
+            "confusionMs": 68490,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 63123,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 14,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 3159,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 3086,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 113,
+            "falseAlarmMs": 1584,
+            "confusionMs": 23343,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 21429,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 20,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5416,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 186,
+            "falseAlarmMs": 2181,
+            "confusionMs": 69036,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 64541,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 29,
+            "unlabeled": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.8,
+      "meetings": [
+        {
+          "id": "01-sprint-planning",
+          "durationMs": 119182,
+          "separationMs": 3948,
+          "score": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 110732,
+            "missedMs": 11,
+            "falseAlarmMs": 3642,
+            "confusionMs": 32155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 103732,
+            "missedMs": 0,
+            "falseAlarmMs": 623,
+            "confusionMs": 30155,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "02-incident-postmortem",
+          "durationMs": 180214,
+          "separationMs": 6075,
+          "score": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 59818,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 169014,
+            "missedMs": 75,
+            "falseAlarmMs": 1937,
+            "confusionMs": 63768,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 159514,
+            "missedMs": 0,
+            "falseAlarmMs": 50,
+            "confusionMs": 59818,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 57,
+            "correct": 35,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "03-one-on-one",
+          "durationMs": 97254,
+          "separationMs": 3308,
+          "score": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 89554,
+            "missedMs": 0,
+            "falseAlarmMs": 2517,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 83054,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 34,
+            "correct": 34,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "04-product-roadmap",
+          "durationMs": 133697,
+          "separationMs": 4533,
+          "score": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 64800,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 123247,
+            "missedMs": 79,
+            "falseAlarmMs": 4914,
+            "confusionMs": 70276,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreAfterMerges": {
+            "speechMs": 114247,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 64800,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "segmentLabels": {
+            "segments": 53,
+            "correct": 24,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "05-client-kickoff",
+          "durationMs": 126074,
+          "separationMs": 4238,
+          "score": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 63123,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 114874,
+            "missedMs": 256,
+            "falseAlarmMs": 4790,
+            "confusionMs": 68490,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreAfterMerges": {
+            "speechMs": 105374,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 63123,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "segmentLabels": {
+            "segments": 37,
+            "correct": 14,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "06-design-review",
+          "durationMs": 88463,
+          "separationMs": 2999,
+          "score": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 80013,
+            "missedMs": 0,
+            "falseAlarmMs": 1783,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "scoreAfterMerges": {
+            "speechMs": 73013,
+            "missedMs": 0,
+            "falseAlarmMs": 0,
+            "confusionMs": 0,
+            "referenceSpeakers": 2,
+            "hypothesisSpeakers": 2
+          },
+          "segmentLabels": {
+            "segments": 30,
+            "correct": 30,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "07-hiring-sync",
+          "durationMs": 90587,
+          "separationMs": 3002,
+          "score": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 45451,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 82887,
+            "missedMs": 93,
+            "falseAlarmMs": 3538,
+            "confusionMs": 49362,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "scoreAfterMerges": {
+            "speechMs": 76387,
+            "missedMs": 0,
+            "falseAlarmMs": 150,
+            "confusionMs": 45451,
+            "referenceSpeakers": 3,
+            "hypothesisSpeakers": 1
+          },
+          "segmentLabels": {
+            "segments": 28,
+            "correct": 12,
+            "unlabeled": 0
+          }
+        },
+        {
+          "id": "08-architecture-discussion",
+          "durationMs": 164965,
+          "separationMs": 5371,
+          "score": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 200,
+            "confusionMs": 98859,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 1
+          },
+          "scoreWithoutCollar": {
+            "speechMs": 152665,
+            "missedMs": 153,
+            "falseAlarmMs": 5826,
+            "confusionMs": 105842,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 1
+          },
+          "scoreAfterMerges": {
+            "speechMs": 142165,
+            "missedMs": 0,
+            "falseAlarmMs": 200,
+            "confusionMs": 98859,
+            "referenceSpeakers": 4,
+            "hypothesisSpeakers": 1
+          },
+          "segmentLabels": {
+            "segments": 52,
+            "correct": 16,
+            "unlabeled": 0
+          }
+        }
+      ]
+    }
+  ]
+}
