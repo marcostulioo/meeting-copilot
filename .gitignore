@@ -22,3 +22,6 @@ models/
 .eslintcache
 .claude/worktrees/
 .claude/settings.local.json
+
+# test coverage reports
+coverage/

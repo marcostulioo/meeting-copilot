@@ -1,3 +1,4 @@
+import react from '@vitejs/plugin-react'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
@@ -8,12 +9,49 @@ export default defineConfig(({ mode }) => {
 
   return {
     test: {
-      include: ['tests/**/*.test.ts'],
-      environment: 'node',
+      // Runs once per test run (not per project).
       globalSetup: ['tests/support/global-setup.ts'],
-      // Tests drive a real whisper-server, so loading a model and transcribing take seconds.
-      testTimeout: 120_000,
-      hookTimeout: 60_000
+      projects: [
+        {
+          test: {
+            name: 'engine',
+            include: ['tests/engine/**/*.test.ts'],
+            environment: 'node',
+            // Tests drive a real whisper-server, so loading a model and transcribing take seconds.
+            testTimeout: 120_000,
+            hookTimeout: 60_000
+          }
+        },
+        {
+          plugins: [react()],
+          test: {
+            name: 'renderer',
+            include: ['tests/renderer/**/*.test.tsx'],
+            environment: 'jsdom',
+            setupFiles: ['tests/renderer/setup.ts']
+          }
+        }
+      ],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: [
+          // Thin Electron wiring with no domain logic (see AGENTS.md).
+          'src/main/**',
+          'src/preload/**',
+          'src/shared/**',
+          // Entry files and type-only modules.
+          'src/engine/index.ts',
+          'src/engine/types.ts',
+          'src/renderer/src/main.tsx',
+          '**/*.d.ts'
+        ],
+        reporter: ['text', 'html'],
+        thresholds: {
+          'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 }
+        }
+      }
     }
   }
 })
