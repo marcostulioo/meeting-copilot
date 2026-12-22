@@ -12,7 +12,10 @@ export interface Diarizer {
    * The Speaker turns of a 16 kHz mono WAV file. Rejects when separation fails, takes longer
    * than `timeBudgetMs` or `signal` aborts.
    */
-  diarize(wavPath: string, options: { timeBudgetMs: number; signal: AbortSignal }): Promise<SpeakerTurn[]>
+  diarize(
+    wavPath: string,
+    options: { timeBudgetMs: number; signal: AbortSignal }
+  ): Promise<SpeakerTurn[]>
 }
 
 /**
@@ -80,7 +83,10 @@ export class ProcessDiarizer implements Diarizer {
 
   constructor(private readonly options: ProcessDiarizerOptions) {}
 
-  diarize(wavPath: string, options: { timeBudgetMs: number; signal: AbortSignal }): Promise<SpeakerTurn[]> {
+  diarize(
+    wavPath: string,
+    options: { timeBudgetMs: number; signal: AbortSignal }
+  ): Promise<SpeakerTurn[]> {
     const job = this.queue.then(() => this.run(wavPath, options))
     this.queue = job.catch(() => undefined)
     return job
@@ -90,7 +96,8 @@ export class ProcessDiarizer implements Diarizer {
     wavPath: string,
     { timeBudgetMs, signal }: { timeBudgetMs: number; signal: AbortSignal }
   ): Promise<SpeakerTurn[]> {
-    const { segmentationModelPath, embeddingModelPath, threshold, workerPath, startProcess } = this.options
+    const { segmentationModelPath, embeddingModelPath, threshold, workerPath, startProcess } =
+      this.options
     for (const model of [segmentationModelPath, embeddingModelPath]) {
       if (!existsSync(model)) {
         return Promise.reject(

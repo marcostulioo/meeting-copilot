@@ -30,7 +30,7 @@ function reply(message: DiarizationReply): void {
 function readSamples(wavPath: string, sampleRate: number): Float32Array {
   const wav = readFileSync(wavPath)
   let rate = 0
-  for (let position = 12; position + 8 <= wav.length; ) {
+  for (let position = 12; position + 8 <= wav.length;) {
     const id = wav.toString('ascii', position, position + 4)
     const size = wav.readUInt32LE(position + 4)
     if (id === 'fmt ') rate = wav.readUInt32LE(position + 12)

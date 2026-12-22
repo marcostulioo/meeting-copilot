@@ -22,10 +22,22 @@ import {
 const speakersTranscript: FakeTranscript = {
   language: 'portuguese',
   segments: [
-    { start: 0, end: 5.4, text: 'Bom dia, pessoal. Vamos revisar o cronograma do lançamento do aplicativo.' },
-    { start: 6.0, end: 10.7, text: 'Eu termino a integração com o sistema de pagamento até sexta-feira.' },
+    {
+      start: 0,
+      end: 5.4,
+      text: 'Bom dia, pessoal. Vamos revisar o cronograma do lançamento do aplicativo.'
+    },
+    {
+      start: 6.0,
+      end: 10.7,
+      text: 'Eu termino a integração com o sistema de pagamento até sexta-feira.'
+    },
     { start: 11.3, end: 15.7, text: 'E os testes de desempenho? Alguém já olhou o servidor novo?' },
-    { start: 16.3, end: 21.4, text: 'Ótimo. Então a Carla cuida dos testes de desempenho na semana que vem.' },
+    {
+      start: 16.3,
+      end: 21.4,
+      text: 'Ótimo. Então a Carla cuida dos testes de desempenho na semana que vem.'
+    },
     { start: 22.0, end: 25.6, text: 'Ainda não sabemos se o servidor novo chega a tempo.' }
   ]
 }
@@ -78,7 +90,11 @@ describe.skipIf(!diarizationModels)(
 // Six Segments, 4 s each, for tests where the fake Speaker separation process chooses the turns.
 const sixSegments: FakeTranscript = {
   language: 'portuguese',
-  segments: [0, 4, 8, 12, 16, 20].map((start, i) => ({ start, end: start + 4, text: `Frase ${i + 1}.` }))
+  segments: [0, 4, 8, 12, 16, 20].map((start, i) => ({
+    start,
+    end: start + 4,
+    text: `Frase ${i + 1}.`
+  }))
 }
 
 const turn = (startS: number, endS: number, speaker: number) => ({
@@ -231,13 +247,7 @@ describe('the Speaker separation process', () => {
 describe('renaming Speakers', () => {
   // Segments 1, 3 and 5 by one voice, 2 and 6 by another, 4 by nobody known.
   const twoVoices: FakeDiarization = {
-    turns: [
-      turn(0, 4, 5),
-      turn(4, 8, 8),
-      turn(8, 12, 5),
-      turn(16, 20, 5),
-      turn(20, 24, 8)
-    ]
+    turns: [turn(0, 4, 5), turn(4, 8, 8), turn(8, 12, 5), turn(16, 20, 5), turn(20, 24, 8)]
   }
 
   test('shows the new name on every Segment of that Speaker, in that Meeting only', async () => {
@@ -342,7 +352,10 @@ describe('renaming Speakers', () => {
       .poll(() => engine.engine.getMeeting(meeting.id)!.summary?.actionItems[0]?.owner)
       .toBe('Ana')
 
-    const prompt = engine.llm.requests.at(-1)!.body.messages.map((m) => m.content).join('\n')
+    const prompt = engine.llm.requests
+      .at(-1)!
+      .body.messages.map((m) => m.content)
+      .join('\n')
     const segments = engine.engine.getMeeting(meeting.id)!.finalTranscript
     expect(prompt).toContain(`#${segments[0].id} [00:00:00] Speaker 1: Frase 1.`)
     expect(prompt).toContain(`#${segments[1].id} [00:00:04] Ana: Frase 2.`)

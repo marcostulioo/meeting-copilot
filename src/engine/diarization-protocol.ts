@@ -21,5 +21,4 @@ export interface DiarizationRequest {
 
 /** Its one reply. */
 export type DiarizationReply =
-  | { type: 'turns'; turns: SpeakerTurn[] }
-  | { type: 'failed'; message: string }
+  { type: 'turns'; turns: SpeakerTurn[] } | { type: 'failed'; message: string }
