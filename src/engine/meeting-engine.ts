@@ -5,7 +5,14 @@ import { extname, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { Store } from './store'
 import { WhisperServerTranscriber, type Transcriber } from './transcriber'
-import type { EngineEvent, EngineEventListener, Meeting, MeetingDetail, MeetingStage } from './types'
+import type {
+  EngineEvent,
+  EngineEventListener,
+  Meeting,
+  MeetingDetail,
+  MeetingStage,
+  SearchHit
+} from './types'
 import { defaultWhisperServerPath } from './whisper-server-path'
 
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
@@ -34,6 +41,11 @@ export interface MeetingEngine {
   /** Meetings, most recent first. */
   listMeetings(): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
+  /**
+   * Full-text search over Meeting titles and Final Transcript Segments, best matches first.
+   * Accents and case are ignored, and every word typed is matched as a prefix.
+   */
+  searchMeetings(query: string): SearchHit[]
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -136,6 +148,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const meeting = store.getMeeting(id)
       return meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id) }
     },
+
+    searchMeetings: (query) => store.search(query),
 
     subscribe(listener) {
       listeners.add(listener)

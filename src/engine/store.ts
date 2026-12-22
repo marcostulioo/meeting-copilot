@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
-import type { Channel, Meeting, MeetingSource, MeetingStage, Segment } from './types'
+import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
+import type { Channel, Meeting, MeetingSource, MeetingStage, SearchHit, Segment } from './types'
 
 /** A Segment as produced by transcription, before it is stored. */
 export interface NewSegment {
@@ -34,8 +35,37 @@ const migrations: string[] = [
     text TEXT NOT NULL
   );
   CREATE INDEX segments_by_meeting ON segments(meeting_id, kind, start_ms);
+  `,
+  // Full-text search (FTS5). Final Segments are indexed through an external-content table
+  // (the text stays only in "segments"), kept in sync by triggers, so every write path
+  // through the store updates the index without extra code.
+  `
+  CREATE VIRTUAL TABLE segments_fts USING fts5(
+    text,
+    content = 'segments',
+    content_rowid = 'id',
+    tokenize = 'unicode61 remove_diacritics 2',
+    prefix = '2 3'
+  );
+  CREATE TRIGGER segments_fts_insert AFTER INSERT ON segments WHEN new.kind = 'final' BEGIN
+    INSERT INTO segments_fts (rowid, text) VALUES (new.id, new.text);
+  END;
+  CREATE TRIGGER segments_fts_delete AFTER DELETE ON segments WHEN old.kind = 'final' BEGIN
+    INSERT INTO segments_fts (segments_fts, rowid, text) VALUES ('delete', old.id, old.text);
+  END;
+  CREATE TRIGGER segments_fts_update_old AFTER UPDATE OF kind, text ON segments WHEN old.kind = 'final' BEGIN
+    INSERT INTO segments_fts (segments_fts, rowid, text) VALUES ('delete', old.id, old.text);
+  END;
+  CREATE TRIGGER segments_fts_update_new AFTER UPDATE OF kind, text ON segments WHEN new.kind = 'final' BEGIN
+    INSERT INTO segments_fts (rowid, text) VALUES (new.id, new.text);
+  END;
+  INSERT INTO segments_fts (rowid, text) SELECT id, text FROM segments WHERE kind = 'final';
   `
 ]
+
+const SEARCH_LIMIT = 50
+/** Tokens of context the excerpt keeps around a match in a Segment. */
+const EXCERPT_TOKENS = 16
 
 interface MeetingRow {
   id: string
@@ -55,6 +85,15 @@ interface SegmentRow {
   start_ms: number
   end_ms: number
   text: string
+}
+
+interface SegmentHitRow {
+  meeting_id: string
+  title: string | null
+  created_at: string
+  segment_id: number
+  start_ms: number
+  excerpt: string
 }
 
 const toMeeting = (row: MeetingRow): Meeting => ({
@@ -171,6 +210,31 @@ export class Store {
       )
       .all(id)
     return (rows as unknown as SegmentRow[]).map(toSegment)
+  }
+
+  /** Meetings whose Final Transcript matches the User's query, best matches first. */
+  search(query: string): SearchHit[] {
+    const match = toMatchQuery(query)
+    if (!match) return []
+    const rows = this.db
+      .prepare(
+        `SELECT m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id, s.start_ms,
+                snippet(segments_fts, 0, ?, ?, '…', ?) AS excerpt
+         FROM segments_fts
+         JOIN segments s ON s.id = segments_fts.rowid
+         JOIN meetings m ON m.id = s.meeting_id
+         WHERE segments_fts MATCH ?
+         ORDER BY rank, s.start_ms
+         LIMIT ?`
+      )
+      .all(MATCH_START, MATCH_END, EXCERPT_TOKENS, match, SEARCH_LIMIT) as unknown as SegmentHitRow[]
+    return rows.map((row) => ({
+      meetingId: row.meeting_id,
+      meetingTitle: row.title,
+      meetingCreatedAt: row.created_at,
+      match: { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms },
+      excerpt: toExcerpt(row.excerpt)
+    }))
   }
 
   close(): void {

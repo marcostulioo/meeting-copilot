@@ -43,6 +43,26 @@ export interface MeetingDetail extends Meeting {
   finalTranscript: Segment[]
 }
 
+/** A piece of a search excerpt; `matched` pieces are the words that matched the query. */
+export interface ExcerptPart {
+  text: string
+  matched: boolean
+}
+
+/** Where a search hit matched: the Meeting's title or one of its Final Transcript Segments. */
+export type SearchMatch =
+  | { source: 'title' }
+  | { source: 'segment'; segmentId: number; startMs: number }
+
+export interface SearchHit {
+  meetingId: string
+  meetingTitle: string | null
+  meetingCreatedAt: string
+  match: SearchMatch
+  /** The matching text, or a window of it around the match, split at the matched words. */
+  excerpt: ExcerptPart[]
+}
+
 /** Why whisper-server stopped: after the idle timeout, unexpectedly, or because the engine closed. */
 export type TranscriberStopReason = 'idle' | 'crashed' | 'closed'
 

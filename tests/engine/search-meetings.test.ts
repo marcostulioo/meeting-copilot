@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import type { TestEngine } from '../support/engine'
+import { importReady, startWithTranscripts } from '../support/fake-whisper'
+
+let t: TestEngine | undefined
+afterEach(async () => {
+  await t?.dispose()
+  t = undefined
+})
+
+describe('searching Meetings', () => {
+  test('finds the Segment whose text matches, with its Meeting and time', async () => {
+    t = await startWithTranscripts([
+      { start: 0, end: 3, text: 'Bom dia a todos.' },
+      { start: 3, end: 7.5, text: 'Precisamos fechar o orçamento do trimestre.' }
+    ])
+    const meeting = await importReady(t)
+    const segment = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+
+    const hits = t.engine.searchMeetings('orçamento')
+
+    expect(hits).toHaveLength(1)
+    expect(hits[0]).toMatchObject({
+      meetingId: meeting.id,
+      meetingTitle: null,
+      meetingCreatedAt: meeting.createdAt,
+      match: { source: 'segment', segmentId: segment.id, startMs: 3_000 }
+    })
+    expect(hits[0].excerpt).toEqual([
+      { text: 'Precisamos fechar o ', matched: false },
+      { text: 'orçamento', matched: true },
+      { text: ' do trimestre.', matched: false }
+    ])
+  })
+
+  test('finds nothing when no Meeting says the words', async () => {
+    t = await startWithTranscripts([{ start: 0, end: 3, text: 'Bom dia a todos.' }])
+    await importReady(t)
+
+    expect(t.engine.searchMeetings('orçamento')).toEqual([])
+  })
+
+  test('finds nothing for a query with no words in it', async () => {
+    t = await startWithTranscripts([{ start: 0, end: 3, text: 'Bom dia a todos.' }])
+    await importReady(t)
+
+    expect(t.engine.searchMeetings('')).toEqual([])
+    expect(t.engine.searchMeetings('   ')).toEqual([])
+    expect(t.engine.searchMeetings('?!* "')).toEqual([])
+  })
+
+  test('ignores accents and case, both in the query and in the transcript', async () => {
+    t = await startWithTranscripts([
+      { start: 0, end: 3, text: 'A REUNIÃO de orçamento.' },
+      { start: 3, end: 6, text: 'Foi uma reuniao rapida.' }
+    ])
+    await importReady(t)
+
+    const texts = (query: string): string[] =>
+      t!.engine.searchMeetings(query).map((hit) => hit.excerpt.map((p) => p.text).join(''))
+
+    expect(texts('Orcamento')).toEqual(['A REUNIÃO de orçamento.'])
+    expect(texts('ORÇAMENTO')).toEqual(['A REUNIÃO de orçamento.'])
+    expect(texts('rápida')).toEqual(['Foi uma reuniao rapida.'])
+    expect(texts('reunião').sort()).toEqual(['A REUNIÃO de orçamento.', 'Foi uma reuniao rapida.'])
+  })
+
+  test('matches words that start with what the User typed, so results show while typing', async () => {
+    t = await startWithTranscripts([{ start: 0, end: 3, text: 'Precisamos fechar o orçamento.' }])
+    await importReady(t)
+
+    const [hit] = t.engine.searchMeetings('orça')
+
+    expect(hit.excerpt).toContainEqual({ text: 'orçamento', matched: true })
+  })
+
+  test('requires every word typed to appear in the Segment', async () => {
+    t = await startWithTranscripts([
+      { start: 0, end: 3, text: 'Vamos revisar o orçamento.' },
+      { start: 3, end: 6, text: 'O orçamento de marketing foi aprovado.' }
+    ])
+    await importReady(t)
+
+    const hits = t.engine.searchMeetings('orçamento marketing')
+
+    expect(hits).toHaveLength(1)
+    expect(hits[0].match).toMatchObject({ startMs: 3_000 })
+  })
+
+  test('treats search syntax the User types as plain words, never as an error', async () => {
+    t = await startWithTranscripts([
+      { start: 0, end: 3, text: 'Decidimos usar Node e não Python.' }
+    ])
+    await importReady(t)
+
+    for (const query of [
+      '"node',
+      'node AND',
+      'OR',
+      'NOT python',
+      'NEAR(node',
+      'text:node',
+      'node*',
+      '-node',
+      '(node',
+      'node^',
+      "d'água"
+    ]) {
+      expect(() => t!.engine.searchMeetings(query), query).not.toThrow()
+    }
+    expect(t.engine.searchMeetings('node AND')).toEqual([])
+    expect(t.engine.searchMeetings('"node')).toHaveLength(1)
+    // As FTS5 syntax this would match; as plain words, "or" and "java" are not in the Segment.
+    expect(t.engine.searchMeetings('python OR java')).toEqual([])
+  })
+
+  test('searches every Meeting and ranks the closest matches first', async () => {
+    t = await startWithTranscripts(
+      [
+        {
+          start: 0,
+          end: 6,
+          text: 'Depois de muita conversa sobre prazos, equipe, contratações e o roadmap do produto, falamos rapidamente do orçamento.'
+        }
+      ],
+      [{ start: 0, end: 3, text: 'Orçamento: o orçamento estourou.' }]
+    )
+    const passing = await importReady(t)
+    const focused = await importReady(t)
+
+    const hits = t.engine.searchMeetings('orçamento')
+
+    expect(hits.map((hit) => hit.meetingId)).toEqual([focused.id, passing.id])
+    // A long Segment is cut to a window around the match.
+    expect(hits[1].excerpt[0].text).toMatch(/^…/)
+    expect(hits[1].excerpt.slice(-2)).toEqual([
+      { text: 'orçamento', matched: true },
+      { text: '.', matched: false }
+    ])
+  })
+})
