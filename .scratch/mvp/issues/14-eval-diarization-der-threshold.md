@@ -2,7 +2,7 @@
 
 **What to build:** extend the eval harness to measure diarization error rate on the multi-voice synthetic meetings and tune the clustering threshold used by Speaker separation.
 
-**Blocked by:** 12 (Speaker separation and renaming), 13 (Evals: WER and Summary quality, pick the default model).
+**Blocked by:** 12 (Speaker separation and renaming), 13 (Eval dataset and WER).
 
 **Status:** ready-for-agent
 

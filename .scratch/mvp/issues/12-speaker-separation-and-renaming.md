@@ -1,8 +1,8 @@
-# 12: Speaker separation and renaming
+# 12: Speaker separation and renaming (imported Meetings)
 
-**What to build:** after the Final Transcript, the app tells the other voices apart: system-audio speech of live Meetings and the whole file of imported Meetings get "Speaker 1", "Speaker 2"… labels, falling back to "Others" (live) or no label (imported) when separation fails or is unreliable. The User renames Speakers per Meeting, and names appear in the transcript, the Summary and Action Item owners. Voice embeddings are discarded after processing (ADR 0004).
+**What to build:** after the Final Transcript of an imported Meeting, the app tells the voices apart: Segments get "Speaker 1", "Speaker 2"… labels, falling back to no label when separation fails or is unreliable. Live Meetings get the same treatment on their system-audio Channel in ticket 19. The User renames Speakers per Meeting, and names appear in the transcript, the Summary and Action Item owners. Voice embeddings are discarded after processing (ADR 0004).
 
-**Blocked by:** 03 (Summary with evidence for a Meeting), 04 (Record a live Meeting from the menu bar).
+**Blocked by:** 02 (Import an audio file and see its Final Transcript). Ticket 03 is in progress: once it lands, renames must also reach the Summary input (rebase onto main before finishing).
 
 **Status:** ready-for-agent
 

@@ -2,7 +2,7 @@
 
 **What to build:** if the app crashes or the Mac shuts down during a Meeting, the next launch shows the interrupted Meeting and lets the User finish it (Final Transcript, Summary, title from the audio saved so far) or discard it.
 
-**Blocked by:** 04 (Record a live Meeting from the menu bar).
+**Blocked by:** 04 (Live Meeting lifecycle in the engine).
 
 **Status:** ready-for-agent
 

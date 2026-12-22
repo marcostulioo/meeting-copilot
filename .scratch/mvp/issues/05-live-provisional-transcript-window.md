@@ -2,7 +2,7 @@
 
 **What to build:** while a Meeting is recording, a small always-on-top floating window shows the Provisional Transcript as it is produced, each Segment labeled "Me" or "Others", with a stop button. Closing the window doesn't stop the Meeting; it can be reopened from the menu bar. The Final Transcript replaces the provisional Segments after stop.
 
-**Blocked by:** 04 (Record a live Meeting from the menu bar).
+**Blocked by:** 18 (Record a live Meeting from the menu bar).
 
 **Status:** ready-for-agent
 
