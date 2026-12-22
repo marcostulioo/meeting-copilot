@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { extname, join } from 'node:path'
+import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
+import { Store } from './store'
+import { WhisperServerTranscriber, type Transcriber } from './transcriber'
+import type { EngineEvent, EngineEventListener, Meeting, MeetingDetail, MeetingStage } from './types'
+import { defaultWhisperServerPath } from './whisper-server-path'
+
+export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
+
+export interface MeetingEngineOptions {
+  /** Folder for the SQLite database and temporary audio. */
+  dataDir: string
+  transcription: {
+    modelPath: string
+    vadModelPath?: string
+    /** Defaults to WHISPER_SERVER_PATH, then Homebrew's install location, then PATH. */
+    whisperServerPath?: string
+    /** Spoken language, or "auto" (default) to detect it. */
+    language?: string
+    /** How long whisper-server stays up with no work. Default: 3 minutes. */
+    idleTimeoutMs?: number
+  }
+}
+
+/** The Meeting engine's public interface: commands in, events and queries out. */
+export interface MeetingEngine {
+  /**
+   * Creates an imported Meeting from an mp3, m4a or wav file and starts producing its
+   * Final Transcript in the background. Resolves with the new Meeting right away; follow
+   * its progress through "meeting-stage-changed" events.
+   */
+  importFile(filePath: string): Promise<Meeting>
+  /** Meetings, most recent first. */
+  listMeetings(): Meeting[]
+  getMeeting(id: string): MeetingDetail | undefined
+  /** Returns a function that unsubscribes. */
+  subscribe(listener: EngineEventListener): () => void
+  /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
+  close(): Promise<void>
+}
+
+const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
+
+export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
+  mkdirSync(options.dataDir, { recursive: true })
+  const tmpDir = join(options.dataDir, 'tmp')
+  mkdirSync(tmpDir, { recursive: true })
+
+  const store = new Store(join(options.dataDir, 'meeting-copilot.sqlite'))
+  const decoder: AudioDecoder = new AfconvertDecoder()
+  const listeners = new Set<EngineEventListener>()
+  const inFlight = new Set<Promise<void>>()
+  let closed = false
+
+  const emit = (event: EngineEvent): void => {
+    for (const listener of listeners) {
+      try {
+        listener(event)
+      } catch (error) {
+        console.error('Meeting engine listener failed', error)
+      }
+    }
+  }
+
+  const transcriber: Transcriber = new WhisperServerTranscriber({
+    serverPath: options.transcription.whisperServerPath ?? defaultWhisperServerPath(),
+    modelPath: options.transcription.modelPath,
+    vadModelPath: options.transcription.vadModelPath,
+    language: options.transcription.language ?? 'auto',
+    idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
+    onStarted: (url) => emit({ type: 'transcriber-started', url }),
+    onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
+  })
+
+  const moveToStage = (meetingId: string, stage: MeetingStage, reason?: string): void => {
+    store.setStage(meetingId, stage, reason ?? null)
+    emit({ type: 'meeting-stage-changed', meetingId, stage, ...(reason ? { reason } : {}) })
+  }
+
+  async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
+    const wavPath = join(tmpDir, `${meetingId}.wav`)
+    try {
+      const { durationMs } = await decoder.toWhisperWav(filePath, wavPath)
+      store.setDuration(meetingId, durationMs)
+      const transcription = await transcriber.transcribe(wavPath)
+      store.saveFinalTranscript(
+        meetingId,
+        transcription.language,
+        // Imported audio has no Channel, and Speakers are not told apart yet.
+        transcription.segments.map((s) => ({ ...s, channel: null, speaker: null }))
+      )
+      moveToStage(meetingId, 'ready')
+    } catch (error) {
+      moveToStage(meetingId, 'failed', error instanceof Error ? error.message : String(error))
+    } finally {
+      await rm(wavPath, { force: true })
+    }
+  }
+
+  return {
+    async importFile(filePath) {
+      if (closed) throw new Error('The Meeting engine has been closed')
+      const extension = extname(filePath).toLowerCase()
+      if (!(IMPORTABLE_EXTENSIONS as readonly string[]).includes(extension)) {
+        throw new Error(`Unsupported audio file "${extension}". Use ${IMPORTABLE_EXTENSIONS.join(', ')}.`)
+      }
+      if (!existsSync(filePath)) throw new Error(`Audio file not found: ${filePath}`)
+
+      const meeting: Meeting = {
+        id: randomUUID(),
+        source: 'imported',
+        stage: 'transcribing',
+        failureReason: null,
+        title: null,
+        createdAt: new Date().toISOString(),
+        durationMs: null,
+        mainLanguage: null
+      }
+      store.insertMeeting(meeting)
+      emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
+
+      const job = produceFinalTranscript(meeting.id, filePath).finally(() => inFlight.delete(job))
+      inFlight.add(job)
+      return meeting
+    },
+
+    listMeetings: () => store.listMeetings(),
+
+    getMeeting(id) {
+      const meeting = store.getMeeting(id)
+      return meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id) }
+    },
+
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+
+    async close() {
+      if (closed) return
+      closed = true
+      await transcriber.close()
+      await Promise.allSettled([...inFlight])
+      listeners.clear()
+      store.close()
+    }
+  }
+}

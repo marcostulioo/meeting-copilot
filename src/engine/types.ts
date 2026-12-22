@@ -1,0 +1,56 @@
+// Domain types of the Meeting engine. Vocabulary follows GLOSSARY.md.
+// This file has no runtime code, so the renderer can import it as types only.
+
+export type MeetingSource = 'live' | 'imported'
+
+export type MeetingStage =
+  | 'recording'
+  | 'transcribing'
+  | 'separating-speakers'
+  | 'summarizing'
+  | 'ready'
+  | 'failed'
+
+/** The source of a piece of audio. Imported Meetings have no Channel. */
+export type Channel = 'microphone' | 'system'
+
+export interface Meeting {
+  id: string
+  source: MeetingSource
+  stage: MeetingStage
+  /** Why the Meeting failed, when stage is "failed". */
+  failureReason: string | null
+  /** Generated later with the Summary; null until then. */
+  title: string | null
+  /** ISO 8601 timestamp of when the Meeting was created. */
+  createdAt: string
+  durationMs: number | null
+  /** Main language detected by transcription, e.g. "portuguese". */
+  mainLanguage: string | null
+}
+
+export interface Segment {
+  id: number
+  channel: Channel | null
+  /** "Me", "Others", "Speaker 1"…; null when not known yet (e.g. imported Meetings). */
+  speaker: string | null
+  startMs: number
+  endMs: number
+  text: string
+}
+
+export interface MeetingDetail extends Meeting {
+  finalTranscript: Segment[]
+}
+
+export type EngineEvent =
+  | {
+      type: 'meeting-stage-changed'
+      meetingId: string
+      stage: MeetingStage
+      reason?: string
+    }
+  | { type: 'transcriber-started'; url: string }
+  | { type: 'transcriber-stopped'; reason: 'idle' | 'crashed' | 'closed' }
+
+export type EngineEventListener = (event: EngineEvent) => void

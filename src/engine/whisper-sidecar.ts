@@ -1,0 +1,203 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { createServer } from 'node:net'
+
+export type SidecarStopReason = 'idle' | 'crashed' | 'closed'
+
+export interface WhisperSidecarOptions {
+  serverPath: string
+  modelPath: string
+  vadModelPath?: string
+  /** Spoken language passed to whisper-server, or "auto". */
+  language: string
+  /** How long the server stays up with no work before it is stopped. */
+  idleTimeoutMs: number
+  startupTimeoutMs?: number
+  onStarted?: (url: string) => void
+  onStopped?: (reason: SidecarStopReason) => void
+}
+
+interface RunningServer {
+  process: ChildProcess
+  url: string
+  ready: boolean
+  /** Set when we asked the process to stop; absent means an exit is a crash. */
+  stopReason?: SidecarStopReason
+  /** Rejects when the process exits; every piece of work races against it. */
+  lost: Promise<never>
+  exited: Promise<void>
+}
+
+const OUTPUT_LINES_KEPT = 20
+const STOP_GRACE_MS = 5_000
+
+/**
+ * Owns the whisper-server child process (ADR 0002): starts it on demand on a free
+ * localhost port, reuses it while there is work, stops it after an idle timeout, and
+ * turns an unexpected exit into a rejected piece of work instead of a crash.
+ */
+export class WhisperSidecar {
+  private server: RunningServer | undefined
+  private starting: Promise<RunningServer> | undefined
+  private busy = 0
+  private idleTimer: NodeJS.Timeout | undefined
+  private closed = false
+
+  constructor(private readonly options: WhisperSidecarOptions) {}
+
+  /** Runs `work` against a ready server, starting one if needed. */
+  async use<T>(work: (url: string) => Promise<T>): Promise<T> {
+    if (this.closed) throw new Error('The transcriber has been closed')
+    this.busy++
+    this.clearIdleTimer()
+    try {
+      const server = await this.ensureStarted()
+      return await Promise.race([work(server.url), server.lost])
+    } finally {
+      this.busy--
+      if (this.busy === 0 && !this.closed) this.scheduleIdleStop()
+    }
+  }
+
+  async close(): Promise<void> {
+    this.closed = true
+    this.clearIdleTimer()
+    const server = this.server ?? (await this.starting?.catch(() => undefined))
+    if (server) await this.stop(server, 'closed')
+  }
+
+  private clearIdleTimer(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer)
+    this.idleTimer = undefined
+  }
+
+  private scheduleIdleStop(): void {
+    this.clearIdleTimer()
+    this.idleTimer = setTimeout(() => {
+      if (this.server && this.busy === 0) void this.stop(this.server, 'idle')
+    }, this.options.idleTimeoutMs)
+    this.idleTimer.unref()
+  }
+
+  private ensureStarted(): Promise<RunningServer> {
+    if (this.server) return Promise.resolve(this.server)
+    this.starting ??= this.start().finally(() => {
+      this.starting = undefined
+    })
+    return this.starting
+  }
+
+  private async start(): Promise<RunningServer> {
+    const { serverPath, modelPath, vadModelPath, language } = this.options
+    if (!existsSync(modelPath)) {
+      throw new Error(`Whisper model not found at ${modelPath}. Run \`npm run setup:models\`.`)
+    }
+
+    const port = await findFreePort()
+    const url = `http://127.0.0.1:${port}`
+    const args = ['--model', modelPath, '--language', language, '--host', '127.0.0.1', '--port', String(port)]
+    if (vadModelPath && existsSync(vadModelPath)) args.push('--vad', '--vad-model', vadModelPath)
+
+    const child = spawn(serverPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const output: string[] = []
+    const keepOutput = (chunk: Buffer): void => {
+      output.push(...chunk.toString().split('\n').filter(Boolean))
+      output.splice(0, Math.max(0, output.length - OUTPUT_LINES_KEPT))
+    }
+    child.stdout?.on('data', keepOutput)
+    child.stderr?.on('data', keepOutput)
+
+    let markExited = (): void => {}
+    let rejectLost = (_error: Error): void => {}
+    let failStartup = (_error: Error): void => {}
+    const server: RunningServer = {
+      process: child,
+      url,
+      ready: false,
+      exited: new Promise((resolve) => (markExited = resolve)),
+      lost: new Promise((_, reject) => (rejectLost = reject))
+    }
+    server.lost.catch(() => {}) // only matters to work racing against it
+    const startupFailed = new Promise<never>((_, reject) => (failStartup = reject))
+
+    child.once('error', (error: NodeJS.ErrnoException) => {
+      failStartup(
+        error.code === 'ENOENT'
+          ? new Error(`whisper-server not found at "${serverPath}". Install it with \`brew install whisper.cpp\`.`)
+          : error
+      )
+    })
+    child.once('exit', (code, signal) => {
+      markExited()
+      if (this.server === server) this.server = undefined
+      const how = signal ? `signal ${signal}` : `exit code ${code}`
+      if (!server.ready) {
+        failStartup(new Error(`whisper-server exited while starting (${how}): ${output.slice(-3).join(' | ')}`))
+        return
+      }
+      if (server.stopReason) {
+        rejectLost(new Error('Transcription was interrupted because the transcriber was stopped'))
+        this.options.onStopped?.(server.stopReason)
+      } else {
+        rejectLost(new Error(`whisper-server stopped unexpectedly (${how})`))
+        this.options.onStopped?.('crashed')
+      }
+    })
+
+    const stopPolling = new AbortController()
+    try {
+      await Promise.race([
+        waitUntilReady(url, this.options.startupTimeoutMs ?? 60_000, stopPolling.signal),
+        startupFailed
+      ])
+    } catch (error) {
+      child.kill('SIGKILL')
+      throw error
+    } finally {
+      stopPolling.abort()
+    }
+
+    server.ready = true
+    this.server = server
+    this.options.onStarted?.(url)
+    return server
+  }
+
+  private async stop(server: RunningServer, reason: SidecarStopReason): Promise<void> {
+    if (!server.stopReason) {
+      server.stopReason = reason
+      if (this.server === server) this.server = undefined
+      server.process.kill('SIGTERM')
+    }
+    const forceKill = setTimeout(() => server.process.kill('SIGKILL'), STOP_GRACE_MS)
+    await server.exited
+    clearTimeout(forceKill)
+  }
+}
+
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer()
+    probe.unref()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      probe.close(() => resolve(port))
+    })
+  })
+}
+
+async function waitUntilReady(url: string, timeoutMs: number, signal: AbortSignal): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline && !signal.aborted) {
+    try {
+      const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1_000) })
+      if (response.ok) return
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`whisper-server did not become ready within ${timeoutMs} ms`)
+}
