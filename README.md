@@ -275,7 +275,7 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **Settings replace the summary environment variables.** `MEETING_COPILOT_SUMMARY_BASE_URL` and `MEETING_COPILOT_SUMMARY_MODEL` are gone: provider, model and base URL are chosen in Settings. `OPENROUTER_API_KEY` stays as the development fallback.
 - **The User's title wins.** Once the User edits a title, a later Summary keeps it instead of overwriting it with a generated one.
 
-**Next:** capturing live Meetings from the menu bar (the engine side is done), the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), Speaker separation and a Settings window (which takes over the auto-export control) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
+**Next:** capturing live Meetings from the menu bar (the engine side is done), the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), Speaker separation, and the rest of Settings (transcription model, Vocabulary, audio retention, the global shortcut) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
 
 ## Privacy
 
