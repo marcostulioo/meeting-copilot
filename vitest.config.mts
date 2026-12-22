@@ -23,6 +23,15 @@ export default defineConfig(({ mode }) => {
           }
         },
         {
+          test: {
+            // Unit tests of the eval harness's scoring logic (WER, normalization, ground truth).
+            // The evals themselves run on demand with vitest.evals.config.mts.
+            name: 'evals',
+            include: ['tests/evals/**/*.test.ts'],
+            environment: 'node'
+          }
+        },
+        {
           plugins: [react()],
           test: {
             name: 'renderer',
