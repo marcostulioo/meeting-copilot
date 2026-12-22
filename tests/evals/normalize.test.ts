@@ -45,7 +45,8 @@ describe('normalizeForWer', () => {
     expect(normalizeForWer('19 feridos')).toEqual(normalizeForWer('dezenove feridos'))
   })
 
-  // Spelled the way pt-BR reads them (Academia Brasileira de Letras' rule for "e").
+  // Spelled the way pt-BR reads them: "e" inside each group, and between groups only before the
+  // last non-zero one when it is under a hundred or a round hundred.
   it.each([
     [0, 'zero'],
     [1, 'um'],
@@ -97,6 +98,12 @@ describe('normalizeForWer', () => {
     )
     expect(normalizeForWer('R$ 1 milhão')).toEqual(normalizeForWer('um milhão de reais'))
     expect(normalizeForWer('R$ 1')).toEqual(normalizeForWer('um real'))
+  })
+
+  it('reads long decimal parts one digit at a time too', () => {
+    expect(normalizeForWer('0,1234567890123')).toEqual(
+      'zero vírgula um dois três quatro cinco seis sete oito nove zero um dois três'.split(' ')
+    )
   })
 
   it('reads a run of more than twelve digits one digit at a time', () => {

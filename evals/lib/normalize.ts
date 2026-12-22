@@ -32,14 +32,17 @@ const spellDigits = (digits: string): string =>
   [...digits].map((d) => spellNumber(Number(d))).join(' ')
 
 /** Spells a numeral the way it is read: "1.500" → "mil e quinhentos", "0,05" → "zero vírgula zero cinco". */
+/** Runs longer than twelve digits (phone numbers, IDs) are read digit by digit. */
+const spellRun = (digits: string): string =>
+  digits.length > 12 ? spellDigits(digits) : spellNumber(Number(digits))
+
 function spellNumeral(numeral: string): string {
   const [whole, decimals] = numeral.replace(/\./g, '').split(',')
-  // Longer runs (phone numbers, IDs) are read digit by digit.
-  const spelled = whole.length > 12 ? spellDigits(whole) : spellNumber(Number(whole))
+  const spelled = spellRun(whole)
   if (decimals === undefined) return spelled
   const leadingZeros = decimals.match(/^0*/)![0]
   const rest = decimals.slice(leadingZeros.length)
-  return [spelled, 'vírgula', spellDigits(leadingZeros), rest && spellNumber(Number(rest))]
+  return [spelled, 'vírgula', spellDigits(leadingZeros), rest && spellRun(rest)]
     .filter(Boolean)
     .join(' ')
 }
