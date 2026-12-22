@@ -1,4 +1,5 @@
-import { closeSync, openSync, writeSync } from 'node:fs'
+import { closeSync, openSync, readSync, writeSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import type { Channel } from './types'
 
 /** Live audio arrives as 16 kHz mono 16-bit PCM, the format whisper-server expects. */
@@ -6,6 +7,7 @@ const LIVE_SAMPLE_RATE = 16_000
 const BYTES_PER_SAMPLE = 2
 const BYTE_RATE = LIVE_SAMPLE_RATE * BYTES_PER_SAMPLE
 const HEADER_BYTES = 44
+const durationOf = (dataBytes: number): number => Math.round((dataBytes / BYTE_RATE) * 1000)
 /** How long a Channel may deliver only zeros before the Channel silent warning. */
 const SILENCE_WARNING_MS = 5_000
 const SILENCE_WARNING_SAMPLES = (SILENCE_WARNING_MS * LIVE_SAMPLE_RATE) / 1000
@@ -59,7 +61,7 @@ class WavFileWriter {
   }
 
   get durationMs(): number {
-    return Math.round((this.dataBytes / BYTE_RATE) * 1000)
+    return durationOf(this.dataBytes)
   }
 
   append(samples: Int16Array): void {
@@ -100,7 +102,67 @@ export interface RecordedChannel {
   hasSound: boolean
 }
 
-const CHANNELS: Channel[] = ['microphone', 'system']
+export const CHANNELS: Channel[] = ['microphone', 'system']
+
+/** How much of a recorded file is read at a time when looking for sound. */
+const SCAN_CHUNK_BYTES = 64 * 1024
+
+/**
+ * How long the recording in a Channel's WAV file is, from its header: no decoding, so it is
+ * cheap enough to run for every interrupted Meeting when the engine starts. 0 for a Channel
+ * that recorded nothing (no file, or no header yet).
+ */
+export function recordedDurationMs(path: string): number {
+  let fd: number
+  try {
+    fd = openSync(path, 'r')
+  } catch {
+    return 0
+  }
+  try {
+    const header = Buffer.alloc(HEADER_BYTES)
+    return readSync(fd, header, 0, HEADER_BYTES, 0) < HEADER_BYTES
+      ? 0
+      : durationOf(header.readUInt32LE(40))
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * Reads back a Channel's WAV file that a recording left on disk, e.g. after Meeting Copilot
+ * quit while recording. The header holds the size of every sample appended so far (see
+ * WavFileWriter), so it says how long the Channel is. Resolves undefined when the Channel
+ * recorded nothing: no file, or one that crashed before its header was written.
+ */
+export async function readRecordedChannel(
+  channel: Channel,
+  path: string
+): Promise<RecordedChannel | undefined> {
+  const file = await open(path, 'r').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  })
+  if (!file) return undefined
+  try {
+    const header = Buffer.alloc(HEADER_BYTES)
+    const { bytesRead } = await file.read(header, 0, HEADER_BYTES, 0)
+    if (bytesRead < HEADER_BYTES) return undefined
+    const dataBytes = header.readUInt32LE(40)
+    // A sample has sound when either of its bytes is not zero; stop at the first one.
+    let hasSound = false
+    const chunk = Buffer.alloc(SCAN_CHUNK_BYTES)
+    for (let offset = 0; offset < dataBytes && !hasSound; offset += SCAN_CHUNK_BYTES) {
+      const length = Math.min(SCAN_CHUNK_BYTES, dataBytes - offset)
+      const { bytesRead: read } = await file.read(chunk, 0, length, HEADER_BYTES + offset)
+      if (read === 0) break
+      hasSound = chunk.subarray(0, read).some((byte) => byte !== 0)
+    }
+    return { channel, path, durationMs: durationOf(dataBytes), hasSound }
+  } finally {
+    await file.close()
+  }
+}
 
 /**
  * The audio of a live Meeting while it records: one growing WAV file per Channel and the

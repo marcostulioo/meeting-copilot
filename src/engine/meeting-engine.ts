@@ -4,7 +4,13 @@ import { rm, writeFile } from 'node:fs/promises'
 import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
-import { LiveRecording, type RecordedChannel } from './live-recording'
+import {
+  CHANNELS,
+  LiveRecording,
+  readRecordedChannel,
+  recordedDurationMs,
+  type RecordedChannel
+} from './live-recording'
 import { nonBlank, settingsFrom, validateSettingsChange } from './settings'
 import {
   defaultDiarizationWorkerPath,
@@ -134,6 +140,14 @@ export interface MeetingEngine {
    * deletes the audio and summarizes. Resolves once the Meeting is transcribing.
    */
   stopMeeting(meetingId: string): Promise<void>
+  /**
+   * Finishes a live Meeting from the audio saved so far, as `stopMeeting` would have: Final
+   * Transcript per Channel, audio deletion, Summary, title and auto-export. Works for an
+   * "interrupted" Meeting (Meeting Copilot quit while it was recording or being transcribed)
+   * and for a live Meeting whose Final Transcript failed (a retry). Resolves once the Meeting
+   * is transcribing. To discard an interrupted Meeting instead, delete it.
+   */
+  finishMeeting(meetingId: string): Promise<void>
   /** Meetings, most recent first. */
   listMeetings(): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
@@ -581,6 +595,38 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     await summarizeOrFinish(meetingId, transcription.segments.length)
   }
 
+  /** Reads back the audio a live Meeting left on disk and finishes it as if it had stopped. */
+  async function finishFromSavedAudio(meetingId: string): Promise<void> {
+    let recorded: RecordedChannel[]
+    try {
+      const channels = await Promise.all(
+        CHANNELS.map((channel) => readRecordedChannel(channel, channelAudioPath(meetingId, channel)))
+      )
+      recorded = channels.filter((channel) => channel !== undefined)
+    } catch (error) {
+      failFinalTranscript(meetingId, error)
+      return
+    }
+    store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
+    await finishLiveMeeting(meetingId, recorded)
+  }
+
+  /**
+   * A Meeting left recording when the engine starts was interrupted: Meeting Copilot quit
+   * (crash, shutdown, or a close while recording) before it was stopped. Its audio is on disk.
+   */
+  function recoverUnfinishedMeetings(): void {
+    for (const meeting of store.listMeetings()) {
+      if (meeting.stage !== 'recording') continue
+      const durationMs = Math.max(
+        ...CHANNELS.map((channel) => recordedDurationMs(channelAudioPath(meeting.id, channel)))
+      )
+      store.setDuration(meeting.id, durationMs)
+      store.setStage(meeting.id, 'interrupted', 'Meeting Copilot quit while this Meeting was recording')
+    }
+  }
+  recoverUnfinishedMeetings()
+
   const requireMeeting = (id: string): MeetingDetail => {
     assertOpen()
     const meeting = getMeeting(id)
@@ -634,6 +680,23 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
       moveToStage(meetingId, 'transcribing')
       track(finishLiveMeeting(meetingId, recorded))
+    },
+
+    async finishMeeting(meetingId) {
+      assertOpen()
+      const meeting = store.getMeeting(meetingId)
+      if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+      // A live Meeting keeps its audio when its Final Transcript fails; an imported one never
+      // keeps a copy of the file it came from.
+      const retry = meeting.stage === 'failed' && meeting.source === 'live'
+      if (meeting.stage !== 'interrupted' && !retry) {
+        throw new Error(
+          'Only an interrupted Meeting, or a recorded one whose Final Transcript failed, can be ' +
+            `finished (this one is ${meeting.stage})`
+        )
+      }
+      moveToStage(meetingId, 'transcribing')
+      track(finishFromSavedAudio(meetingId))
     },
 
     listMeetings: () => store.listMeetings(),

@@ -5,6 +5,11 @@ export type MeetingSource = 'live' | 'imported'
 
 export type MeetingStage =
   | 'recording'
+  /**
+   * Left unfinished when Meeting Copilot quit (a crash, a shutdown) while it was recording or
+   * producing its Final Transcript; `finishMeeting` finishes it from the audio saved so far.
+   */
+  | 'interrupted'
   | 'transcribing'
   | 'separating-speakers'
   | 'summarizing'
@@ -18,7 +23,7 @@ export interface Meeting {
   id: string
   source: MeetingSource
   stage: MeetingStage
-  /** Why the Meeting failed, when stage is "failed". */
+  /** Why the Meeting failed or was interrupted, when stage is "failed" or "interrupted". */
   failureReason: string | null
   /** Generated with the Summary (null until then) and editable by the User. */
   title: string | null

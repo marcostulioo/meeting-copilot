@@ -320,7 +320,7 @@ describe('a live Meeting', () => {
     await expect(t.engine.startMeeting()).resolves.toMatchObject({ stage: 'recording' })
   })
 
-  test('still recording when the engine closes stays recording, with its audio, for a later recovery', async () => {
+  test('still recording when the engine closes keeps its audio and is interrupted for the next engine', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
     try {
       const before = await startTestEngine({ dataDir })
@@ -330,7 +330,11 @@ describe('a live Meeting', () => {
       await before.dispose()
 
       t = await startTestEngine({ dataDir })
-      expect(t.engine.getMeeting(meeting.id)).toMatchObject({ source: 'live', stage: 'recording' })
+      expect(t.engine.getMeeting(meeting.id)).toMatchObject({
+        source: 'live',
+        stage: 'interrupted',
+        durationMs: 1_500
+      })
       expect(await audioFilesOf(t, meeting.id)).toEqual([`${meeting.id}.system.wav`])
       expect(await decodeToPcm(join(dataDir, 'audio', `${meeting.id}.system.wav`))).toEqual(audio)
     } finally {

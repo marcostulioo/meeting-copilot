@@ -19,6 +19,7 @@ export function formatDate(iso: string): string {
 
 export const stageLabel: Record<MeetingStage, string> = {
   recording: 'Recording',
+  interrupted: 'Interrupted',
   transcribing: 'Transcribing',
   'separating-speakers': 'Separating Speakers',
   summarizing: 'Summarizing',
