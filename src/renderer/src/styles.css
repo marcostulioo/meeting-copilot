@@ -579,3 +579,43 @@ h3 {
 .settings-actions [role='status'] {
   color: var(--muted);
 }
+
+.speakers {
+  margin-bottom: 24px;
+}
+
+.speakers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.speaker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.speaker-row .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.speaker-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.speaker-input {
+  font: inherit;
+  width: 160px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+}

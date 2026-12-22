@@ -5,6 +5,7 @@ import type {
   Meeting,
   MeetingDetail,
   Segment,
+  Speaker,
   Summary,
   SummaryItem
 } from '../../engine/types'
@@ -53,6 +54,9 @@ export function MeetingView({
     null
   )
   const [summaryError, setSummaryError] = useState<string | null>(null)
+  // A Summary written before a Speaker rename still uses the old names until it is regenerated.
+  const [renamedSince, setRenamedSince] = useState<string | null>(null)
+  const summaryUsesOldNames = meeting.summary !== null && renamedSince === meeting.summary.createdAt
   const selectedKey =
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
   const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
@@ -68,8 +72,14 @@ export function MeetingView({
     first?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  async function speakerRenamed(): Promise<void> {
+    if (meeting.summary) setRenamedSince(meeting.summary.createdAt)
+    await onTitleChanged()
+  }
+
   async function generateSummary(): Promise<void> {
     setSummaryError(null)
+    setRenamedSince(null)
     try {
       await api.regenerateSummary(meeting.id)
     } catch (error) {
@@ -98,6 +108,7 @@ export function MeetingView({
         <p className="empty">Recording… The Final Transcript comes after the Meeting stops.</p>
       )}
       {meeting.stage === 'transcribing' && <p className="empty">Producing the Final Transcript…</p>}
+      {meeting.stage === 'separating-speakers' && <p className="empty">Telling Speakers apart…</p>}
       {meeting.stage === 'summarizing' && <p className="empty">Generating the Summary…</p>}
 
       {meeting.stage === 'ready' && meeting.summaryFailureReason && (
@@ -112,12 +123,30 @@ export function MeetingView({
         </div>
       )}
 
+      {meeting.stage === 'ready' && summaryUsesOldNames && (
+        <div className="summary-failed">
+          <p>Regenerate the Summary to use the new Speaker names.</p>
+          <button type="button" onClick={generateSummary}>
+            Regenerate Summary
+          </button>
+        </div>
+      )}
+      {!meeting.summaryFailureReason && summaryError && <p className="error">{summaryError}</p>}
+
       {meeting.summary && (
         <SummaryView
           summary={meeting.summary}
           transcript={meeting.finalTranscript}
           selectedKey={selectedKey}
           onSelect={toggleEvidence}
+        />
+      )}
+
+      {meeting.speakers.length > 0 && (
+        <SpeakersView
+          meetingId={meeting.id}
+          speakers={meeting.speakers}
+          onRenamed={speakerRenamed}
         />
       )}
 
@@ -215,6 +244,95 @@ function TitleEditor({
       <button type="submit" disabled={draft.trim() === ''}>
         Save
       </button>
+      <button type="button" onClick={cancel}>
+        Cancel
+      </button>
+      {error && <p className="error">{error}</p>}
+    </form>
+  )
+}
+
+/** The voices told apart in the Meeting, each renamable for this Meeting. */
+function SpeakersView({
+  meetingId,
+  speakers,
+  onRenamed
+}: {
+  meetingId: string
+  speakers: Speaker[]
+  onRenamed: () => Promise<void>
+}): React.JSX.Element {
+  return (
+    <section aria-labelledby="speakers-heading" className="speakers">
+      <h3 id="speakers-heading">Speakers</h3>
+      <ul>
+        {speakers.map((speaker) => (
+          <li key={speaker.label}>
+            <SpeakerEditor meetingId={meetingId} speaker={speaker} onRenamed={onRenamed} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function SpeakerEditor({
+  meetingId,
+  speaker,
+  onRenamed
+}: {
+  meetingId: string
+  speaker: Speaker
+  onRenamed: () => Promise<void>
+}): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [draft, setDraft] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  function cancel(): void {
+    setDraft(null)
+    setError(null)
+  }
+
+  async function save(event: React.FormEvent): Promise<void> {
+    event.preventDefault()
+    try {
+      await api.renameSpeaker(meetingId, speaker.label, draft ?? '')
+      cancel()
+      await onRenamed()
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  if (draft === null) {
+    return (
+      <div className="speaker-row">
+        <span className="segment-speaker">{speaker.name}</span>
+        {speaker.name !== speaker.label && <span className="speaker-label">{speaker.label}</span>}
+        <button
+          type="button"
+          className="link-button"
+          aria-label={`Rename ${speaker.name}`}
+          onClick={() => setDraft(speaker.name)}
+        >
+          Rename
+        </button>
+      </div>
+    )
+  }
+  return (
+    <form className="speaker-row" onSubmit={save}>
+      <input
+        aria-label={`Name for ${speaker.label}`}
+        className="speaker-input"
+        value={draft}
+        placeholder={speaker.label}
+        autoFocus
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => event.key === 'Escape' && cancel()}
+      />
+      <button type="submit">Save</button>
       <button type="button" onClick={cancel}>
         Cancel
       </button>

@@ -30,8 +30,10 @@ export function registerIpc(engine: MeetingEngine): void {
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })
-  ipcMain.handle(IpcChannel.renameSpeaker, (_event, meetingId: string, label: string, name: string) =>
-    engine.renameSpeaker(meetingId, label, name)
+  ipcMain.handle(
+    IpcChannel.renameSpeaker,
+    (_event, meetingId: string, label: string, name: string) =>
+      engine.renameSpeaker(meetingId, label, name)
   )
   ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<ImportResult> => {
     const parent = BrowserWindow.fromWebContents(event.sender)
