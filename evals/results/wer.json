@@ -1,0 +1,2300 @@
+{
+  "generatedAt": "2026-12-22T23:08:53.459Z",
+  "commit": "c928f0b",
+  "machine": "Apple M5, 16 GB",
+  "os": "macOS 26.6.2 (25G83)",
+  "normalization": "Unicode NFC, lowercase, punctuation and hyphens removed, numbers spelled out in pt-BR (\"19\" → \"dezenove\", \"10%\" → \"dez por cento\", \"R$ 50 mil\" → \"cinquenta mil reais\"), feminine cardinals folded to masculine (\"duas\" → \"dois\"); diacritics kept in WER and folded only in \"WER without diacritics\"",
+  "summaries": [
+    {
+      "model": "large-v3-turbo-q5_0",
+      "dataset": "synthetic-meetings",
+      "clips": 8,
+      "audioMs": 1000436,
+      "processingMs": 39862,
+      "errors": {
+        "referenceWords": 2394,
+        "substitutions": 102,
+        "deletions": 14,
+        "insertions": 45
+      },
+      "wer": 0.06725146198830409,
+      "werWithoutDiacritics": 0.06641604010025062,
+      "realTimeFactor": 0.03984462774230436
+    },
+    {
+      "model": "large-v3-turbo-q5_0",
+      "dataset": "fleurs-pt-br",
+      "clips": 25,
+      "audioMs": 343140,
+      "processingMs": 37238,
+      "errors": {
+        "referenceWords": 672,
+        "substitutions": 29,
+        "deletions": 2,
+        "insertions": 16
+      },
+      "wer": 0.06994047619047619,
+      "werWithoutDiacritics": 0.06994047619047619,
+      "realTimeFactor": 0.10852130325814537
+    },
+    {
+      "model": "large-v3-turbo",
+      "dataset": "synthetic-meetings",
+      "clips": 8,
+      "audioMs": 1000436,
+      "processingMs": 53619,
+      "errors": {
+        "referenceWords": 2394,
+        "substitutions": 97,
+        "deletions": 39,
+        "insertions": 38
+      },
+      "wer": 0.07268170426065163,
+      "werWithoutDiacritics": 0.07142857142857142,
+      "realTimeFactor": 0.05359563230431532
+    },
+    {
+      "model": "large-v3-turbo",
+      "dataset": "fleurs-pt-br",
+      "clips": 25,
+      "audioMs": 343140,
+      "processingMs": 48299,
+      "errors": {
+        "referenceWords": 672,
+        "substitutions": 28,
+        "deletions": 3,
+        "insertions": 15
+      },
+      "wer": 0.06845238095238096,
+      "werWithoutDiacritics": 0.06845238095238096,
+      "realTimeFactor": 0.1407559596666084
+    },
+    {
+      "model": "small",
+      "dataset": "synthetic-meetings",
+      "clips": 8,
+      "audioMs": 1000436,
+      "processingMs": 28097,
+      "errors": {
+        "referenceWords": 2394,
+        "substitutions": 210,
+        "deletions": 33,
+        "insertions": 56
+      },
+      "wer": 0.12489557226399331,
+      "werWithoutDiacritics": 0.12280701754385964,
+      "realTimeFactor": 0.028084755046799595
+    },
+    {
+      "model": "small",
+      "dataset": "fleurs-pt-br",
+      "clips": 25,
+      "audioMs": 343140,
+      "processingMs": 14599,
+      "errors": {
+        "referenceWords": 672,
+        "substitutions": 47,
+        "deletions": 10,
+        "insertions": 15
+      },
+      "wer": 0.10714285714285714,
+      "werWithoutDiacritics": 0.10714285714285714,
+      "realTimeFactor": 0.0425453167803229
+    }
+  ],
+  "runs": [
+    {
+      "model": "large-v3-turbo-q5_0",
+      "clips": [
+        {
+          "dataset": "synthetic-meetings",
+          "id": "01-sprint-planning",
+          "reference": "Bom dia, pessoal. Vamos começar o planejamento da sprint 42. A gente tem duas semanas e o backlog está bem cheio, então preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse ticket. O problema parece estar no callback do OAuth, quando o token expira. Acho que é a coisa mais urgente. Concordo. Então fica decidido: o bug do login entra como prioridade número um da sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40%, e toda vez que mexemos no carrinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso: a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa: alguém sabe se vamos migrar o banco para o Postgres 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar em aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily.",
+          "durationMs": 119182,
+          "processingMs": 5081,
+          "hypothesis": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42 . A gente tem ido há semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com o Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse tiquete. O problema parece estar no calmaque do out, quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido, o bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o check-out? A cobertura de testes lá está em 40%, e toda vez que mexemos no carinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última Sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso, a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o poste Gris 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não o responderam. Vamos deixar ele aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily.",
+          "errors": {
+            "referenceWords": 287,
+            "substitutions": 12,
+            "deletions": 0,
+            "insertions": 8
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 287,
+            "substitutions": 12,
+            "deletions": 0,
+            "insertions": 8
+          },
+          "wer": 0.06968641114982578,
+          "werWithoutDiacritics": 0.06968641114982578
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "02-incident-postmortem",
+          "reference": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram. E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack. Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês. Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira? Consigo. Fica comigo, runbook pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes. Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes. É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje.",
+          "durationMs": 180214,
+          "processingMs": 6878,
+          "hypothesis": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na PID de pagamentos, sem procurar cul pados. Elisa, você pode começar com a linha do tempo? Claro. Às 2h10 da tarde o alerta de erro 500 disparou. Em 5 minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às 3h da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migração que criou um índice na tabela de transações sem usar o modo concorrente UI. A tabela ficou travada e as conexões do Paul esgotaram. E o pior é que o rollback deu o o, porque ninguém sabia se podia reverter a migração com segurança. Ficamos uns 20 minutos discutindo o Slack. Entendi. Então temos dois problemas. A migração em si é o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migração em tabela grande passe pela revis ão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migração em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever o rollback com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o rollback até a próxima sexta-feira? Consigo. Fica comigo, rollback pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no P99, teria visto o problema uns 10 minutos antes. Concordo. Decidido. Vamos criar um alerta de latência no P99 da API de pag amentos. Elisa, você configura no datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou. A gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reboçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migrações que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do Incidente ainda hoje.",
+          "errors": {
+            "referenceWords": 458,
+            "substitutions": 21,
+            "deletions": 3,
+            "insertions": 7
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 458,
+            "substitutions": 20,
+            "deletions": 3,
+            "insertions": 7
+          },
+          "wer": 0.06768558951965066,
+          "werWithoutDiacritics": 0.06550218340611354
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "03-one-on-one",
+          "reference": "Oi, Igor, tudo bem? Como foram essas últimas duas semanas? Tudo certo, Helena. Foram corridas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora. Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno. Então tenho uma proposta. Vamos receber três pessoas novas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então. Você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma tech talk sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenharia? Consigo. Eu preparo a apresentação para o dia 15. Ah, e eu queria perguntar: tem orçamento para eu ir na KubeCon esse ano? Ainda não sei. O orçamento de eventos só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "durationMs": 97254,
+          "processingMs": 3905,
+          "hypothesis": "Oi, Igor, tudo bem? E, como foram essas últimas duas semanas? Tudo certo, Helena. Foram cogidas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora. Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno. Então eu tenho uma proposta. Vamos receber três pessoas no vas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então, você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma testa sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenhar ia? Consigo. Eu preparo a apresentação para o dia 15. Ah, eu queria perguntar. Tem orçamento para eu ir na Cubecon esse ano? Ainda não o sei. O orçamento de evento só sai em março, então eu não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "errors": {
+            "referenceWords": 213,
+            "substitutions": 6,
+            "deletions": 2,
+            "insertions": 6
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 213,
+            "substitutions": 6,
+            "deletions": 2,
+            "insertions": 6
+          },
+          "wer": 0.06572769953051644,
+          "werWithoutDiacritics": 0.06572769953051644
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "04-product-roadmap",
+          "reference": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes: o modo escuro, a exportação de relatórios em PDF e a API pública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas a API pública tem mais impacto em receita. Dois clientes enterprise disseram que só renovam o contrato se tiverem integração via API até junho. Quanto esses dois clientes representam? Juntos, uns R$ 600 mil por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas a API pública é grande. Só a parte de autenticação e rate limiting deve levar umas seis semanas. Então proponho o seguinte: a API pública é a prioridade do trimestre, e a exportação em PDF entra logo depois, porque é menor. O modo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da API até o fim do mês? Posso. Eu entrego o design doc da API até o dia 31. E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos: vamos cobrar pelo uso da API, ou ela vai estar incluída no plano enterprise? Eu acho que deveria ser cobrada à parte, mas o financeiro precisa opinar. E tem outra dúvida: a gente versiona a API pela URL ou pelo header? Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design doc. Já a questão da cobrança fica em aberto até falarmos com o financeiro. Eu atualizo o roadmap no Notion hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "durationMs": 133697,
+          "processingMs": 4914,
+          "hypothesis": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes. O logo escuro, a exportação de relatórios em PDF e API P ública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas API Pública tem mais impacto em receita. Dois clientes em terpris e disseram que só renovam o contr ato se tiver em integração via API até junho. Quanto esses dois clientes representam? Juntos, uns 600 mil reais por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas API Pública é grande. Só a parte de autenticação e HAT Limiting deve levar umas seis semanas. Então proponha o seguinte. API Pública é a prioridade do trimestre e a exportação em PDF entra logo depois, porque é melhor. O logo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da API até o fim do mês? Posso. Eu entrego o design do que da API até o dia 31. E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos. Vamos cobrar pelo uso da API ou ela vai estar incluída no plano Enterprise? Eu acho que deveria ser cobrada a parte, mas o financeiro precisa opinar. E tem outra dúvida. A gente versiona a API pela URL ou pelo EAD. Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design lock. Já a questão da cobrança fica em aberto até falarmos com o financeiro. Eu atualizo o roadmap no no chão hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "errors": {
+            "referenceWords": 327,
+            "substitutions": 16,
+            "deletions": 3,
+            "insertions": 6
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 327,
+            "substitutions": 15,
+            "deletions": 3,
+            "insertions": 6
+          },
+          "wer": 0.0764525993883792,
+          "werWithoutDiacritics": 0.07339449541284404
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "05-client-kickoff",
+          "reference": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga marcar e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos. Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar? Usamos um sistema próprio, feito há uns dez anos. Acho que tem uma API, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a documentação dessa API? Consigo, vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas: a ideia é lançar em iOS e Android ao mesmo tempo? Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora. Então eu recomendo React Native. Com um código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. Então fica decidido: o aplicativo será feito em React Native, para iOS e Android. E o lançamento? Vocês têm alguma data em mente? A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você. E eu preparo uma estimativa técnica das duas opções, para entrar na proposta. Perfeito. Fico no aguardo. Obrigado, pessoal.",
+          "durationMs": 126074,
+          "processingMs": 4773,
+          "hypothesis": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga mar car e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos. Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar? Usamos um sistema próprio, feito há uns 10 anos. Acho que tem uma API, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a document ação dessa API? Consigo. Vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas. A ideia é lançar iOS e Android ao mesmo tempo? Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora. Então eu recomendo o Jacket Native. Com o código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. Então fica decidido. O aplicativo será feito em Jacket Native, para iOS e Android. E o lançamento? Vocês têm alguma data em mente? A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você. Eu preparo uma estimativa técnica das duas opções para entrar na proposta. Perfeito. Fico no aguardo. Obrigado, pessoal.",
+          "errors": {
+            "referenceWords": 290,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 290,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 3
+          },
+          "wer": 0.034482758620689655,
+          "werWithoutDiacritics": 0.034482758620689655
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "06-design-review",
+          "reference": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vale aumentar o contraste. Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não. Vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa: as ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibilidade. Puxa, não tinha visto isso. Então vamos colocar um fundo sólido atrás do texto em todas as telas. E as traduções para o espanhol? Já temos alguém para revisar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até amanhã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fechado. Valeu, Sofia.",
+          "durationMs": 88463,
+          "processingMs": 3826,
+          "hypothesis": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vai aumentar o contraste. Justo, contradados não tem argumento. Vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não, vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa. As ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibil idade. Puxa, não tinha visto isso. Então vamos colocar um fundo só lido atrás do texto em todas as telas. E as traduções para o espanhol? Já temos alguém para revis ar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até aman hã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fechado. Valeu, Sofia.",
+          "errors": {
+            "referenceWords": 206,
+            "substitutions": 6,
+            "deletions": 1,
+            "insertions": 4
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 206,
+            "substitutions": 6,
+            "deletions": 1,
+            "insertions": 4
+          },
+          "wer": 0.05339805825242718,
+          "werWithoutDiacritics": 0.05339805825242718
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "07-hiring-sync",
+          "reference": "Gente, vamos falar rapidinho da vaga de backend. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Go, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas passaram na etapa técnica, e as duas recusaram a proposta por causa do salário. Então temos dois problemas: o perfil exigente demais e a faixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Go e Kubernetes já são suficientes. Combinado, então: Kafka sai dos requisitos obrigatórios e vira um diferencial. Tiago, você atualiza a descrição da vaga? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima terça. Outra coisa: vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e de fuso horário que a gente nunca discutiu. Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "durationMs": 90587,
+          "processingMs": 3805,
+          "hypothesis": "Gente, vamos falar rapidinho da vaga de barquete. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Google, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas pass aram na etapa técnica e as duas recusaram a proposta por causa do salário. Então temos dois problemas. O perfil exigente demais e a fa ixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Google e Kubernetes já são suficientes. Comilhado, então. Kafka sai dos requisitos obrigatórios e vira o diferencial. Thiago, você atualiza a descrição da v aga? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro e te dou uma resposta até a próxima terça . Outra coisa. Vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e difuso horário que a gente nunca discutiu. Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "errors": {
+            "referenceWords": 208,
+            "substitutions": 10,
+            "deletions": 1,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 208,
+            "substitutions": 10,
+            "deletions": 1,
+            "insertions": 3
+          },
+          "wer": 0.0673076923076923,
+          "werWithoutDiacritics": 0.0673076923076923
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "08-architecture-discussion",
+          "reference": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo. Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de billing, que é o mais isolado. Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing. Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline. Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando. Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaky. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema? Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho.",
+          "durationMs": 164965,
+          "processingMs": 6680,
+          "hypothesis": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipel ino de C falha em média duas vezes por dia por causa de test es flaque. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coorden ado. Eu concordo com o Zeca. Somos só 8 pessoas de engenharia. Manter 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o C só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de building, que é o mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo módulo de building. Tudo bem para mim. E os testes flaque? Mesmo com o C mais rápido, eles continuam quebrando o pipelino. Eu posso fazer levantamento dos testes flaque. Tem um script que roda a switch dez vezes e marca os que falham de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda- feira? Consigo. Segunda-feira eu trago a lista com os testes fla que. Eu fico com a proposta das fronteiras dos módulos. Escrevo no RFC e mando para revisão até o fim da sprint. Eu configuro o caixa de dependências no YouTube aqui em T ions. Só isso deve cortar uns 5 minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema. Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relató rios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa. O Redis que usamos como caixa está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal. Bom trabalho.",
+          "errors": {
+            "referenceWords": 405,
+            "substitutions": 26,
+            "deletions": 2,
+            "insertions": 8
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 405,
+            "substitutions": 26,
+            "deletions": 2,
+            "insertions": 8
+          },
+          "wer": 0.08888888888888889,
+          "werWithoutDiacritics": 0.08888888888888889
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10008174856218516817",
+          "reference": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Bieber disse que, \"embora eu não estivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e orações estão com a família da vítima\".",
+          "durationMs": 17760,
+          "processingMs": 1550,
+          "hypothesis": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Bieber disse que, embora eu não tivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e orações estão com a família da vítima.",
+          "errors": {
+            "referenceWords": 36,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 36,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.027777777777777776,
+          "werWithoutDiacritics": 0.027777777777777776
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10047022047800689031",
+          "reference": "Construída pelos egípcios no século 3 A.C., a Grande Pirâmide é uma das muitas grandes estruturas de pirâmide construídas para honrar faraós mortos.",
+          "durationMs": 13620,
+          "processingMs": 1509,
+          "hypothesis": "Construída pelos egípcios no século III a.C., a Grande Pir âmide é uma das muitas grandes estruturas da pirâmide construídas para honrar faraós mort os.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.25,
+          "werWithoutDiacritics": 0.25
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10083615766068544069",
+          "reference": "Giancarlo Fisichella perdeu o controle do carro e acabou a corrida logo após a largada.",
+          "durationMs": 8400,
+          "processingMs": 1415,
+          "hypothesis": "Jean Carlos fez aquela, perdeu o controle do carro e acabou a corrida logo após a largada.",
+          "errors": {
+            "referenceWords": 15,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 15,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.26666666666666666,
+          "werWithoutDiacritics": 0.26666666666666666
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10103427908302527934",
+          "reference": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goethe, Fichte e Schlegel.",
+          "durationMs": 10680,
+          "processingMs": 1444,
+          "hypothesis": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goethe, Fichte e Skelegio.",
+          "errors": {
+            "referenceWords": 17,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 17,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.058823529411764705,
+          "werWithoutDiacritics": 0.058823529411764705
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10116774789336634117",
+          "reference": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um novo computador ou começar um novo projeto.",
+          "durationMs": 12720,
+          "processingMs": 1483,
+          "hypothesis": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um computador ou começar um novo projeto.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.030303030303030304,
+          "werWithoutDiacritics": 0.030303030303030304
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10123292114373653004",
+          "reference": "A parte central da meditação tibetana é o Deity Yoga. Através da visualização de várias divindades, os canais de energia são limpos, os chacras são ativados e a consciência da iluminação é criada.",
+          "durationMs": 19320,
+          "processingMs": 1539,
+          "hypothesis": "A parte central da meditação tibetana é o Deity Yoga. Através da visualização de várias divindades, os canais de energia são limpos, os chakras são ativados e a consciência da iluminação é criada.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.030303030303030304,
+          "werWithoutDiacritics": 0.030303030303030304
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10124265429093233069",
+          "reference": "Suas longas mandíbulas eram cravejadas com mais de 70 dentes afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia escapar.",
+          "durationMs": 14400,
+          "processingMs": 1495,
+          "hypothesis": "Suas longas mandíbulas eram cravejadas com mais de 70 dent es afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia esca par.",
+          "errors": {
+            "referenceWords": 31,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 31,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.12903225806451613,
+          "werWithoutDiacritics": 0.12903225806451613
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "101298017130488094",
+          "reference": "O acidente ocorreu em grande altitude no terreno montanhoso, e acredita-se que tenha sido causado por fogo inimigo.",
+          "durationMs": 8820,
+          "processingMs": 1454,
+          "hypothesis": "O acidente ocorreu em grande altitude no terreno montanhoso e acredita-se que tenha sido causado por fogo inimigo.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10134749222604455839",
+          "reference": "Ele também estava envolvido na gravação de cédulas para muitos países, e exemplos recentes de seu trabalho incluíram os retratos do primeiro-ministro nas novas notas de 5 e 100 dólares canadenses.",
+          "durationMs": 17400,
+          "processingMs": 1534,
+          "hypothesis": "Ele também estava envolvido na gravação de cédulas para muitos países. E exemplos recentes do seu trabalho incluíram os retratos do primeiro-ministro nas novas notas de 5 e 100 dólares can adenses.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.09375,
+          "werWithoutDiacritics": 0.09375
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10181435093488396236",
+          "reference": "Consequentemente, duas espécies de peixe entraram em extinção, e duas outras passaram a correr risco, como a espécie Gila cypha.",
+          "durationMs": 14400,
+          "processingMs": 1508,
+          "hypothesis": "Consequentemente, duas espécies de peixe entraram em extin ção e duas outras passaram a correr risco, como a espécie g ilacifa.",
+          "errors": {
+            "referenceWords": 20,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 20,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.2,
+          "werWithoutDiacritics": 0.2
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10182869931433112315",
+          "reference": "Os dois compostos reagem um com o outro para formar cristais que podem bloquear a função renal, afirmaram os pesquisadores da universidade.",
+          "durationMs": 11400,
+          "processingMs": 1470,
+          "hypothesis": "Os dois compostos reagem um com o outro para formar crist ais, que podem bloquear a função renal, afirmaram os pesquis adores da universidade.",
+          "errors": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.18181818181818182,
+          "werWithoutDiacritics": 0.18181818181818182
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10250542229422804450",
+          "reference": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar, e uma visita à cidade não está incluída no preço do cruzeiro.",
+          "durationMs": 15120,
+          "processingMs": 1526,
+          "hypothesis": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar. E uma visita à cidade não está incluída no preço do cruze iro.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.0625,
+          "werWithoutDiacritics": 0.0625
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10330760965710671860",
+          "reference": "A cidade de Bisqueque era descrita como se estivesse afundando num estado de \"anarquia\", de acordo com um observador, já que mutirões de pessoas andavam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "durationMs": 16560,
+          "processingMs": 1529,
+          "hypothesis": "cidade de Biscay, que era descrita como se estivesse afund ando num estado de anarquia. De acordo com um observador, já que mutirões de pessoas and avam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 3
+          },
+          "wer": 0.2,
+          "werWithoutDiacritics": 0.2
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10336892012774138351",
+          "reference": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes, e seus esportes, podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da descertificação.",
+          "durationMs": 20100,
+          "processingMs": 1541,
+          "hypothesis": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes e seus esportes podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da desertificação.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.02857142857142857,
+          "werWithoutDiacritics": 0.02857142857142857
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10396608688977778715",
+          "reference": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "durationMs": 12480,
+          "processingMs": 1477,
+          "hypothesis": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10447088554932977161",
+          "reference": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "durationMs": 9240,
+          "processingMs": 1437,
+          "hypothesis": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10481332407254391001",
+          "reference": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filatelistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "durationMs": 13740,
+          "processingMs": 1500,
+          "hypothesis": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filatelistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "errors": {
+            "referenceWords": 28,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 28,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10505166955967423279",
+          "reference": "Cinco minutos depois, um vento começa a soprar, cerca de um minuto depois, o vento está chegando a 70km/h... então vem a chuva, mas tão forte e tão grande que bate em sua pele como uma agulha e cai granizo do céu, pessoas em pânico e gritando e correndo umas sobre as outras.",
+          "durationMs": 20400,
+          "processingMs": 1610,
+          "hypothesis": "Cinco minutos depois, um vento começa a soprar. Cerca de um minuto depois, o vento está chegando a 70 km por hora. Então vem a chuva, mas tão forte e tão grande que bate em sua pele com uma agulha e cai granizo do céu. Pessoas em pânico e gritando e correndo uma sobre as outras .",
+          "errors": {
+            "referenceWords": 55,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 55,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.07272727272727272,
+          "werWithoutDiacritics": 0.07272727272727272
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10556936069191551163",
+          "reference": "Nos arquipélagos e lagos, você não precisa necessariamente de um iate.",
+          "durationMs": 6480,
+          "processingMs": 1399,
+          "hypothesis": "Nos arquipélagos e lagos você não precisa necessariamente de um iate.",
+          "errors": {
+            "referenceWords": 11,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 11,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10559649525180085600",
+          "reference": "Era governado pelos franceses \"Vichy\". Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "durationMs": 12840,
+          "processingMs": 1497,
+          "hypothesis": "Era governado pelos franceses Vicky. Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.034482758620689655,
+          "werWithoutDiacritics": 0.034482758620689655
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10563386743453394183",
+          "reference": "Os andaimes virtuais estão internalizados no software com o objetivo questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "durationMs": 13980,
+          "processingMs": 1474,
+          "hypothesis": "Os andames virtuais estão internalizados no software com o objetivo de questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.08333333333333333,
+          "werWithoutDiacritics": 0.08333333333333333
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10572113470910404412",
+          "reference": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "durationMs": 10440,
+          "processingMs": 1441,
+          "hypothesis": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10574848004314450267",
+          "reference": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "durationMs": 12960,
+          "processingMs": 1419,
+          "hypothesis": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "errors": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10605163429114699143",
+          "reference": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+          "durationMs": 9240,
+          "processingMs": 1438,
+          "hypothesis": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "1060610497899453249",
+          "reference": "A palavra civilização vem do latim civilis, que significa civil, relacionado com o latim civis, que significa cidadão, e civitas, que significa cidade ou cidade-estado, e que também, de alguma forma, define o tamanho da sociedade.",
+          "durationMs": 20640,
+          "processingMs": 1549,
+          "hypothesis": "A palavra civilização vem do latim civiles, que significa civil, relacionado com o latim civis, que significa cidadão , e civitas, que significa cidade ou cidade-estado, e que também, de alguma forma, define o tamanho da sociedade.",
+          "errors": {
+            "referenceWords": 37,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 37,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.02702702702702703,
+          "werWithoutDiacritics": 0.02702702702702703
+        }
+      ]
+    },
+    {
+      "model": "large-v3-turbo",
+      "clips": [
+        {
+          "dataset": "synthetic-meetings",
+          "id": "01-sprint-planning",
+          "reference": "Bom dia, pessoal. Vamos começar o planejamento da sprint 42. A gente tem duas semanas e o backlog está bem cheio, então preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse ticket. O problema parece estar no callback do OAuth, quando o token expira. Acho que é a coisa mais urgente. Concordo. Então fica decidido: o bug do login entra como prioridade número um da sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40%, e toda vez que mexemos no carrinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso: a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa: alguém sabe se vamos migrar o banco para o Postgres 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar em aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily.",
+          "durationMs": 119182,
+          "processingMs": 6217,
+          "hypothesis": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42 . A gente tem ido há semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse tiquete. O problema parece estar no calvac do out, quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido, o bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o check-out? A cobertura de testes lá está em 40%, e toda vez que mexemos no carinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última Sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso, a partir de agora, deploy só de segunda à quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o poste Gris 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de Infra, e eles ainda não o responderam. Vamos deixar ele aberto por enquanto. Então eu mando uma mensagem para o pessoal de Infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal. Até amanhã na daily.",
+          "errors": {
+            "referenceWords": 287,
+            "substitutions": 13,
+            "deletions": 0,
+            "insertions": 7
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 287,
+            "substitutions": 12,
+            "deletions": 0,
+            "insertions": 7
+          },
+          "wer": 0.06968641114982578,
+          "werWithoutDiacritics": 0.06620209059233449
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "02-incident-postmortem",
+          "reference": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram. E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack. Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês. Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira? Consigo. Fica comigo, runbook pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes. Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes. É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje.",
+          "durationMs": 180214,
+          "processingMs": 9419,
+          "hypothesis": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na P de pagamentos, sem procurar culp ados. Elisa, você pode começar com a linha do tempo? Claro. Às 2h10 da tarde o alerta de erro 500 disparou. Em 5 minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às 3h da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migração que criou um índice na tabela de transações sem usar o modo concorrente UI. A tabela ficou travada e as conexões do Paul esgotaram. E o pior é que o rollback deu o o, porque ninguém sabia se podia reverter a migração com segurança. Ficamos uns 20 minutos discutindo o Slack. Entendi. Então temos dois problemas. A migração em si é o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migração em tabela grande passe pela revis ão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migração em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever o rollback com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o rollback até a próxima sexta-feira? Consigo. Fica comigo, rollback pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no P99, teria visto o problema uns 10 minutos antes. Concordo. Decidido. Vamos criar um alerta de latência no P99 da API de pag amentos. Elisa, você configura no datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou. A gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos revoçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migrações que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do Incidente ainda hoje.",
+          "errors": {
+            "referenceWords": 458,
+            "substitutions": 21,
+            "deletions": 3,
+            "insertions": 7
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 458,
+            "substitutions": 20,
+            "deletions": 3,
+            "insertions": 7
+          },
+          "wer": 0.06768558951965066,
+          "werWithoutDiacritics": 0.06550218340611354
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "03-one-on-one",
+          "reference": "Oi, Igor, tudo bem? Como foram essas últimas duas semanas? Tudo certo, Helena. Foram corridas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora. Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno. Então tenho uma proposta. Vamos receber três pessoas novas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então. Você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma tech talk sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenharia? Consigo. Eu preparo a apresentação para o dia 15. Ah, e eu queria perguntar: tem orçamento para eu ir na KubeCon esse ano? Ainda não sei. O orçamento de eventos só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "durationMs": 97254,
+          "processingMs": 5308,
+          "hypothesis": "Oi, Igor, tudo bem? E, como foram essas últimas duas semanas? Tudo certo, Helena. Foram cogidas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora. Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno. Então eu tenho uma proposta. Vamos receber três pessoas no vas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então, você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma testa sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenhar ia? Consigo. Eu preparo a apresentação para o dia 15. Ah, eu queria perguntar. Tem orçamento para eu ir na Cubecom esse ano? Ainda não sei. O orçamento de evento só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "errors": {
+            "referenceWords": 213,
+            "substitutions": 6,
+            "deletions": 2,
+            "insertions": 4
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 213,
+            "substitutions": 6,
+            "deletions": 2,
+            "insertions": 4
+          },
+          "wer": 0.056338028169014086,
+          "werWithoutDiacritics": 0.056338028169014086
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "04-product-roadmap",
+          "reference": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes: o modo escuro, a exportação de relatórios em PDF e a API pública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas a API pública tem mais impacto em receita. Dois clientes enterprise disseram que só renovam o contrato se tiverem integração via API até junho. Quanto esses dois clientes representam? Juntos, uns R$ 600 mil por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas a API pública é grande. Só a parte de autenticação e rate limiting deve levar umas seis semanas. Então proponho o seguinte: a API pública é a prioridade do trimestre, e a exportação em PDF entra logo depois, porque é menor. O modo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da API até o fim do mês? Posso. Eu entrego o design doc da API até o dia 31. E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos: vamos cobrar pelo uso da API, ou ela vai estar incluída no plano enterprise? Eu acho que deveria ser cobrada à parte, mas o financeiro precisa opinar. E tem outra dúvida: a gente versiona a API pela URL ou pelo header? Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design doc. Já a questão da cobrança fica em aberto até falarmos com o financeiro. Eu atualizo o roadmap no Notion hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "durationMs": 133697,
+          "processingMs": 6574,
+          "hypothesis": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes. O logo escuro, a exportação de relatórios em PDF e API pública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas API pública tem mais impacto em receita. Dois clientes enterprise disseram que só renovam o contrato se tiver integração via API até junho. Quanto esses dois clientes representam? Juntos, uns 600 mil reais por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas API pública é grande. Só a parte de autenticação e HAT Limiting deve levar umas seis semanas. Então proponho o seguinte. API pública é a prioridade do trimestre e a exportação em PDF entra logo depois, porque é melhor. O logo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da API até o fim do mês? Posso. Eu entrego o design do que da API até o dia 31. E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos. Vamos cobrar pelo uso da API, ou ela vai estar incluída no plano enterprise? Eu acho que deveria ser cobrada a parte, mas o financeiro precisa opinar. E tem outra dúvida. A gente versiona a API pela URL ou pelo EAD. Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design lock. Já a questão da cobrança fica em aberto até falarmos com o financeiro. Eu atualizo o roadmap no Norteão hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "errors": {
+            "referenceWords": 327,
+            "substitutions": 10,
+            "deletions": 4,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 327,
+            "substitutions": 9,
+            "deletions": 4,
+            "insertions": 1
+          },
+          "wer": 0.045871559633027525,
+          "werWithoutDiacritics": 0.04281345565749235
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "05-client-kickoff",
+          "reference": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga marcar e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos. Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar? Usamos um sistema próprio, feito há uns dez anos. Acho que tem uma API, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a documentação dessa API? Consigo, vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas: a ideia é lançar em iOS e Android ao mesmo tempo? Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora. Então eu recomendo React Native. Com um código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. Então fica decidido: o aplicativo será feito em React Native, para iOS e Android. E o lançamento? Vocês têm alguma data em mente? A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você. E eu preparo uma estimativa técnica das duas opções, para entrar na proposta. Perfeito. Fico no aguardo. Obrigado, pessoal.",
+          "durationMs": 126074,
+          "processingMs": 6779,
+          "hypothesis": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga mar car e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos. Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar? Usamos um sistema próprio, feito há uns 10 anos. Acho que tem uma API, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a document ação dessa API? Consigo, vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas. A ideia é lançar EOS e Android ao mesmo tempo? Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora. Então eu recomendo o Jacket Native. Com o código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você. Eu preparo uma estimativa técnica das duas opções, para entrar na proposta. Perfeito. Ficam no aguardo. Obrigado, pessoal.",
+          "errors": {
+            "referenceWords": 290,
+            "substitutions": 6,
+            "deletions": 25,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 290,
+            "substitutions": 6,
+            "deletions": 25,
+            "insertions": 3
+          },
+          "wer": 0.11724137931034483,
+          "werWithoutDiacritics": 0.11724137931034483
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "06-design-review",
+          "reference": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vale aumentar o contraste. Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não. Vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa: as ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibilidade. Puxa, não tinha visto isso. Então vamos colocar um fundo sólido atrás do texto em todas as telas. E as traduções para o espanhol? Já temos alguém para revisar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até amanhã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fechado. Valeu, Sofia.",
+          "durationMs": 88463,
+          "processingMs": 5203,
+          "hypothesis": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vai aumentar o contraste. Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não, vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa. As ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibil idade. Puxa, não tinha visto isso. Então vamos colocar um fundo só lido atrás do texto em todas as telas. E as traduções para o espanhol? Já temos alguém para revis ar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até aman hã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fechado. Valeu, Sofia.",
+          "errors": {
+            "referenceWords": 206,
+            "substitutions": 5,
+            "deletions": 0,
+            "insertions": 4
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 206,
+            "substitutions": 5,
+            "deletions": 0,
+            "insertions": 4
+          },
+          "wer": 0.043689320388349516,
+          "werWithoutDiacritics": 0.043689320388349516
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "07-hiring-sync",
+          "reference": "Gente, vamos falar rapidinho da vaga de backend. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Go, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas passaram na etapa técnica, e as duas recusaram a proposta por causa do salário. Então temos dois problemas: o perfil exigente demais e a faixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Go e Kubernetes já são suficientes. Combinado, então: Kafka sai dos requisitos obrigatórios e vira um diferencial. Tiago, você atualiza a descrição da vaga? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima terça. Outra coisa: vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e de fuso horário que a gente nunca discutiu. Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "durationMs": 90587,
+          "processingMs": 5106,
+          "hypothesis": "Gente, vamos falar rapidinho da vaga de barquete. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Google, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas pass aram na etapa técnica, e as duas recusaram a proposta por causa do salário. Então temos dois problemas. O perfil exigente demais e a fa ixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Google e Kubernetes já são suficientes. Comilhado, então. Kafka sai dos requisitos obrigatórios e vira diferencial. Thiago, você atualiza a descrição da vaga ? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima ter ça. Outra coisa. Vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e difuso horário que a gente nunca discutiu. Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "errors": {
+            "referenceWords": 208,
+            "substitutions": 9,
+            "deletions": 2,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 208,
+            "substitutions": 9,
+            "deletions": 2,
+            "insertions": 3
+          },
+          "wer": 0.0673076923076923,
+          "werWithoutDiacritics": 0.0673076923076923
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "08-architecture-discussion",
+          "reference": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo. Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de billing, que é o mais isolado. Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing. Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline. Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando. Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaky. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema? Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho.",
+          "durationMs": 164965,
+          "processingMs": 9013,
+          "hypothesis": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipel ino de C falha em média duas vezes por dia por causa de test es flaque. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coorden ado. Eu concordo com Zeca. Somos só 8 pessoas de engenharia. Man ter 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o C só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de building, que é o mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo módulo de building. Tudo bem para mim. E os testes flaque? Mesmo com o C mais rápido, eles continuam quebrando o pipelino. Eu posso fazer levantamento dos testes flaque. Tem um script que roda a switch dez vezes e marca os que falham de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda- feira? Consigo. Segunda-feira eu trago a lista com os testes fla que. Eu fico com a proposta das fronteiras dos módulos. Escrevo no RFC e mando para revisão até o fim da sprint. Eu configuro o caixa de dependências no YouTube aqui em T ions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema. Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relató rios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa. O redis que usamos como caixa está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal. Bom trabalho.",
+          "errors": {
+            "referenceWords": 405,
+            "substitutions": 27,
+            "deletions": 3,
+            "insertions": 9
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 405,
+            "substitutions": 27,
+            "deletions": 3,
+            "insertions": 9
+          },
+          "wer": 0.0962962962962963,
+          "werWithoutDiacritics": 0.0962962962962963
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10008174856218516817",
+          "reference": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Bieber disse que, \"embora eu não estivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e orações estão com a família da vítima\".",
+          "durationMs": 17760,
+          "processingMs": 2009,
+          "hypothesis": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Bieber disse que, embora eu não tivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e orações estão com a família da vítima.",
+          "errors": {
+            "referenceWords": 36,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 36,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.027777777777777776,
+          "werWithoutDiacritics": 0.027777777777777776
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10047022047800689031",
+          "reference": "Construída pelos egípcios no século 3 A.C., a Grande Pirâmide é uma das muitas grandes estruturas de pirâmide construídas para honrar faraós mortos.",
+          "durationMs": 13620,
+          "processingMs": 1924,
+          "hypothesis": "Construída pelos egípcios no século III a.C., a Grande Pir âmide é uma das muitas grandes estruturas da pirâmide construídas para honrar fara ós mortos.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.25,
+          "werWithoutDiacritics": 0.25
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10083615766068544069",
+          "reference": "Giancarlo Fisichella perdeu o controle do carro e acabou a corrida logo após a largada.",
+          "durationMs": 8400,
+          "processingMs": 1816,
+          "hypothesis": "Jean Carlos fez aquela, perdeu o controle do carro e acabou a corrida logo após a largada.",
+          "errors": {
+            "referenceWords": 15,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 15,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.26666666666666666,
+          "werWithoutDiacritics": 0.26666666666666666
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10103427908302527934",
+          "reference": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goethe, Fichte e Schlegel.",
+          "durationMs": 10680,
+          "processingMs": 1866,
+          "hypothesis": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goethe, Fichte e Skeletion.",
+          "errors": {
+            "referenceWords": 17,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 17,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.058823529411764705,
+          "werWithoutDiacritics": 0.058823529411764705
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10116774789336634117",
+          "reference": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um novo computador ou começar um novo projeto.",
+          "durationMs": 12720,
+          "processingMs": 1917,
+          "hypothesis": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um computador ou começar um novo projeto.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.030303030303030304,
+          "werWithoutDiacritics": 0.030303030303030304
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10123292114373653004",
+          "reference": "A parte central da meditação tibetana é o Deity Yoga. Através da visualização de várias divindades, os canais de energia são limpos, os chacras são ativados e a consciência da iluminação é criada.",
+          "durationMs": 19320,
+          "processingMs": 2008,
+          "hypothesis": "A parte central da meditação tibetana é o Deityoga. Através da visualização de várias divindades, os canais de energia são limpos, os chakras são ativados e a consciência da iluminação é criada.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.09090909090909091,
+          "werWithoutDiacritics": 0.09090909090909091
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10124265429093233069",
+          "reference": "Suas longas mandíbulas eram cravejadas com mais de 70 dentes afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia escapar.",
+          "durationMs": 14400,
+          "processingMs": 1936,
+          "hypothesis": "Suas longas mandíbulas eram cravejadas com mais de 70 dent es afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia esca par.",
+          "errors": {
+            "referenceWords": 31,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 31,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.12903225806451613,
+          "werWithoutDiacritics": 0.12903225806451613
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "101298017130488094",
+          "reference": "O acidente ocorreu em grande altitude no terreno montanhoso, e acredita-se que tenha sido causado por fogo inimigo.",
+          "durationMs": 8820,
+          "processingMs": 1860,
+          "hypothesis": "O acidente ocorreu em grande altitude no terreno montanhoso e acredita-se que tenha sido causado por fogo inimigo.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10134749222604455839",
+          "reference": "Ele também estava envolvido na gravação de cédulas para muitos países, e exemplos recentes de seu trabalho incluíram os retratos do primeiro-ministro nas novas notas de 5 e 100 dólares canadenses.",
+          "durationMs": 17400,
+          "processingMs": 1977,
+          "hypothesis": "Ele também estava envolvido na gravação de cédulas para muitos países. E exemplos recentes do seu trabalho incluíram os retratos do primeiro-ministro nas novas notas de 5 e 100 dólares can adenses.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.09375,
+          "werWithoutDiacritics": 0.09375
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10181435093488396236",
+          "reference": "Consequentemente, duas espécies de peixe entraram em extinção, e duas outras passaram a correr risco, como a espécie Gila cypha.",
+          "durationMs": 14400,
+          "processingMs": 1909,
+          "hypothesis": "Consequentemente, duas espécies de peixe entraram em extin ção e duas outras passaram a correr risco, como a espécie g ilacifa.",
+          "errors": {
+            "referenceWords": 20,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 20,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.2,
+          "werWithoutDiacritics": 0.2
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10182869931433112315",
+          "reference": "Os dois compostos reagem um com o outro para formar cristais que podem bloquear a função renal, afirmaram os pesquisadores da universidade.",
+          "durationMs": 11400,
+          "processingMs": 1889,
+          "hypothesis": "Os dois compostos reagem um com o outro para formar crist ais, que podem bloquear a função renal, afirmaram os pesquis adores da universidade.",
+          "errors": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.18181818181818182,
+          "werWithoutDiacritics": 0.18181818181818182
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10250542229422804450",
+          "reference": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar, e uma visita à cidade não está incluída no preço do cruzeiro.",
+          "durationMs": 15120,
+          "processingMs": 1988,
+          "hypothesis": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar. E uma visita à cidade não está incluída no preço do cruze iro.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.0625,
+          "werWithoutDiacritics": 0.0625
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10330760965710671860",
+          "reference": "A cidade de Bisqueque era descrita como se estivesse afundando num estado de \"anarquia\", de acordo com um observador, já que mutirões de pessoas andavam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "durationMs": 16560,
+          "processingMs": 1995,
+          "hypothesis": "cidade de Biskirque, era descrita como se estivesse afund ando num estado de anarquia. De acordo com um observador, já que mutirões de pessoas and avam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 2
+          },
+          "wer": 0.17142857142857143,
+          "werWithoutDiacritics": 0.17142857142857143
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10336892012774138351",
+          "reference": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes, e seus esportes, podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da descertificação.",
+          "durationMs": 20100,
+          "processingMs": 2006,
+          "hypothesis": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes e seus esportes podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da desertificação.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.02857142857142857,
+          "werWithoutDiacritics": 0.02857142857142857
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10396608688977778715",
+          "reference": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "durationMs": 12480,
+          "processingMs": 1916,
+          "hypothesis": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10447088554932977161",
+          "reference": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "durationMs": 9240,
+          "processingMs": 1855,
+          "hypothesis": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10481332407254391001",
+          "reference": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filatelistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "durationMs": 13740,
+          "processingMs": 1945,
+          "hypothesis": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filatelistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "errors": {
+            "referenceWords": 28,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 28,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10505166955967423279",
+          "reference": "Cinco minutos depois, um vento começa a soprar, cerca de um minuto depois, o vento está chegando a 70km/h... então vem a chuva, mas tão forte e tão grande que bate em sua pele como uma agulha e cai granizo do céu, pessoas em pânico e gritando e correndo umas sobre as outras.",
+          "durationMs": 20400,
+          "processingMs": 2150,
+          "hypothesis": "Cinco minutos depois, um vento começa a soprar. Cerca de um minuto depois, o vento está chegando a 70 km por hora. Então vem a chuva, mas tão forte e tão grande que bate em sua pele com uma agulha e cai granizo do céu. Pessoas em pânico e gritando e correndo umas sobre as outras.",
+          "errors": {
+            "referenceWords": 55,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 55,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.05454545454545454,
+          "werWithoutDiacritics": 0.05454545454545454
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10556936069191551163",
+          "reference": "Nos arquipélagos e lagos, você não precisa necessariamente de um iate.",
+          "durationMs": 6480,
+          "processingMs": 1799,
+          "hypothesis": "Nos arquipélagos e lagos você não precisa necessariamente de um iate.",
+          "errors": {
+            "referenceWords": 11,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 11,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10559649525180085600",
+          "reference": "Era governado pelos franceses \"Vichy\". Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "durationMs": 12840,
+          "processingMs": 1968,
+          "hypothesis": "Era governado pelos franceses Vicky. Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.034482758620689655,
+          "werWithoutDiacritics": 0.034482758620689655
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10563386743453394183",
+          "reference": "Os andaimes virtuais estão internalizados no software com o objetivo questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "durationMs": 13980,
+          "processingMs": 1973,
+          "hypothesis": "Os andames virtuais estão internalizados no software com o objetivo de questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.08333333333333333,
+          "werWithoutDiacritics": 0.08333333333333333
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10572113470910404412",
+          "reference": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "durationMs": 10440,
+          "processingMs": 1865,
+          "hypothesis": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10574848004314450267",
+          "reference": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "durationMs": 12960,
+          "processingMs": 1833,
+          "hypothesis": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "errors": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10605163429114699143",
+          "reference": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+          "durationMs": 9240,
+          "processingMs": 1860,
+          "hypothesis": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "1060610497899453249",
+          "reference": "A palavra civilização vem do latim civilis, que significa civil, relacionado com o latim civis, que significa cidadão, e civitas, que significa cidade ou cidade-estado, e que também, de alguma forma, define o tamanho da sociedade.",
+          "durationMs": 20640,
+          "processingMs": 2035,
+          "hypothesis": "A palavra civilização vem do latim civilis, que significa civil, relacionado com o latim civis, que significa cidadão , e civitas, que significa cidade ou cidade-estado, e que também, de alguma forma, define o tamanho da sociedade.",
+          "errors": {
+            "referenceWords": 37,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 37,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        }
+      ]
+    },
+    {
+      "model": "small",
+      "clips": [
+        {
+          "dataset": "synthetic-meetings",
+          "id": "01-sprint-planning",
+          "reference": "Bom dia, pessoal. Vamos começar o planejamento da sprint 42. A gente tem duas semanas e o backlog está bem cheio, então preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse ticket. O problema parece estar no callback do OAuth, quando o token expira. Acho que é a coisa mais urgente. Concordo. Então fica decidido: o bug do login entra como prioridade número um da sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40%, e toda vez que mexemos no carrinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso: a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa: alguém sabe se vamos migrar o banco para o Postgres 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar em aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily.",
+          "durationMs": 119182,
+          "processingMs": 3302,
+          "hypothesis": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42 . A gente tem ido a semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o Google Ideologin com Google ainda está aberto. Tem cliente reclamado no suporte desde segunda-feira. Eu vi esse etiquete. O problema parece estar no callback do Alt quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido. O bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consegui, sim. Eu corri o Login até quarta-feira e já abro o puricast para a Carla revisar. Combinado. Eu checko-te. A cobertura de testes lá está em 40% e toda vez que mexemos no carri alguma coisa quebra a introdução. Verdade, Carla, você pode escrever os testes de integração do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. Eu deploy? Na última Sprint a gente fez deploy na sexta-at arde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso. A partir de agora, deploy só de segunda à quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o postgres 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de infra e eles ainda não responderam. Vamos deixar e aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal. Até amanhã na Daily.",
+          "errors": {
+            "referenceWords": 287,
+            "substitutions": 24,
+            "deletions": 3,
+            "insertions": 4
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 287,
+            "substitutions": 23,
+            "deletions": 3,
+            "insertions": 4
+          },
+          "wer": 0.10801393728222997,
+          "werWithoutDiacritics": 0.10452961672473868
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "02-incident-postmortem",
+          "reference": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram. E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack. Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês. Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira? Consigo. Fica comigo, runbook pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes. Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes. É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje.",
+          "durationMs": 180214,
+          "processingMs": 5103,
+          "hypothesis": "pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na pide de pagamentos sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. As duas e dez da tarde, a alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar as três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migratião que criou um índice na tabela de transações sem usar o modo concurgente e o i. A tabela ficou travada e as convicções do pól escoltaram. E o pior é que o rollback deu ou porque ninguém sabia se podia reverter a migratão com segurança. Ficamos os 20 minutos discutindo nos lacs. Entendi. Então temos dois problemas. A migratão ensina o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrati ões? Sugiro que toda migratião em tabela grande passe pela revis ão de alguém do time de dados e que a gente rode antes está ginde com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção está ginde custa caro. Só os toragens dariam 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migratão em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em está ginde fica para depois. E sobre o rollback, eu posso escrever o rollback com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entre gar o rollback até a próxima sexta-feira? Consegui. Fica comigo, o rollback pronto até sexta-feira que vem. Também precisamos melhorar a alerta. O alerta de eco só disparou quando já estava aqui. Se a gente tivesse alerta de latência no P99, teria visto o problema nos 10 minutos antes. Concordo. Decidindo. Vamos criar alerta de latência no P99 da P de pagamentos. Elisa, você configura no datadogue? Configuro? Sim. Até qu arta-feira o alerta está do ar. Uma dúvida que ficou. A gente deveria avisar os clientes ap etados por em maio? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos negoçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do gregouço para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migratiões que estão na fila para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar resumo no canal do Incidente ainda hoje.",
+          "errors": {
+            "referenceWords": 458,
+            "substitutions": 49,
+            "deletions": 9,
+            "insertions": 11
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 458,
+            "substitutions": 47,
+            "deletions": 9,
+            "insertions": 11
+          },
+          "wer": 0.15065502183406113,
+          "werWithoutDiacritics": 0.1462882096069869
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "03-one-on-one",
+          "reference": "Oi, Igor, tudo bem? Como foram essas últimas duas semanas? Tudo certo, Helena. Foram corridas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora. Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno. Então tenho uma proposta. Vamos receber três pessoas novas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então. Você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma tech talk sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenharia? Consigo. Eu preparo a apresentação para o dia 15. Ah, e eu queria perguntar: tem orçamento para eu ir na KubeCon esse ano? Ainda não sei. O orçamento de eventos só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "durationMs": 97254,
+          "processingMs": 2635,
+          "hypothesis": "Oi Igor, tudo bem? Como foram essas últimas duas semanas? Tudo certo Helena. Foram cogidas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, eu deploy agora leva cinco minutos em vez de me ia hora. Que ótimo, isso fez diferença para o team inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança. Sim, eu gostaria de começar a mentorar alguém ou liderar algum projeto pequeno. Então eu tenho uma proposta. Vamos receber três pessoas no vas em fevereiro. Que tal você liderar o onboarding delas? Topo, com certeza. Acho que vai ser uma boa experiência. Combinado, então você fica responsável pelo onboarding das pessoas novas. Uma coisa que eu queria fazer antes disso é uma testa sobre Kubernetes para o time, explicando o que mudou no deploy. Excelente ideia. Consegue apresentar no dia 15, na reunião ou geral de engenharia? Consego. Eu preparo a apresentação para o dia 15. Ah, eu queria perguntar. Tem orçamento para eu ir na Cube com esse ano? Ainda não ou sei. O orçamento de eventos só sai em março, então ou não eu consigo te responder agora. Mas eu te mando o formulario de pedido de treinamento até sexta, para você já deixar preenchido. Obrigado, Helena. Até a próxima.",
+          "errors": {
+            "referenceWords": 213,
+            "substitutions": 9,
+            "deletions": 3,
+            "insertions": 8
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 213,
+            "substitutions": 8,
+            "deletions": 3,
+            "insertions": 8
+          },
+          "wer": 0.09389671361502347,
+          "werWithoutDiacritics": 0.0892018779342723
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "04-product-roadmap",
+          "reference": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes: o modo escuro, a exportação de relatórios em PDF e a API pública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas a API pública tem mais impacto em receita. Dois clientes enterprise disseram que só renovam o contrato se tiverem integração via API até junho. Quanto esses dois clientes representam? Juntos, uns R$ 600 mil por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas a API pública é grande. Só a parte de autenticação e rate limiting deve levar umas seis semanas. Então proponho o seguinte: a API pública é a prioridade do trimestre, e a exportação em PDF entra logo depois, porque é menor. O modo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da API até o fim do mês? Posso. Eu entrego o design doc da API até o dia 31. E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos: vamos cobrar pelo uso da API, ou ela vai estar incluída no plano enterprise? Eu acho que deveria ser cobrada à parte, mas o financeiro precisa opinar. E tem outra dúvida: a gente versiona a API pela URL ou pelo header? Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design doc. Já a questão da cobrança fica em aberto até falarmos com o financeiro. Eu atualizo o roadmap no Notion hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "durationMs": 133697,
+          "processingMs": 3842,
+          "hypothesis": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes. O logo escuro, a exportação de gelatórios e PDF e a Pp ública. Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte. Mas a Ppública tem mais impacto em receita. Dois clientes e entreprise disseram que só renovam o contr ato se tiver integração via P até junho. Quanto esses dois clientes que apresentam? Juntos, uns 600 mil reais por ano. É quase 15% da receita recorrente. Isso muda tudo. Mas a Ppública é grande. Só a parte de autenticação e rate limitante deve levar umas seis semanas. Então propõe o seguinte. A Ppública é a prioridade do trimestre e a exportação e PDF entra logo depois, porque é melhor. O logo escuro fica para o segundo trimestre. Concordo. Faz sentido atacar a receita primeiro. Por mim também. Só peço que a gente não prometa data de entrega da Pp para os clientes antes de terminar o design técnico. Justo. Lucas, você pode escrever o documento de design da Pp até o fim do mês? Posso. Eu entrego o design do que da Pp até o dia 31. Eu converso com os dois clientes para entender exatamente quais indipointes eles precisam. Faço isso na semana que vem. Ótimo. Uma questão que ainda não resolvemos. Vamos cobrar pelo uso da Pp ou ela vai estar incluída no plano Enterprise? Eu acho que deveria ser cobrada a parte, mas o financeiro precisa opinar. E tem outra dúvida. A gente ver se ONG a Pp pela URL ou pelo ADER. Isso afeta o design. Boa. Essa decisão técnica fica com você, Lucas, dentro do design doque. Já a questão da cobrança fica aberto até falarmos como financeiro. Eu atualizo o roadmap no notião hoje à tarde e compartilho com a empresa. Perfeito. Valeu, gente.",
+          "errors": {
+            "referenceWords": 327,
+            "substitutions": 31,
+            "deletions": 6,
+            "insertions": 6
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 327,
+            "substitutions": 30,
+            "deletions": 6,
+            "insertions": 6
+          },
+          "wer": 0.13149847094801223,
+          "werWithoutDiacritics": 0.12844036697247707
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "05-client-kickoff",
+          "reference": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga marcar e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos. Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar? Usamos um sistema próprio, feito há uns dez anos. Acho que tem uma API, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a documentação dessa API? Consigo, vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas: a ideia é lançar em iOS e Android ao mesmo tempo? Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora. Então eu recomendo React Native. Com um código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. Então fica decidido: o aplicativo será feito em React Native, para iOS e Android. E o lançamento? Vocês têm alguma data em mente? A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você. E eu preparo uma estimativa técnica das duas opções, para entrar na proposta. Perfeito. Fico no aguardo. Obrigado, pessoal.",
+          "durationMs": 126074,
+          "processingMs": 3384,
+          "hypothesis": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos aliar o escopo do aplicativo de agendamento e os próximos passos. Bom dia. Para nós, o essencial é que o paciente consiga mar car e cancelar consultas pelo celular e que a clínica receba tudo no sistema que já usamos. Que sistema você usa hoje? Ele tem uma P que a gente possa integrar? Usamos um sistema próprio feito há anos, 10 anos. Acho que tem uma P, mas não sei se está documentada. Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo. Otávio, você consegue pedir para o fornecedor a documentação dessa P? Consego. Vou falar com eles ainda essa semana. Ótimo. Sobre as plataformas. A ideia é laçar eus e a droide ao mesmo tempo? Sim. A maioria dos nossos pacientes usa a droide, mas não queremos deixar ninguém de fora. Então eu recomendo já que te inative. Com o código só, a gente atende as duas plataformas e reduz o custo. Pode ser. Confio na recomendação de vocês. Então fica decidido. O aplicativo será feito em já que te inative para a eus e a droide. E o lançamento? Vocês têm alguma data em mente? A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração. Antes de prometer qualquer data, eu preciso ver a P. Talvez dê para lançar e julho com uma primeira versão sem integ ração, só com o agendamento manual. Isso eu preciso levar para a diretoria. Não sei se eles ace itam uma versão sem integração. Sem problema. Eu vou montar uma proposta com duas opções de cronograma em mando para você. Eu preparo uma estimativa técnica das duas opções para entrar na proposta. Perfeito. Fico no aguardo. Obrigado, pessoal.",
+          "errors": {
+            "referenceWords": 290,
+            "substitutions": 27,
+            "deletions": 1,
+            "insertions": 11
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 290,
+            "substitutions": 27,
+            "deletions": 1,
+            "insertions": 11
+          },
+          "wer": 0.13448275862068965,
+          "werWithoutDiacritics": 0.13448275862068965
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "06-design-review",
+          "reference": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vale aumentar o contraste. Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não. Vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa: as ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibilidade. Puxa, não tinha visto isso. Então vamos colocar um fundo sólido atrás do texto em todas as telas. E as traduções para o espanhol? Já temos alguém para revisar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até amanhã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fechado. Valeu, Sofia.",
+          "durationMs": 88463,
+          "processingMs": 2608,
+          "hypothesis": "Rafael, você conseguiu olhar as telas novas do um boar de h inguino figma? Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível. Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial. Entendo, mas os testes de usabilidade mostraram que quatro de dez pessoas ficaram procurando como sair. Acho que vale aumentar o contraste. Justo, contradados na OT argumento, vamos aumentar o contraste do botão de pular. E a tela de permissões? Vamos pedir acesso à câmera logo no começo? Não, vamos pedir só quando a pessoa for usar a câmera pela primeira vez. Mais uma coisa. As ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi e o contraste não passa nas regras de acessibil idade. Puxa, não o tinha visto isso. Então vamos colocar um fundo sólido atrás do texto e todas as telas. E as traduções para o espanhol? Já temos alguém para revis ar os textos? Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu. Ótimo. Eu atualizo o protótipo com essas mudanças até aman hã. E eu marco uma nova rodada de testes com usuários para a semana que vem. Fichado! Valeu, Sofia!",
+          "errors": {
+            "referenceWords": 206,
+            "substitutions": 10,
+            "deletions": 1,
+            "insertions": 7
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 206,
+            "substitutions": 10,
+            "deletions": 1,
+            "insertions": 7
+          },
+          "wer": 0.08737864077669903,
+          "werWithoutDiacritics": 0.08737864077669903
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "07-hiring-sync",
+          "reference": "Gente, vamos falar rapidinho da vaga de backend. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Go, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas passaram na etapa técnica, e as duas recusaram a proposta por causa do salário. Então temos dois problemas: o perfil exigente demais e a faixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Go e Kubernetes já são suficientes. Combinado, então: Kafka sai dos requisitos obrigatórios e vira um diferencial. Tiago, você atualiza a descrição da vaga? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima terça. Outra coisa: vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e de fuso horário que a gente nunca discutiu. Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "durationMs": 90587,
+          "processingMs": 2540,
+          "hypothesis": "Gente, vamos falar rapidinho da vaga de arcade. Já são seis semanas com a vaga aberta e nenhuma contratação. O problema é que a gente está pedindo experiência com Google, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas. Concordo. Nas últimas 12 entrevistas, só duas pessoas pass aram na etapa técnica e as duas recusaram a proposta por causa do salário. Então, tem os dois problemas. O perfil exigei de mais e a faixa salarial. Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro. Eu também tiraria. Google e Kubernetes já são suficientes. Combinado, então. Kafka sai dos requisitos obrigatórios e via diferencial. Thiago, você atualiza a descrição da vaga? Atualizo, sim, ainda hoje. E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado. Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro e pidou uma resposta até a próxima terça. Outra coisa. Vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto? Boa pergunta. Tem implicações jurídicas e difuso-aário que a gente nunca discutiu. E vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+          "errors": {
+            "referenceWords": 208,
+            "substitutions": 12,
+            "deletions": 3,
+            "insertions": 4
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 208,
+            "substitutions": 12,
+            "deletions": 3,
+            "insertions": 4
+          },
+          "wer": 0.09134615384615384,
+          "werWithoutDiacritics": 0.09134615384615384
+        },
+        {
+          "dataset": "synthetic-meetings",
+          "id": "08-architecture-discussion",
+          "reference": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo. Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de billing, que é o mais isolado. Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing. Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline. Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando. Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaky. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema? Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho.",
+          "durationMs": 164965,
+          "processingMs": 4683,
+          "hypothesis": "O pessoal, apalta de hoje a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o PIPLIN de C5 à média duas vezes por dia por causa de testes flakê. O time está perdendo muito tempo . Mas será que microserviços fez ao venço? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Sou o solito pessoas de engenharia. Mater 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês tropam em para o tempo de build? O monolito modular. A gente separa o código em módulos com fronteiras claras, e o si só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de build que é mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo mód ulo de build. Tudo bem para mim. E os testes flakê? Mesmo com o si mais rápido, eles continuam quebrando o de build. Eu posso fazer o levantamento dos testes flakê. Tenho um script que roda a switch das vezes e marca os que fazem de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda- feira? Consego. Segunda-feira eu trago a lista com os testes flakê . Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim das print. Eu configuro o cache de dependências no gtube a kitchens. Só isso deve cortar uns 5 minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com banco só, ou cada módulo ganha o próprio schema. É só difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os filatórios. Então precisamos decidir isso hoje. Vamos ver como RFC dos ecatratas o assunto e voltamos nisso. Uma última coisa. Você diz que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta aberta para a próxima reunião. Obrigado, pessoal, bom trabalho.",
+          "errors": {
+            "referenceWords": 405,
+            "substitutions": 48,
+            "deletions": 7,
+            "insertions": 5
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 405,
+            "substitutions": 48,
+            "deletions": 7,
+            "insertions": 5
+          },
+          "wer": 0.14814814814814814,
+          "werWithoutDiacritics": 0.14814814814814814
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10008174856218516817",
+          "reference": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Bieber disse que, \"embora eu não estivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e orações estão com a família da vítima\".",
+          "durationMs": 17760,
+          "processingMs": 662,
+          "hypothesis": "Segundo informações, ele estava na casa dos 20 anos. Em uma declaração, Biber disse que, embora eu não tivesse presente nem diretamente envolvido neste trágico incidente, meus pensamentos e or ações estão com a família da vítima.",
+          "errors": {
+            "referenceWords": 36,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 36,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.1111111111111111,
+          "werWithoutDiacritics": 0.1111111111111111
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10047022047800689031",
+          "reference": "Construída pelos egípcios no século 3 A.C., a Grande Pirâmide é uma das muitas grandes estruturas de pirâmide construídas para honrar faraós mortos.",
+          "durationMs": 13620,
+          "processingMs": 590,
+          "hypothesis": "Construída pelos egípcios, no século III a.C., a grande pir âmide é uma das muitas grandes estruturas da pirâmide, construídas para fomar fara ós mortos.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 5,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 5,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.2916666666666667,
+          "werWithoutDiacritics": 0.2916666666666667
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10083615766068544069",
+          "reference": "Giancarlo Fisichella perdeu o controle do carro e acabou a corrida logo após a largada.",
+          "durationMs": 8400,
+          "processingMs": 479,
+          "hypothesis": "Shen Kar-Fee Ziquela perdeu controle do carro e acabou a corrida a nova pós-alargada.",
+          "errors": {
+            "referenceWords": 15,
+            "substitutions": 8,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 15,
+            "substitutions": 8,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.6,
+          "werWithoutDiacritics": 0.6
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10103427908302527934",
+          "reference": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goethe, Fichte e Schlegel.",
+          "durationMs": 10680,
+          "processingMs": 513,
+          "hypothesis": "O romantismo tinha um grande elemento de determinismo cultural, extraído de escritores como Goat, Fist, Skelligeo.",
+          "errors": {
+            "referenceWords": 17,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 17,
+            "substitutions": 3,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.23529411764705882,
+          "werWithoutDiacritics": 0.23529411764705882
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10116774789336634117",
+          "reference": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um novo computador ou começar um novo projeto.",
+          "durationMs": 12720,
+          "processingMs": 587,
+          "hypothesis": "O scaffolding não é um método de aprendizado, mas sim uma ajuda para alunos que estão passando por uma nova experiência de aprendizado, como usar um computador ou começar um novo projeto.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.030303030303030304,
+          "werWithoutDiacritics": 0.030303030303030304
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10123292114373653004",
+          "reference": "A parte central da meditação tibetana é o Deity Yoga. Através da visualização de várias divindades, os canais de energia são limpos, os chacras são ativados e a consciência da iluminação é criada.",
+          "durationMs": 19320,
+          "processingMs": 669,
+          "hypothesis": "A parte central da meditação tipitana é o Deity Yoga. Através da visualização de várias divindades, os canais de energia são limpos, os chakras são ativados e a consciência da iluminação é criada.",
+          "errors": {
+            "referenceWords": 33,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 33,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.06060606060606061,
+          "werWithoutDiacritics": 0.06060606060606061
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10124265429093233069",
+          "reference": "Suas longas mandíbulas eram cravejadas com mais de 70 dentes afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia escapar.",
+          "durationMs": 14400,
+          "processingMs": 599,
+          "hypothesis": "Suas longas mandíbulas eram cravejadas com mais de 70 dent es afiados, junto com um conjunto extra no céu da boca, o que mostra que nada que cruzasse seu caminho poderia escapar.",
+          "errors": {
+            "referenceWords": 31,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 31,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.06451612903225806,
+          "werWithoutDiacritics": 0.06451612903225806
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "101298017130488094",
+          "reference": "O acidente ocorreu em grande altitude no terreno montanhoso, e acredita-se que tenha sido causado por fogo inimigo.",
+          "durationMs": 8820,
+          "processingMs": 516,
+          "hypothesis": "O acidente ocorreu em grande altitude no terreno montanhoso , e acredita-se que tenha sido causado por fogo inimigo.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10134749222604455839",
+          "reference": "Ele também estava envolvido na gravação de cédulas para muitos países, e exemplos recentes de seu trabalho incluíram os retratos do primeiro-ministro nas novas notas de 5 e 100 dólares canadenses.",
+          "durationMs": 17400,
+          "processingMs": 629,
+          "hypothesis": "Ele também estava envolvido na gravação de séduas para muitos países. E exemplos recentes do seu trabalho incluíram os retrasos do primeiro ministro das novas notas de 500 dólares canadenses.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 0
+          },
+          "wer": 0.21875,
+          "werWithoutDiacritics": 0.21875
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10181435093488396236",
+          "reference": "Consequentemente, duas espécies de peixe entraram em extinção, e duas outras passaram a correr risco, como a espécie Gila cypha.",
+          "durationMs": 14400,
+          "processingMs": 549,
+          "hypothesis": "Consequentemente, duas espécies de peixe entraram em extin ção e duas outras passaram a correr risco como espécie gila-cifa.",
+          "errors": {
+            "referenceWords": 20,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 20,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 1
+          },
+          "wer": 0.2,
+          "werWithoutDiacritics": 0.2
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10182869931433112315",
+          "reference": "Os dois compostos reagem um com o outro para formar cristais que podem bloquear a função renal, afirmaram os pesquisadores da universidade.",
+          "durationMs": 11400,
+          "processingMs": 542,
+          "hypothesis": "Os dois compostos reagem um com o outro para formar crist ais, que podem bloquear a função renal, afirmaram os pesquis adores da universidade.",
+          "errors": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 22,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "wer": 0.18181818181818182,
+          "werWithoutDiacritics": 0.18181818181818182
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10250542229422804450",
+          "reference": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar, e uma visita à cidade não está incluída no preço do cruzeiro.",
+          "durationMs": 15120,
+          "processingMs": 659,
+          "hypothesis": "Alguns cruzeiros mostram Berlim, Alemanha, nos panfletos. Como você pode ver no mapa acima, Berlim não fica perto do mar. E uma visita à cidade não está incluída no preço do cruze iro.",
+          "errors": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 32,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.0625,
+          "werWithoutDiacritics": 0.0625
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10330760965710671860",
+          "reference": "A cidade de Bisqueque era descrita como se estivesse afundando num estado de \"anarquia\", de acordo com um observador, já que mutirões de pessoas andavam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "durationMs": 16560,
+          "processingMs": 682,
+          "hypothesis": "cidade de Biskirque, era descrita como se estivesse afund ando num estado de erarquia. De acordo comum, observadores, já que mutirões de pessoas andavam pelas ruas e saqueavam as lojas de bens de consumo.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 5,
+            "deletions": 2,
+            "insertions": 1
+          },
+          "wer": 0.22857142857142856,
+          "werWithoutDiacritics": 0.22857142857142856
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10336892012774138351",
+          "reference": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes, e seus esportes, podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da descertificação.",
+          "durationMs": 20100,
+          "processingMs": 683,
+          "hypothesis": "Concordamos com a declaração do USOC de que os interesses de nossos atletas e clubes e seus esportes podem ser melhor servidos ao avançarmos com mudanças significativas dentro de nossa organização, ao invés da descertificação.",
+          "errors": {
+            "referenceWords": 35,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 35,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10396608688977778715",
+          "reference": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "durationMs": 12480,
+          "processingMs": 562,
+          "hypothesis": "O Congresso começou a financiar a iniciativa de obscenidade no ano fiscal de 2005 e especificou que o FBI deve dedicar 10 agentes à pornografia adulta.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10447088554932977161",
+          "reference": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "durationMs": 9240,
+          "processingMs": 498,
+          "hypothesis": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+          "errors": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 19,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10481332407254391001",
+          "reference": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filatelistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "durationMs": 13740,
+          "processingMs": 608,
+          "hypothesis": "Seu trabalho é de uma qualidade e detalhe tão reconhecidos que ele é um dos raros famosos entre os filaelatilistas. Alguns se especializam em colecionar somente seu trabalho.",
+          "errors": {
+            "referenceWords": 28,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 28,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.03571428571428571,
+          "werWithoutDiacritics": 0.03571428571428571
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10505166955967423279",
+          "reference": "Cinco minutos depois, um vento começa a soprar, cerca de um minuto depois, o vento está chegando a 70km/h... então vem a chuva, mas tão forte e tão grande que bate em sua pele como uma agulha e cai granizo do céu, pessoas em pânico e gritando e correndo umas sobre as outras.",
+          "durationMs": 20400,
+          "processingMs": 814,
+          "hypothesis": "Cinco minutos depois, um vento começa a soprar, cerca de um minuto depois, o vento está chegando a 70 km/h, então vem a chuva, mas tão forte e tão grande que mata em sua pele com uma agulha e cai granizo do céu. Pessoas em pânico gritando e correndo umas sobre as outras.",
+          "errors": {
+            "referenceWords": 55,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 55,
+            "substitutions": 2,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "wer": 0.05454545454545454,
+          "werWithoutDiacritics": 0.05454545454545454
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10556936069191551163",
+          "reference": "Nos arquipélagos e lagos, você não precisa necessariamente de um iate.",
+          "durationMs": 6480,
+          "processingMs": 456,
+          "hypothesis": "No arque, nos arquipélagos e lagos, você não precisa necess ariamente de um hiate.",
+          "errors": {
+            "referenceWords": 11,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 11,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "wer": 0.45454545454545453,
+          "werWithoutDiacritics": 0.45454545454545453
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10559649525180085600",
+          "reference": "Era governado pelos franceses \"Vichy\". Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "durationMs": 12840,
+          "processingMs": 601,
+          "hypothesis": "Era governado pelos franceses Vicky. Eram franceses que fizeram as pazes com os alemães em 1940 e trabalharam com os invasores em vez de combatê-los.",
+          "errors": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 29,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0.034482758620689655,
+          "werWithoutDiacritics": 0.034482758620689655
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10563386743453394183",
+          "reference": "Os andaimes virtuais estão internalizados no software com o objetivo questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "durationMs": 13980,
+          "processingMs": 569,
+          "hypothesis": "Os andames virtuais estão internalizados no software com o objetivo de questionar, alertar e explicar procedimentos que podem ser desafiadores para o aluno lidar sozinho.",
+          "errors": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 24,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.08333333333333333,
+          "werWithoutDiacritics": 0.08333333333333333
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10572113470910404412",
+          "reference": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "durationMs": 10440,
+          "processingMs": 518,
+          "hypothesis": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10574848004314450267",
+          "reference": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "durationMs": 12960,
+          "processingMs": 465,
+          "hypothesis": "Isso soa sensato, porque o planeta Terra não parece que está se mexendo, parece?",
+          "errors": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 14,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "wer": 0,
+          "werWithoutDiacritics": 0
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "10605163429114699143",
+          "reference": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+          "durationMs": 9240,
+          "processingMs": 493,
+          "hypothesis": "ele não define um valor para os cortes, falando que eles serão feitos de acordo com a produção econ ômica da China.",
+          "errors": {
+            "referenceWords": 21,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 21,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "wer": 0.14285714285714285,
+          "werWithoutDiacritics": 0.14285714285714285
+        },
+        {
+          "dataset": "fleurs-pt-br",
+          "id": "1060610497899453249",
+          "reference": "A palavra civilização vem do latim civilis, que significa civil, relacionado com o latim civis, que significa cidadão, e civitas, que significa cidade ou cidade-estado, e que também, de alguma forma, define o tamanho da sociedade.",
+          "durationMs": 20640,
+          "processingMs": 656,
+          "hypothesis": "palavra civilização vem do latim civilis, que significa civil relacionado com latim civilis, que significa cidadão e civitas, que significa cidade ou cidade-estado e que também de alguma forma define o tamanho da sociedade.",
+          "errors": {
+            "referenceWords": 37,
+            "substitutions": 1,
+            "deletions": 2,
+            "insertions": 0
+          },
+          "errorsWithoutDiacritics": {
+            "referenceWords": 37,
+            "substitutions": 1,
+            "deletions": 2,
+            "insertions": 0
+          },
+          "wer": 0.08108108108108109,
+          "werWithoutDiacritics": 0.08108108108108109
+        }
+      ]
+    }
+  ]
+}

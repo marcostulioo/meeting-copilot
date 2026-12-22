@@ -276,16 +276,16 @@ npm run eval:wer                            # WER and real-time factor per Whisp
 
 | Model | WER, synthetic meetings | WER, FLEURS pt-BR | RTF, meetings | RTF, FLEURS clips |
 | --- | ---: | ---: | ---: | ---: |
-| **large-v3-turbo q5_0** (default) | **6.7%** | **7.0%** | 0.051 | 0.142 |
-| large-v3-turbo (f16) | 7.3% | 6.8% | 0.054 | 0.151 |
-| small | 12.5% | 10.7% | 0.032 | 0.049 |
+| **large-v3-turbo q5_0** (default) | **6.7%** | **7.0%** | 0.040 | 0.109 |
+| large-v3-turbo (f16) | 7.3% | 6.8% | 0.054 | 0.141 |
+| small | 12.5% | 10.7% | 0.028 | 0.043 |
 
 What the numbers say:
 
-- **The quantized default holds up.** turbo q5_0 is as accurate as the f16 build (within a point either way, which is noise at this size) at less than half the memory (about 0.8 GB vs 1.8 GB), and transcribes a 2-minute meeting in about 6 seconds. `small` is faster but makes nearly twice the errors, and on some FLEURS clips falls apart (names, foreign words) where turbo does not.
+- **The quantized default holds up.** turbo q5_0 is as accurate as the f16 build (within a point either way, which is noise at this size) at less than half the memory (about 0.8 GB vs 1.8 GB), is a bit faster, and transcribes a 2-minute meeting in about 5 seconds. `small` is faster but makes nearly twice the errors, and on some FLEURS clips falls apart (names, foreign words) where turbo does not.
 - **Accents are a small share of the errors**: WER without diacritics is only 0.1–0.2 points lower. Most errors are English terms read by a Portuguese voice ("flaky" → "flaque", "GitHub Actions" → "YouTube aqui em T ions"), proper names, and **words split in two by the engine**: whisper-server sometimes ends a segment mid-word (`"… e o pipel"` + `"ino de C falha…"`, the second without the leading space that marks a new word) and the transcriber trims that space, so the Final Transcript breaks the word across two Segments. On the architecture meeting this alone is 2.2 of turbo's 8.9 points; merging such continuations in the transcriber is a follow-up.
 - **Short clips cost more per second of audio.** Whisper always encodes a 30-second window, so a 14-second FLEURS clip costs about as much as 30 seconds of a meeting; long audio is the case that matters for the app.
-- **Synthetic speech is easier than a real call** (no noise, crosstalk, hesitations or call-app compression), so treat the meeting WER as a floor and a regression check. Timings were measured while other processes shared the machine; WER is deterministic (temperature 0), RTF varies by a few hundredths between runs.
+- **Synthetic speech is easier than a real call** (no noise, crosstalk, hesitations or call-app compression), so treat the meeting WER as a floor and a regression check. Timings were measured while other processes shared the machine; WER is deterministic (temperature 0), RTF varied by up to 0.03 between runs (the table is from the quietest one).
 
 ## Decisions and learnings
 
