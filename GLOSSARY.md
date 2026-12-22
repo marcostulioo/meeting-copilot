@@ -22,6 +22,10 @@ _Avoid_: track, stream (as a synonym)
 A warning raised while recording when a Channel delivers only silence (all-zero samples) or no audio at all for a few seconds, usually because a capture permission is missing.
 _Avoid_: mute alert, no-audio error
 
+**Interrupted Meeting**:
+A Meeting that Meeting Copilot quit in the middle of (a crash, a shutdown) while it was being recorded or transcribed; at the next launch the User finishes it from the audio saved so far or discards it.
+_Avoid_: crashed meeting, orphan, lost recording
+
 **Speaker**:
 Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting.
 _Avoid_: participant, attendee, voice
