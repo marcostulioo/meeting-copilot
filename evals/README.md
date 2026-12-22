@@ -5,6 +5,7 @@ On-demand measurements of how well Meeting Copilot works, kept apart from the te
 | Command                          | What it does                                                                                       |
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `npm run eval:wer`               | WER and real-time factor per Whisper model on both datasets → `results/wer.json`, `results/wer.md` |
+| `npm run eval:der`               | Diarization error rate per clustering threshold on the synthetic meetings → `results/der.json`, `results/der.md` |
 | `npm run eval:download-fleurs`   | Downloads the FLEURS pt-BR clips the WER eval needs (~17 MB download, 21 MB on disk, not committed)                      |
 | `npm run eval:summary`           | Summary quality, latency and cost per OpenRouter model → `results/summary.json`, `results/summary.md` (asks for `--yes` before spending) |
 | `npm run eval:generate-meetings` | Voices the meeting scripts again with macOS `say` (only after editing a script)                    |
@@ -110,6 +111,24 @@ Left out: larger reasoning models (`z-ai/glm-5.3`, `moonshotai/kimi-k3.1-pro`) a
 - **Small set**: 17 Decisions, 22 Action Items and 11 Open Questions. A difference of a few points of F1 is within noise, hence the 0.05 near-tie rule.
 - Providers change: endpoints, quantizations and prices move from week to week, and the results record which provider served each request.
 
+## Running the diarization eval
+
+```bash
+npm run setup:models                       # Speaker separation models + Whisper turbo q5_0
+npm run eval:der                           # thresholds 0.25 to 0.80 in steps of 0.05 (about 10 minutes)
+EVAL_THRESHOLDS=0.5,0.6 npm run eval:der   # only some thresholds
+```
+
+**What is measured.** Each synthetic meeting is first imported once through the Meeting engine with Speaker separation on, at the engine's default threshold: that gives its Final Transcript (with the default Whisper model) and the Speaker labels the app itself stores (the "end to end" line). Then, for each threshold, every meeting is separated again by the engine's own separation process (`ProcessDiarizer`, same models and worker) and scored against its ground-truth Speaker turns. Going around the engine here is deliberate: DER needs the raw Speaker turns, which the engine does not expose, and importing again for each threshold would transcribe everything 12 times.
+
+- **DER** = (missed speech + false alarm + speaker confusion) ÷ reference speech, after mapping each hypothesis voice to at most one reference Speaker with the mapping that makes them agree the longest (the Hungarian algorithm, as NIST's md-eval and pyannote.metrics do). Pooled over all meetings, so a long meeting weighs more.
+- **Collar: 250 ms** around each reference turn boundary (start and end) is not scored, on either side: the usual collar of the NIST RT evaluations and pyannote.metrics. The ground-truth boundaries are exact here, so the collar only forgives the model's boundary placement, which does not matter to a Segment several seconds long. A second column scores without a collar (DIHARD's stricter rule).
+- **Overlapped speech is scored** (both voices must be found), although the meetings have none.
+- **DER after merges**: the same, but each voice found maps to the Speaker it agrees with longest even when another voice already maps there. A Speaker split in two costs the User one rename (two Speakers given the same name merge), while two people merged into one Speaker cannot be undone, so this column is the error renaming cannot fix.
+- **Speaker count**: the voices the separation found against the meeting's Speakers, per meeting.
+- **Segments right**: the Final Transcript's Segments labeled from each threshold's turns by the engine's own rule (`labelSegments`: most overlap, nothing under 30% coverage), each judged by the Speaker who says most of it in the ground truth, after mapping labels to Speakers so the most Segments agree. An unlabeled Segment counts as wrong; **Segments unlabeled** is how often the 30% coverage fallback left one without a Speaker.
+- **Real-time factor**: separation time (starting the process, loading the models, separating) ÷ audio duration.
+
 ## Datasets
 
 ### Synthetic meetings (`datasets/synthetic-meetings/`)
@@ -188,5 +207,5 @@ For ticket 14 (diarization error rate) and ticket 20 (Summary evals). Types and 
 
 - **Synthetic speech is easier than real calls.** TTS voices are clean, evenly paced and never overlap; there is no crosstalk, background noise, compression from a call app, accents or hesitations. WER on the synthetic meetings is a regression check and a floor, not a prediction for real meetings; FLEURS (real human voices, read speech) is closer to reality but still read, not conversational.
 - **The pt-BR voices read English words with Portuguese phonetics** ("migration" comes out close to "migrêixon"), which makes English terms harder than a Brazilian speaker usually would. Some errors on the synthetic set are the voice's, not Whisper's.
-- Eight of the nine voices come from the same synthesizer family (Eloquence), so they differ mostly in pitch and timbre: an easier case for transcription, a harder one for telling Speakers apart (ticket 14).
+- Eight of the nine voices come from the same synthesizer family (Eloquence), so they differ mostly in pitch and timbre: an easier case for transcription, a harder one for telling Speakers apart. The clustering threshold is tuned on them, so it may not be the best one for real voices; with no overlap, noise or call-app compression either, DER here is a floor and a regression check.
 - A small set: differences of a point or two of WER between models are within noise.
