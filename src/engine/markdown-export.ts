@@ -1,15 +1,14 @@
 // Turns a Meeting into Markdown: the exported file (e.g. for an Obsidian vault) and the text
 // the User copies to the clipboard. Pure functions of the Meeting, with no I/O.
-import type { ActionItem, MeetingDetail, Segment, Summary, SummaryItem } from './types'
-
-/** A Meeting rendered for export: the Markdown and a file name safe for macOS. */
-export interface MeetingMarkdown {
-  fileName: string
-  markdown: string
-}
-
-/** Which part of a Meeting the User copies to the clipboard. */
-export type CopyablePart = 'summary' | 'transcript'
+import type {
+  ActionItem,
+  CopyablePart,
+  MeetingDetail,
+  MeetingMarkdown,
+  Segment,
+  Summary,
+  SummaryItem
+} from './types'
 
 /**
  * What the export reads from a Meeting. User Notes are optional so the export already renders

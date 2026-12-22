@@ -10,6 +10,11 @@ const api: MeetingCopilotApi = {
   importAudioFiles: () => ipcRenderer.invoke(IpcChannel.importAudioFiles),
   regenerateSummary: (id) => ipcRenderer.invoke(IpcChannel.regenerateSummary, id),
   renameMeeting: (id, title) => ipcRenderer.invoke(IpcChannel.renameMeeting, id, title),
+  exportMeeting: (id) => ipcRenderer.invoke(IpcChannel.exportMeeting, id),
+  copyMeetingText: (id, part) => ipcRenderer.invoke(IpcChannel.copyMeetingText, id, part),
+  getExportSettings: () => ipcRenderer.invoke(IpcChannel.getExportSettings),
+  setExportSettings: (settings) => ipcRenderer.invoke(IpcChannel.setExportSettings, settings),
+  chooseExportFolder: () => ipcRenderer.invoke(IpcChannel.chooseExportFolder),
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

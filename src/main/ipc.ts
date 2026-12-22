@@ -1,5 +1,11 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
-import { IMPORTABLE_EXTENSIONS, type MeetingEngine } from '../engine'
+import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron'
+import { join } from 'node:path'
+import {
+  IMPORTABLE_EXTENSIONS,
+  type CopyablePart,
+  type ExportSettings,
+  type MeetingEngine
+} from '../engine'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
@@ -32,6 +38,42 @@ export function registerIpc(engine: MeetingEngine): void {
       }
     }
     return result
+  })
+
+  ipcMain.handle(IpcChannel.exportMeeting, async (event, id: string): Promise<string | null> => {
+    const { fileName } = engine.exportMarkdown(id)
+    const folder = engine.getExportSettings().folder ?? app.getPath('documents')
+    const options: Electron.SaveDialogOptions = {
+      title: 'Export Meeting',
+      defaultPath: join(folder, fileName),
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+      properties: ['createDirectory']
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    const { canceled, filePath } = parent
+      ? await dialog.showSaveDialog(parent, options)
+      : await dialog.showSaveDialog(options)
+    if (canceled || !filePath) return null
+    await engine.exportMeeting(id, filePath)
+    return filePath
+  })
+  ipcMain.handle(IpcChannel.copyMeetingText, (_event, id: string, part: CopyablePart) =>
+    clipboard.writeText(engine.meetingText(id, part))
+  )
+  ipcMain.handle(IpcChannel.getExportSettings, () => engine.getExportSettings())
+  ipcMain.handle(IpcChannel.setExportSettings, (_event, settings: ExportSettings) =>
+    engine.setExportSettings(settings)
+  )
+  ipcMain.handle(IpcChannel.chooseExportFolder, async (event): Promise<string | null> => {
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose the folder to export Meetings to',
+      properties: ['openDirectory', 'createDirectory']
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    const { canceled, filePaths } = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options)
+    return canceled || filePaths.length === 0 ? null : filePaths[0]
   })
 
   engine.subscribe((engineEvent) => {

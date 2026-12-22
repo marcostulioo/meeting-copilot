@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
+import { AutoExportSetting } from './AutoExportSetting'
 import { formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
 
@@ -14,6 +15,7 @@ export function HistoryWindow(): React.JSX.Element {
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  const [exportFailure, setExportFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
@@ -78,9 +80,22 @@ export function HistoryWindow(): React.JSX.Element {
     [refreshList, runSearch, selectedId]
   )
 
+  // Meetings by ID, so an auto-export failure can name the Meeting it was about.
+  const titles = useRef(new Map<string, string | null>())
+  titles.current = new Map(meetings.map((m) => [m.id, m.title]))
+
   useEffect(
     () =>
       api.onEngineEvent((event) => {
+        if (event.type === 'meeting-export-failed') {
+          const title = titles.current.get(event.meetingId) ?? UNTITLED
+          setExportFailure(`Auto-export of “${title}” failed: ${event.reason}`)
+          return
+        }
+        if (event.type === 'meeting-exported') {
+          setExportFailure(null)
+          return
+        }
         if (event.type === 'meeting-deleted') {
           forgetMeeting(event.meetingId)
           return
@@ -136,6 +151,7 @@ export function HistoryWindow(): React.JSX.Element {
           />
         </header>
         {importError && <p className="error">{importError}</p>}
+        {exportFailure && <p className="error">{exportFailure}</p>}
         {searching && searchError && <p className="error">Search failed: {searchError}</p>}
         {searching ? (
           hits && <SearchResults query={query} hits={hits} onOpen={open} />
@@ -160,6 +176,9 @@ export function HistoryWindow(): React.JSX.Element {
             ))}
           </ul>
         )}
+        <footer className="sidebar-footer">
+          <AutoExportSetting />
+        </footer>
       </aside>
       <main className="detail">
         {detail ? (

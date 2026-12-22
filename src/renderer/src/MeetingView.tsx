@@ -89,6 +89,7 @@ export function MeetingView({
           {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} ·{' '}
           {meeting.source === 'imported' ? 'Imported' : 'Recorded'} <StageBadge meeting={meeting} />
         </p>
+        {meeting.stage === 'ready' && <ExportActions meeting={meeting} />}
       </header>
 
       {meeting.stage === 'failed' && (
@@ -327,6 +328,57 @@ function SummaryList<T extends SummaryItem>({
         </ul>
       )}
     </section>
+  )
+}
+
+/** Export to a Markdown file, and copy the Summary or the Final Transcript to the clipboard. */
+function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null)
+
+  async function run(action: () => Promise<string | null>, failure: string): Promise<void> {
+    setNotice(null)
+    try {
+      const done = await action()
+      if (done) setNotice({ text: done, failed: false })
+    } catch (error) {
+      setNotice({ text: `${failure}: ${errorText(error)}`, failed: true })
+    }
+  }
+
+  const exportFile = (): Promise<void> =>
+    run(async () => {
+      const filePath = await api.exportMeeting(meeting.id)
+      return filePath && `Exported to ${filePath}`
+    }, 'Could not export')
+
+  const copy = (part: 'summary' | 'transcript', done: string): Promise<void> =>
+    run(async () => {
+      await api.copyMeetingText(meeting.id, part)
+      return done
+    }, 'Could not copy')
+
+  return (
+    <div className="export-actions">
+      <button type="button" onClick={exportFile}>
+        Export…
+      </button>
+      {meeting.summary && (
+        <button type="button" onClick={() => copy('summary', 'Summary copied')}>
+          Copy Summary
+        </button>
+      )}
+      {meeting.finalTranscript.length > 0 && (
+        <button type="button" onClick={() => copy('transcript', 'Transcript copied')}>
+          Copy transcript
+        </button>
+      )}
+      {notice && (
+        <p role={notice.failed ? 'alert' : 'status'} className={notice.failed ? 'error' : 'notice'}>
+          {notice.text}
+        </p>
+      )}
+    </div>
   )
 }
 

@@ -60,6 +60,8 @@ button {
   background: var(--panel);
   border-right: 1px solid var(--border);
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar-header {
@@ -414,4 +416,66 @@ h3 {
 .delete-meeting .error {
   padding: 0;
   margin: 0;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 10px 16px;
+  font-size: 12px;
+}
+
+.auto-export label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.auto-export-folder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.auto-export .link-button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.auto-export .error {
+  padding: 0;
+  margin: 4px 0 0;
+}
+
+.export-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.export-actions p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.export-actions .notice {
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.export-actions .error {
+  padding: 0;
 }

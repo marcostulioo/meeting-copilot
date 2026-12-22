@@ -3,12 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
-import {
-  renderCopyableText,
-  renderMeetingMarkdown,
-  type CopyablePart,
-  type MeetingMarkdown
-} from './markdown-export'
+import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
@@ -17,11 +12,13 @@ import {
 } from './summary-provider'
 import { WhisperServerTranscriber, type Transcriber, type Transcription } from './transcriber'
 import type {
+  CopyablePart,
   EngineEvent,
   EngineEventListener,
   ExportSettings,
   Meeting,
   MeetingDetail,
+  MeetingMarkdown,
   MeetingStage,
   SearchHit
 } from './types'

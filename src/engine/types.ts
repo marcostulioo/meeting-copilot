@@ -97,6 +97,15 @@ export interface SearchHit {
   excerpt: ExcerptPart[]
 }
 
+/** A Meeting rendered for export: the Markdown and a file name safe for macOS. */
+export interface MeetingMarkdown {
+  fileName: string
+  markdown: string
+}
+
+/** Which part of a Meeting the User copies to the clipboard. */
+export type CopyablePart = 'summary' | 'transcript'
+
 /** Whether each Meeting is exported to Markdown automatically after its Summary, and where. */
 export interface ExportSettings {
   autoExport: boolean

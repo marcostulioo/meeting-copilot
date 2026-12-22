@@ -1,4 +1,11 @@
-import type { EngineEvent, Meeting, MeetingDetail, SearchHit } from '../../src/engine/types'
+import type {
+  CopyablePart,
+  EngineEvent,
+  ExportSettings,
+  Meeting,
+  MeetingDetail,
+  SearchHit
+} from '../../src/engine/types'
 import type { ImportResult, MeetingCopilotApi } from '../../src/shared/ipc'
 
 /**
@@ -27,6 +34,18 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   readonly regenerateRequests: string[] = []
   /** When set, getMeeting waits for the test to release each answer. */
   private heldAnswers: Map<string, () => void> | undefined
+  /** Where the next "Export…" saves; null is the User canceling the save dialog. */
+  private nextExport: (id: string) => Promise<string | null> = async () => null
+  /** IDs of the Meetings the User exported, in order. */
+  readonly exports: string[] = []
+  /** What the User put on the clipboard, in order. */
+  readonly clipboard: { meetingId: string; part: CopyablePart }[] = []
+  private copyFailure: unknown
+  /** The auto-export setting as the engine stores it. */
+  exportSettings: ExportSettings = { autoExport: false, folder: null }
+  private settingsFailure: unknown
+  /** The folder the next "Choose folder…" picks; null is the User canceling. */
+  private nextFolder: string | null = null
 
   /** Adds or replaces a Meeting, as the engine would have stored it. */
   save(meeting: MeetingDetail): MeetingDetail {
@@ -69,6 +88,32 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Makes the next renames fail, as the engine refuses them. */
   renameWillThrow(error: unknown): void {
     this.renameFailure = error
+  }
+
+  /** The next export saves to `filePath`, or is canceled when it is null. */
+  exportWillSaveTo(filePath: string | null): void {
+    this.nextExport = async (id) => {
+      if (filePath !== null) this.exports.push(id)
+      return filePath
+    }
+  }
+
+  exportWillThrow(error: unknown): void {
+    this.nextExport = () => Promise.reject(error)
+  }
+
+  copyWillThrow(error: unknown): void {
+    this.copyFailure = error
+  }
+
+  /** Makes saving the export settings fail, as the engine refuses them. */
+  exportSettingsWillThrow(error: unknown): void {
+    this.settingsFailure = error
+  }
+
+  /** What the folder picker returns next. */
+  folderPickerWillReturn(folder: string | null): void {
+    this.nextFolder = folder
   }
 
   /** Delivers an engine event to the window, as the main process forwards it. */
@@ -143,6 +188,28 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     const meeting = this.meetings.get(id)
     if (!meeting) throw new Error(`Meeting not found: ${id}`)
     this.save({ ...meeting, title: title.trim() })
+  }
+
+  exportMeeting(id: string): Promise<string | null> {
+    return this.nextExport(id)
+  }
+
+  async copyMeetingText(meetingId: string, part: CopyablePart): Promise<void> {
+    if (this.copyFailure !== undefined) throw this.copyFailure
+    this.clipboard.push({ meetingId, part })
+  }
+
+  async getExportSettings(): Promise<ExportSettings> {
+    return this.exportSettings
+  }
+
+  async setExportSettings(settings: ExportSettings): Promise<void> {
+    if (this.settingsFailure !== undefined) throw this.settingsFailure
+    this.exportSettings = settings
+  }
+
+  async chooseExportFolder(): Promise<string | null> {
+    return this.nextFolder
   }
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {
