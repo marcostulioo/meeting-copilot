@@ -286,4 +286,43 @@ describe('a live Meeting', () => {
       await rm(dataDir, { recursive: true, force: true })
     }
   })
+
+  describe('while its Final Transcript is being produced', () => {
+    const slowTranscript = {
+      ...transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]),
+      delayMs: 500
+    }
+
+    test('deleting it drops the Meeting quietly, with its audio, once its transcription ends', async () => {
+      t = await startWithFakeWhisperServer({ inference: slowTranscript })
+      const deleted = await t.engine.startMeeting()
+      appendInFrames(t.engine, deleted.id, 'microphone', tone(1_000))
+      await t.engine.stopMeeting(deleted.id)
+
+      await t.engine.deleteMeeting(deleted.id)
+      // A later Meeting's transcription is answered after the deleted one's.
+      const next = await t.engine.startMeeting()
+      appendInFrames(t.engine, next.id, 'microphone', tone(1_000))
+      await t.engine.stopMeeting(next.id)
+      await t.waitForStage(next.id, 'ready')
+
+      expect(stagesOf(t.events, deleted.id)).toEqual(['recording', 'transcribing'])
+      expect(t.engine.listMeetings().map((m) => m.id)).toEqual([next.id])
+      expect(await audioFilesOf(t, deleted.id)).toEqual([])
+    })
+
+    test('closing the engine fails it with a reason and keeps its audio', async () => {
+      t = await startWithFakeWhisperServer({ inference: slowTranscript })
+      const meeting = await t.engine.startMeeting()
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
+      await t.engine.stopMeeting(meeting.id)
+
+      await t.engine.close()
+
+      expect(await t.waitForStage(meeting.id, 'failed')).toMatchObject({
+        reason: 'Meeting Copilot was closed before the Final Transcript finished'
+      })
+      expect(await audioFilesOf(t, meeting.id)).toEqual([`${meeting.id}.microphone.wav`])
+    })
+  })
 })

@@ -46,7 +46,6 @@ const littleEndianBytes = (samples: Int16Array): Buffer =>
 class WavFileWriter {
   private readonly fd: number
   private dataBytes = 0
-  private closed = false
 
   constructor(readonly path: string) {
     this.fd = openSync(path, 'w')
@@ -69,8 +68,6 @@ class WavFileWriter {
   }
 
   close(): void {
-    if (this.closed) return
-    this.closed = true
     closeSync(this.fd)
   }
 }
