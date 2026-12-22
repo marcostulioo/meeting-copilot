@@ -14,5 +14,6 @@
     "composite": true,
     "noImplicitAny": true,
     "types": ["node", "electron-vite/node"]
-  }
+  },
+  "exclude": ["tests/renderer/**"]
 }
