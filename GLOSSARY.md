@@ -18,6 +18,10 @@ _Avoid_: call, session, note, recording (as a synonym for Meeting)
 The source of a piece of audio: the User's microphone or the system audio.
 _Avoid_: track, stream (as a synonym)
 
+**Channel silent warning**:
+A warning raised while recording when a Channel delivers only silence (all-zero samples) or no audio at all for a few seconds, usually because a capture permission is missing.
+_Avoid_: mute alert, no-audio error
+
 **Speaker**:
 Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting.
 _Avoid_: participant, attendee, voice
