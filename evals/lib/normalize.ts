@@ -75,3 +75,10 @@ export function normalizeForWer(text: string, options: NormalizeOptions = {}): s
     .filter(Boolean)
     .map((word) => SAME_WORD[word] ?? word)
 }
+
+/** How transcripts are normalized before scoring, for the results' header. */
+export const NORMALIZATION_SUMMARY =
+  'Unicode NFC, lowercase, punctuation and hyphens removed, numbers spelled out in pt-BR ' +
+  '("19" → "dezenove", "10%" → "dez por cento", "R$ 50 mil" → "cinquenta mil reais"), ' +
+  'feminine cardinals folded to masculine ("duas" → "dois"); diacritics kept in WER and ' +
+  'folded only in "WER without diacritics"'

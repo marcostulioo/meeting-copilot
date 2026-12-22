@@ -20,7 +20,9 @@ const script = parseMeetingScript({
     { speaker: 'bruno', text: 'Faço, sim.' }
   ],
   decisions: [],
-  actionItems: [{ text: 'Fazer o deploy', owner: 'bruno', dueDate: 'sexta', evidenceTurns: [1, 2] }],
+  actionItems: [
+    { text: 'Fazer o deploy', owner: 'bruno', dueDate: 'sexta', evidenceTurns: [1, 2] }
+  ],
   openQuestions: []
 })
 
