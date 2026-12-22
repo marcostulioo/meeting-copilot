@@ -20,7 +20,11 @@ export function HistoryWindow(): React.JSX.Element {
   const [importError, setImportError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
+  const [searchError, setSearchError] = useState<string | null>(null)
   const latestSearch = useRef(0)
+  // Engine events re-run the current search; a ref keeps the subscription stable while typing.
+  const currentQuery = useRef(query)
+  currentQuery.current = query
   const searching = query.trim() !== ''
 
   const refreshList = useCallback(async () => setMeetings(await api.listMeetings()), [api])
@@ -29,12 +33,19 @@ export function HistoryWindow(): React.JSX.Element {
     async (text: string) => {
       // Answers can arrive out of order while the User types; only the latest one counts.
       const search = ++latestSearch.current
+      setSearchError(null)
       if (text.trim() === '') {
         setHits(null)
         return
       }
-      const found = await api.searchMeetings(text)
-      if (search === latestSearch.current) setHits(found)
+      try {
+        const found = await api.searchMeetings(text)
+        if (search === latestSearch.current) setHits(found)
+      } catch (error) {
+        if (search !== latestSearch.current) return
+        setHits(null)
+        setSearchError(errorMessage(error))
+      }
     },
     [api]
   )
@@ -66,9 +77,9 @@ export function HistoryWindow(): React.JSX.Element {
         setHighlight(null)
       }
       void refreshList()
-      void runSearch(query)
+      void runSearch(currentQuery.current)
     },
-    [query, refreshList, runSearch, selectedId]
+    [refreshList, runSearch, selectedId]
   )
 
   useEffect(
@@ -80,9 +91,10 @@ export function HistoryWindow(): React.JSX.Element {
         }
         if (event.type !== 'meeting-stage-changed') return
         void refreshList()
+        void runSearch(currentQuery.current)
         if (event.meetingId === selectedId) void api.getMeeting(selectedId).then(setDetail)
       }),
-    [api, forgetMeeting, refreshList, selectedId]
+    [api, forgetMeeting, refreshList, runSearch, selectedId]
   )
 
   async function importAudio(): Promise<void> {
@@ -95,11 +107,6 @@ export function HistoryWindow(): React.JSX.Element {
     } catch (error) {
       setImportError(errorMessage(error))
     }
-  }
-
-  async function deleteMeeting(meetingId: string): Promise<void> {
-    await api.deleteMeeting(meetingId)
-    forgetMeeting(meetingId)
   }
 
   function open(meetingId: string, segmentId: number | null): void {
@@ -127,6 +134,7 @@ export function HistoryWindow(): React.JSX.Element {
           />
         </header>
         {importError && <p className="error">{importError}</p>}
+        {searching && searchError && <p className="error">Search failed: {searchError}</p>}
         {searching ? (
           hits && <SearchResults query={query} hits={hits} onOpen={open} />
         ) : meetings.length === 0 ? (
@@ -157,7 +165,8 @@ export function HistoryWindow(): React.JSX.Element {
             key={detail.id}
             meeting={detail}
             highlight={highlight}
-            onDelete={() => deleteMeeting(detail.id)}
+            // The engine's "meeting-deleted" event updates the list and closes the Meeting.
+            onDelete={() => api.deleteMeeting(detail.id)}
           />
         ) : (
           <p className="empty">Select a Meeting to see its transcript.</p>

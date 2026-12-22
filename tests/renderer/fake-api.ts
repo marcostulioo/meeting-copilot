@@ -15,6 +15,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   }
   /** Every query the window searched for, in order. */
   readonly searches: string[] = []
+  private searchError: unknown
+  /** How many times the window subscribed to engine events. */
+  subscriptionCount = 0
   /** When set, searchMeetings waits for the test to release each answer. */
   private heldSearches: Map<string, () => void> | undefined
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
@@ -38,6 +41,10 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** What searching for exactly `query` returns; any other query finds nothing. */
   searchFinds(query: string, hits: SearchHit[]): void {
     this.searchAnswers.set(query, hits)
+  }
+
+  searchWillThrow(error: unknown): void {
+    this.searchError = error
   }
 
   deleteWillThrow(error: unknown): void {
@@ -97,6 +104,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.searches.push(query)
     const held = this.heldSearches
     if (held) await new Promise<void>((resolve) => held.set(query, resolve))
+    if (this.searchError) throw this.searchError
     return this.searchAnswers.get(query) ?? []
   }
 
@@ -111,6 +119,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {
     this.listeners.add(listener)
+    this.subscriptionCount++
     return () => this.listeners.delete(listener)
   }
 }

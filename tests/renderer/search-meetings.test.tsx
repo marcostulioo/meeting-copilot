@@ -157,4 +157,38 @@ describe('searching Meetings', () => {
     const results = await screen.findByRole('list', { name: 'Search results' })
     expect(within(results).getByRole('button')).toHaveTextContent('at 1:23')
   })
+
+  test('refreshes the hits when a Meeting changes stage while searching', async () => {
+    const meeting = api.save(planning())
+    render(<HistoryWindow />)
+    await search('orça')
+    await screen.findByText('No Meetings match “orça”.')
+
+    api.searchFinds('orça', [aSegmentHit(meeting, 2, [{ text: 'orçamento', matched: true }])])
+    await act(async () =>
+      api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' })
+    )
+
+    expect(await screen.findByRole('button', { name: /at 1:23/ })).toBeInTheDocument()
+  })
+
+  test('shows why the search failed', async () => {
+    api.save(planning())
+    api.searchWillThrow(new Error('database is locked'))
+    render(<HistoryWindow />)
+
+    await search('orça')
+
+    expect(await screen.findByText('Search failed: database is locked')).toBeInTheDocument()
+  })
+
+  test('keeps listening to the engine with one subscription while the User types', async () => {
+    render(<HistoryWindow />)
+    await screen.findByText(/No Meetings yet/)
+    const subscriptionsBefore = api.subscriptionCount
+
+    await search('orçamento')
+
+    expect(api.subscriptionCount).toBe(subscriptionsBefore)
+  })
 })
