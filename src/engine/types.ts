@@ -111,9 +111,12 @@ export interface Summary {
   createdAt: string
 }
 
-/** One of the voices told apart in a Meeting, and what the User calls them there. */
+/**
+ * One of the voices in a Meeting the User can name: one Speaker separation told apart, or the
+ * "Others" of a live Meeting. Never "Me".
+ */
 export interface Speaker {
-  /** The label Speaker separation gave it, e.g. "Speaker 2". */
+  /** The label Speaker separation gave it, e.g. "Speaker 2", or "Others". */
   label: string
   /** The name the User gave it in this Meeting, or the label until then. */
   name: string

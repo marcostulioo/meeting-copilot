@@ -95,7 +95,7 @@ export interface MeetingEngineOptions {
   secretEncryptor?: SecretEncryptor
   /**
    * Speaker separation (sherpa-onnx diarization in a separate process). Without it, Segments
-   * of imported Meetings carry no Speaker.
+   * of imported Meetings carry no Speaker and a live Meeting's system audio stays "Others".
    */
   diarization?: DiarizationOptions
 }
@@ -137,15 +137,16 @@ export interface MeetingEngine {
   /**
    * Stops recording and, in the background, produces the Final Transcript of each Channel
    * (Speaker "Me" for the microphone, "Others" for the system audio, merged in time order),
-   * deletes the audio and summarizes. Resolves once the Meeting is transcribing.
+   * tells the voices on the system audio apart ("Speaker 1", "Speaker 2"…; "Others" where they
+   * could not be), deletes the audio and summarizes. Resolves once the Meeting is transcribing.
    */
   stopMeeting(meetingId: string): Promise<void>
   /**
    * Finishes a live Meeting from the audio saved so far, as `stopMeeting` would have: Final
-   * Transcript per Channel, audio deletion, Summary, title and auto-export. Works for an
-   * "interrupted" Meeting (Meeting Copilot quit while it was recording or being transcribed)
-   * and for a live Meeting whose Final Transcript failed (a retry). Resolves once the Meeting
-   * is transcribing. To discard an interrupted Meeting instead, delete it.
+   * Transcript per Channel, Speaker separation, audio deletion, Summary, title and auto-export.
+   * Works for an "interrupted" Meeting (Meeting Copilot quit while it was recording or being
+   * transcribed) and for a live Meeting whose Final Transcript failed (a retry). Resolves once
+   * the Meeting is transcribing. To discard an interrupted Meeting instead, delete it.
    */
   finishMeeting(meetingId: string): Promise<void>
   /** Meetings, most recent first. */
@@ -165,7 +166,8 @@ export interface MeetingEngine {
    * Names one of the Meeting's Speakers (e.g. "Speaker 2" → "Ana"), trimmed. The transcript
    * and later Summaries use the name; regenerate the Summary to apply it to an existing one.
    * Giving two Speakers the same name makes them read as one person. A blank name gives the
-   * Speaker its label back. Throws for an unknown Meeting or a label it does not have.
+   * Speaker its label back. "Others" can be named too (e.g. the one person on the other side of
+   * a call); "Me" cannot. Throws for an unknown Meeting or a label it does not have.
    */
   renameSpeaker(meetingId: string, label: string, name: string): void
   /**
