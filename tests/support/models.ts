@@ -25,3 +25,17 @@ export function findVadModel(): string | undefined {
 
 export const missingModelMessage =
   'requires a Whisper model: run `npm run setup:models` or set MEETING_COPILOT_TEST_WHISPER_MODEL'
+
+/** The Speaker separation models (pyannote segmentation + speaker embedding), when both are installed. */
+export function findDiarizationModels():
+  | { segmentationModelPath: string; embeddingModelPath: string }
+  | undefined {
+  const segmentationModelPath = join(appModelsDir(), models.speakerSegmentation.file)
+  const embeddingModelPath = join(appModelsDir(), models.speakerEmbedding.file)
+  return existsSync(segmentationModelPath) && existsSync(embeddingModelPath)
+    ? { segmentationModelPath, embeddingModelPath }
+    : undefined
+}
+
+export const missingDiarizationModelsMessage =
+  'requires the Speaker separation models: run `npm run setup:models`'

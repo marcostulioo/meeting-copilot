@@ -10,5 +10,13 @@
   "testWhisper": {
     "file": "ggml-small.bin",
     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+  },
+  "speakerSegmentation": {
+    "file": "pyannote-segmentation-3-0.onnx",
+    "url": "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx"
+  },
+  "speakerEmbedding": {
+    "file": "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
   }
 }

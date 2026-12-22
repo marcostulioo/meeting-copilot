@@ -1,6 +1,8 @@
 // Downloads the models Meeting Copilot needs into the app data folder.
 //
 //   npm run setup:models                     Whisper large-v3-turbo (q5_0) + Silero VAD
+//                                            + Speaker separation (pyannote segmentation 3.0
+//                                            and the 3D-Speaker CAM++ speaker-embedding model)
 //   npm run setup:models -- --with-test-model  also the smaller model the tests prefer
 //   npm run setup:models -- --dir <folder>      download somewhere else
 //
@@ -84,7 +86,12 @@ async function main(): Promise<void> {
   await mkdir(dir, { recursive: true })
   console.log(`Models folder: ${dir}`)
 
-  const wanted: ModelFile[] = [models.whisper, models.vad]
+  const wanted: ModelFile[] = [
+    models.whisper,
+    models.vad,
+    models.speakerSegmentation,
+    models.speakerEmbedding
+  ]
   if (withTestModel) wanted.push(models.testWhisper)
   for (const model of wanted) {
     await download(model, dir)

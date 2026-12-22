@@ -10,12 +10,21 @@ import {
   type SecretEncryptor
 } from '../../src/engine'
 import { FakeLlmServer } from './fake-llm-server'
-import { findTestWhisperModel, findVadModel, missingModelMessage } from './models'
+import {
+  findDiarizationModels,
+  findTestWhisperModel,
+  findVadModel,
+  missingDiarizationModelsMessage,
+  missingModelMessage
+} from './models'
 
 export const fixturePath = (name: string): string => join(__dirname, '..', 'fixtures', name)
 
 export const whisperModel = findTestWhisperModel()
 export { missingModelMessage }
+
+export const diarizationModels = findDiarizationModels()
+export { missingDiarizationModelsMessage }
 
 export const fakeWhisperServer = join(__dirname, 'fake-whisper-server.mjs')
 
@@ -44,6 +53,7 @@ export interface TestEngine {
 
 type TranscriptionOverrides = Partial<MeetingEngineOptions['transcription']>
 type SummaryOverrides = NonNullable<MeetingEngineOptions['summary']>
+type DiarizationOverrides = Partial<NonNullable<MeetingEngineOptions['diarization']>>
 
 export async function startTestEngine(
   overrides: {
@@ -53,6 +63,11 @@ export async function startTestEngine(
     summary?: SummaryOverrides
     /** What time it is for the engine, e.g. to give a Meeting a known date. */
     clock?: MeetingEngineOptions['clock']
+    /**
+     * Turns Speaker separation on: with the installed models (real sherpa-onnx) unless the
+     * overrides say otherwise. Off by default, so other tests don't pay for it.
+     */
+    diarization?: DiarizationOverrides
     dataDir?: string
     /** Encrypts the saved API key, as the app's Keychain-backed safeStorage does. */
     secretEncryptor?: SecretEncryptor
@@ -85,7 +100,14 @@ export async function startTestEngine(
     },
     summary,
     clock: overrides.clock,
-    secretEncryptor: overrides.secretEncryptor
+    secretEncryptor: overrides.secretEncryptor,
+    ...(overrides.diarization && {
+      diarization: {
+        segmentationModelPath: diarizationModels?.segmentationModelPath ?? 'missing-model.onnx',
+        embeddingModelPath: diarizationModels?.embeddingModelPath ?? 'missing-model.onnx',
+        ...overrides.diarization
+      }
+    })
   })
 
   const events: EngineEvent[] = []

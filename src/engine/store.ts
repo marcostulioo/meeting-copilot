@@ -301,6 +301,16 @@ export class Store {
     })
   }
 
+  /** Sets the Speaker label of the Meeting's Final Transcript Segments, by Segment ID. */
+  setSpeakers(id: string, labels: Map<number, string>): void {
+    this.transaction(() => {
+      const update = this.db.prepare(
+        `UPDATE segments SET speaker = ? WHERE id = ? AND meeting_id = ? AND kind = 'final'`
+      )
+      for (const [segmentId, label] of labels) update.run(label, segmentId, id)
+    })
+  }
+
   getSummary(id: string): Summary | null {
     const row = this.db
       .prepare('SELECT provider, model, created_at, items FROM summaries WHERE meeting_id = ?')

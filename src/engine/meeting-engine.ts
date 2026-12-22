@@ -6,6 +6,14 @@ import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import { LiveRecording, type RecordedChannel } from './live-recording'
 import { nonBlank, settingsFrom, validateSettingsChange } from './settings'
+import {
+  defaultDiarizationWorkerPath,
+  forkDiarizationProcess,
+  ProcessDiarizer,
+  type Diarizer,
+  type StartDiarizationProcess
+} from './diarizer'
+import { labelSegments } from './speaker-labels'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
@@ -78,6 +86,26 @@ export interface MeetingEngineOptions {
   clock?: () => Date
   /** Without one, the API key cannot be saved and only `summary.environmentApiKey` works. */
   secretEncryptor?: SecretEncryptor
+  /**
+   * Speaker separation (sherpa-onnx diarization in a separate process). Without it, Segments
+   * of imported Meetings carry no Speaker.
+   */
+  diarization?: DiarizationOptions
+}
+
+export interface DiarizationOptions {
+  /** pyannote segmentation 3.0 (ONNX). */
+  segmentationModelPath: string
+  /** Speaker-embedding model (ONNX). */
+  embeddingModelPath: string
+  /** Clustering threshold for an unknown Speaker count; larger means fewer Speakers. Default 0.5. */
+  clusteringThreshold?: number
+  /** How long separation may take before it is given up. Default: 30 s plus a quarter of the audio's duration. */
+  timeBudgetMs?: number
+  /** The worker script; defaults to diarization-worker next to the engine. */
+  workerPath?: string
+  /** How to start the worker; defaults to a Node child process (the app uses a utilityProcess). */
+  startProcess?: StartDiarizationProcess
 }
 
 /** The Meeting engine's public interface: commands in, events and queries out. */
@@ -204,6 +232,8 @@ const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date)
   mainLanguage: null,
   summaryFailureReason: null
 })
+const DEFAULT_CLUSTERING_THRESHOLD = 0.5
+const defaultTimeBudgetMs = (audioDurationMs: number): number => 30_000 + audioDurationMs / 4
 
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
   mkdirSync(options.dataDir, { recursive: true })
@@ -288,6 +318,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     onStarted: (url) => emit({ type: 'transcriber-started', url }),
     onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
   })
+
+  const diarizer: Diarizer | undefined =
+    options.diarization &&
+    new ProcessDiarizer({
+      segmentationModelPath: options.diarization.segmentationModelPath,
+      embeddingModelPath: options.diarization.embeddingModelPath,
+      threshold: options.diarization.clusteringThreshold ?? DEFAULT_CLUSTERING_THRESHOLD,
+      workerPath: options.diarization.workerPath ?? defaultDiarizationWorkerPath(),
+      startProcess: options.diarization.startProcess ?? forkDiarizationProcess
+    })
 
   const moveToStage = (meetingId: string, stage: MeetingStage, reason?: string): void => {
     store.setStage(meetingId, stage, reason ?? null)
@@ -460,23 +500,54 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     return recording
   }
 
+  /**
+   * Labels the Final Transcript's Segments with the voices told apart in the audio. On
+   * failure or after the time budget, the Segments keep no label: the Meeting goes on.
+   */
+  async function separateSpeakers(
+    meetingId: string,
+    wavPath: string,
+    audioDurationMs: number,
+    diarizer: Diarizer
+  ): Promise<void> {
+    moveToStage(meetingId, 'separating-speakers')
+    try {
+      const turns = await diarizer.diarize(wavPath, {
+        timeBudgetMs: options.diarization?.timeBudgetMs ?? defaultTimeBudgetMs(audioDurationMs),
+        signal: closing.signal
+      })
+      if (isDeleted(meetingId)) return
+      store.setSpeakers(meetingId, labelSegments(store.getFinalTranscript(meetingId), turns))
+    } catch (error) {
+      console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
+    }
+  }
+
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
     const [wavPath] = audioFilesOf(meetingId)
     let transcription: Transcription
     try {
-      const { durationMs } = await decoder.toWhisperWav(filePath, wavPath)
-      store.setDuration(meetingId, durationMs)
-      transcription = await transcriber.transcribe(wavPath)
-      if (isDeleted(meetingId)) return
-      store.saveFinalTranscript(
-        meetingId,
-        transcription.language,
-        // Imported audio has no Channel, and Speakers are not told apart yet.
-        transcription.segments.map((s) => ({ ...s, channel: null, speaker: null }))
-      )
-    } catch (error) {
-      failFinalTranscript(meetingId, error)
-      return
+      let audioDurationMs: number
+      try {
+        audioDurationMs = (await decoder.toWhisperWav(filePath, wavPath)).durationMs
+        store.setDuration(meetingId, audioDurationMs)
+        transcription = await transcriber.transcribe(wavPath)
+        if (isDeleted(meetingId)) return
+        store.saveFinalTranscript(
+          meetingId,
+          transcription.language,
+          // Imported audio has no Channel; Speakers are told apart next.
+          transcription.segments.map((s) => ({ ...s, channel: null, speaker: null }))
+        )
+      } catch (error) {
+        failFinalTranscript(meetingId, error)
+        return
+      }
+      // Nothing to tell apart when no speech was found.
+      if (diarizer && transcription.segments.length > 0) {
+        await separateSpeakers(meetingId, wavPath, audioDurationMs, diarizer)
+        if (isDeleted(meetingId)) return
+      }
     } finally {
       await rm(wavPath, { force: true })
     }
