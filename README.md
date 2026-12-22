@@ -16,8 +16,8 @@ Screenshots and GIFs of the main flows will be added once live recording lands. 
 | --- | --- |
 | **Electron + TypeScript** | One language for capture, UI and the AI pipeline. Electron's own loopback capture (Core Audio Tap, macOS 14.2+) records system audio without a native helper ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
 | **electron-vite + React** | Fast HMR and one config for main, preload and renderer; React for the windows. |
-| **whisper.cpp (`whisper-server`)** | Local transcription with Metal on Apple Silicon. Runs as a sidecar process that only lives while there is work, so the ~1.6 GB model is not held in memory all day ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md), [ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
-| **Whisper large-v3-turbo + Silero VAD** | Multilingual (Portuguese with English mixed in), fast on the M-series GPU; VAD skips silence. |
+| **whisper.cpp (`whisper-server`)** | Local transcription with Metal on Apple Silicon. Runs as a sidecar process that only lives while there is work, so the model (~0.8 GB loaded) is not held in memory all day ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md), [ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
+| **Whisper large-v3-turbo (q5_0) + Silero VAD** | Multilingual (Portuguese with English mixed in) and fast on the M-series GPU. The 5-bit quantized build was picked over the f16 one by measurement (see [Decisions](#decisions-and-learnings)); VAD skips silence. |
 | **SQLite via `node:sqlite`** | Built into Node and Electron, so no native addon to rebuild per Electron version (see [Decisions](#decisions-and-learnings)). |
 | **`afconvert`** | Ships with macOS and decodes mp3/m4a/wav to the 16 kHz mono WAV Whisper wants, so there is no ffmpeg dependency. |
 | **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. |
@@ -58,7 +58,7 @@ flowchart LR
 - `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `ready`, `failed` with a reason), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
 - `close()` stops the sidecar, lets in-flight work settle and closes the database.
 
-**whisper-server lifecycle**: started on demand on a free localhost port, reused while there is work, stopped after an idle timeout (3 minutes by default). If it crashes, the Meeting fails with a reason and the app keeps running.
+**whisper-server lifecycle**: started on demand on a free localhost port (with a 60 s readiness timeout, since the very first start on a Mac compiles Metal shaders for several seconds), reused while there is work, stopped after an idle timeout (3 minutes by default). If it crashes, the Meeting fails with a reason and the app keeps running.
 
 ```
 src/
@@ -80,7 +80,7 @@ The domain vocabulary (Meeting, Segment, Channel, Speaker, Final Transcript…) 
 - macOS 14.2 or newer on Apple Silicon
 - Node.js 24+ and npm
 - whisper.cpp: `brew install whisper.cpp` (provides `whisper-server`)
-- About 2 GB of free disk space for the models
+- About 600 MB of free disk space for the models (1.1 GB with the optional test model)
 
 No Xcode, cmake or ffmpeg needed.
 
@@ -90,7 +90,7 @@ No Xcode, cmake or ffmpeg needed.
 git clone https://github.com/marcostulioo/meeting-copilot.git
 cd meeting-copilot
 npm install                # also downloads the Electron binary
-npm run setup:models       # Whisper large-v3-turbo + Silero VAD
+npm run setup:models       # Whisper large-v3-turbo (q5_0) + Silero VAD
 ```
 
 `setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/`, skipping files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer.
@@ -102,7 +102,7 @@ All optional. Copy [`.env.example`](.env.example) to `.env` to override:
 | Variable | Default |
 | --- | --- |
 | `WHISPER_SERVER_PATH` | `/opt/homebrew/bin/whisper-server`, then `PATH` |
-| `MEETING_COPILOT_WHISPER_MODEL` | `<app data>/models/ggml-large-v3-turbo.bin` |
+| `MEETING_COPILOT_WHISPER_MODEL` | `<app data>/models/ggml-large-v3-turbo-q5_0.bin` |
 | `MEETING_COPILOT_TEST_WHISPER_MODEL` | `<app data>/models/ggml-small.bin`, then the app's model |
 
 ### Commands
@@ -130,6 +130,7 @@ Tests drive the Meeting engine through its public interface only: real `whisper-
 ## Decisions and learnings
 
 - **SQLite driver: built-in `node:sqlite` instead of `better-sqlite3`.** The engine has to run in Electron's main process and in plain Node under Vitest. `better-sqlite3` is a native addon that must be rebuilt against Electron's ABI on every Electron upgrade, which in turn means a different binary for tests. Electron 45 ships Node 24 with `node:sqlite` (SQLite 3.54, FTS5 included), so the same code runs everywhere with nothing to compile. The trade-off is an API still marked experimental in Node, and a synchronous one, which is fine for a single-user local database.
+- **Quantized model by default: `ggml-large-v3-turbo-q5_0` instead of the f16 `ggml-large-v3-turbo`.** Measured on the M5 during the prototype, it was faster (6.4 s vs 9.1 s for a 168 s file; 0.96 s vs 1.2 s per 5 s chunk), just as accurate (WER 5.8% vs 6.6% on the test clip) and used about 0.8 GB instead of 1.8 GB. Any other ggml model can be used through `MEETING_COPILOT_WHISPER_MODEL`.
 - **whisper-server as an on-demand sidecar, not a Node addon** ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). The model's memory lives in a separate process that exits after an idle timeout, and a Whisper crash fails one Meeting instead of the app. When the server dies, the HTTP socket usually breaks before the exit is reported, so the engine waits briefly for the exit and reports the crash, not a bare `ECONNRESET`.
 - **Decoding with `afconvert` behind an `AudioDecoder` interface.** whisper-server's `--convert` needs ffmpeg. macOS already ships a decoder, and the interface leaves room for another implementation later.
 - **Streaming multipart over `node:http` instead of `fetch`.** Transcribing a long Meeting can take longer than `fetch`'s default headers timeout, and streaming avoids loading a large WAV into memory.

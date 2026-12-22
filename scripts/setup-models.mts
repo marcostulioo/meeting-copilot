@@ -1,6 +1,6 @@
 // Downloads the models Meeting Copilot needs into the app data folder.
 //
-//   npm run setup:models                     Whisper large-v3-turbo + Silero VAD
+//   npm run setup:models                     Whisper large-v3-turbo (q5_0) + Silero VAD
 //   npm run setup:models -- --with-test-model  also the smaller model the tests prefer
 //   npm run setup:models -- --dir <folder>      download somewhere else
 //

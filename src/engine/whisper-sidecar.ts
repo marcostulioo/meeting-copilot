@@ -31,6 +31,8 @@ interface RunningServer {
 
 const OUTPUT_LINES_KEPT = 20
 const STOP_GRACE_MS = 5_000
+// Generous: the first whisper-server start on a Mac compiles Metal shaders for several seconds.
+const DEFAULT_STARTUP_TIMEOUT_MS = 60_000
 const EXIT_REPORT_GRACE_MS = 1_000
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -156,7 +158,7 @@ export class WhisperSidecar {
     const stopPolling = new AbortController()
     try {
       await Promise.race([
-        waitUntilReady(url, this.options.startupTimeoutMs ?? 60_000, stopPolling.signal),
+        waitUntilReady(url, this.options.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS, stopPolling.signal),
         startupFailed
       ])
     } catch (error) {
