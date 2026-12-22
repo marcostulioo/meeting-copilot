@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
 import { AutoExportSetting } from './AutoExportSetting'
-import { formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
+import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
-
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
@@ -42,7 +39,7 @@ export function HistoryWindow(): React.JSX.Element {
       } catch (error) {
         if (search !== latestSearch.current) return
         setHits(null)
-        setSearchError(errorMessage(error))
+        setSearchError(errorText(error))
       }
     },
     [api]
@@ -116,7 +113,7 @@ export function HistoryWindow(): React.JSX.Element {
       if (failed.length > 0) setImportError(failed.map((f) => f.reason).join('\n'))
       await refreshList()
     } catch (error) {
-      setImportError(errorMessage(error))
+      setImportError(errorText(error))
     }
   }
 

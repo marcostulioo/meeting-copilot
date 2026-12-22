@@ -33,3 +33,7 @@ export const providerLabel: Record<SummaryProviderName, string> = {
 
 /** Shown until the Meeting gets a generated title. */
 export const UNTITLED = 'Untitled Meeting'
+
+/** The message of an error thrown by the preload API (or the error itself, as text). */
+export const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)

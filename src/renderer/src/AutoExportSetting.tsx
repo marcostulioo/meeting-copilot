@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ExportSettings } from '../../engine/types'
-
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
+import { errorText } from './format'
 
 /**
  * Turns automatic export after each Summary on or off and picks its folder. Self-contained

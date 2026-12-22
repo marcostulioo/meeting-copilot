@@ -1,5 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron'
-import { join } from 'node:path'
+import { BrowserWindow, clipboard, dialog, ipcMain } from 'electron'
 import {
   IMPORTABLE_EXTENSIONS,
   type CopyablePart,
@@ -41,11 +40,10 @@ export function registerIpc(engine: MeetingEngine): void {
   })
 
   ipcMain.handle(IpcChannel.exportMeeting, async (event, id: string): Promise<string | null> => {
-    const { fileName } = engine.exportMarkdown(id)
-    const folder = engine.getExportSettings().folder ?? app.getPath('documents')
     const options: Electron.SaveDialogOptions = {
       title: 'Export Meeting',
-      defaultPath: join(folder, fileName),
+      // A bare file name: macOS opens the dialog in the folder the User last saved to.
+      defaultPath: engine.exportMarkdown(id).fileName,
       filters: [{ name: 'Markdown', extensions: ['md'] }],
       properties: ['createDirectory']
     }

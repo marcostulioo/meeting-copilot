@@ -156,10 +156,20 @@ describe('the file name of an export', () => {
     expect(renderMeetingMarkdown(aMeeting({ title })).fileName).toBe(expected)
   })
 
-  test('cuts a very long title', () => {
-    const { fileName } = renderMeetingMarkdown(aMeeting({ title: 'a'.repeat(300) }))
+  test.each([
+    ['ASCII', 'a'.repeat(300)],
+    ['Portuguese', 'ação '.repeat(100)],
+    ['Chinese', '会议'.repeat(150)],
+    ['emoji', '🎉'.repeat(150)]
+  ])('stays within macOS 255-byte names for a long %s title', (_case, title) => {
+    const { fileName } = renderMeetingMarkdown(aMeeting({ title }))
 
-    expect(fileName).toBe(`2026-01-05 0907 ${'a'.repeat(100)}.md`)
+    expect(Buffer.byteLength(fileName, 'utf8')).toBeLessThanOrEqual(255)
+    expect(fileName.startsWith(`2026-01-05 0907 ${title.slice(0, 10)}`)).toBe(true)
+    expect(fileName).toMatch(/\.md$/)
+    // No character is cut in half.
+    expect(fileName).toBe(Buffer.from(fileName, 'utf8').toString('utf8'))
+    expect(fileName.isWellFormed()).toBe(true)
   })
 })
 

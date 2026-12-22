@@ -201,6 +201,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         result.mainLanguage
       )
       await autoExport(meetingId)
+      // The User may have deleted the Meeting while its file was being written.
+      if (isDeleted(meetingId)) return
     } catch (error) {
       if (isDeleted(meetingId)) return
       store.setSummaryFailure(
@@ -217,9 +219,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** Writes the Meeting to the auto-export folder when the User turned it on. Never throws. */
   async function autoExport(meetingId: string): Promise<void> {
     const { autoExport: enabled, folder } = exportSettings()
-    if (!enabled || !folder) return
+    const meeting = getMeeting(meetingId)
+    if (!enabled || !folder || !meeting) return
     try {
-      const { fileName, markdown } = renderMeetingMarkdown(getMeeting(meetingId)!)
+      const { fileName, markdown } = renderMeetingMarkdown(meeting)
       const filePath = join(folder, fileName)
       await writeFile(filePath, markdown, 'utf8')
       emit({ type: 'meeting-exported', meetingId, filePath })

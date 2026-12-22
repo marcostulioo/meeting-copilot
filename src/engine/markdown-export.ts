@@ -19,8 +19,24 @@ export type ExportableMeeting = MeetingDetail & { userNotes?: string | null }
 /** Shown for a Meeting that has no generated or edited title yet. */
 export const UNTITLED_MEETING = 'Untitled Meeting'
 
-/** Longest title kept in a file name, so the name stays well under APFS's 255-byte limit. */
-const MAX_FILE_TITLE_LENGTH = 100
+/**
+ * Most UTF-8 bytes of the title kept in a file name: with the date, time and ".md" the name
+ * stays under APFS's 255-byte limit (an accented letter takes 2 bytes, a CJK character 3).
+ */
+const MAX_FILE_TITLE_BYTES = 200
+
+/** The longest start of `text` that fits in `maxBytes` of UTF-8, never splitting a character. */
+function truncateUtf8(text: string, maxBytes: number): string {
+  let kept = ''
+  let bytes = 0
+  // for…of walks code points, so an emoji (two UTF-16 units) is kept or dropped whole.
+  for (const char of text) {
+    bytes += Buffer.byteLength(char, 'utf8')
+    if (bytes > maxBytes) break
+    kept += char
+  }
+  return kept
+}
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
@@ -59,9 +75,8 @@ export function exportFileName(meeting: MeetingDetail): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[/:\\\u0000-\u001f\u007f]/g, '-')
     .replace(/^[.\s]+/, '')
-    .slice(0, MAX_FILE_TITLE_LENGTH)
-    .trim()
-  return `${date} ${time.replace(':', '')} ${safeTitle || UNTITLED_MEETING}.md`
+  const fileTitle = truncateUtf8(safeTitle, MAX_FILE_TITLE_BYTES).trim()
+  return `${date} ${time.replace(':', '')} ${fileTitle || UNTITLED_MEETING}.md`
 }
 
 /** The Speakers in the order they first spoke; empty when they are not known. */

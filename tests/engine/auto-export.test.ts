@@ -135,4 +135,20 @@ describe('exporting automatically', () => {
     expect(failure).toMatchObject({ type: 'meeting-export-failed', meetingId: meeting.id })
     expect(failure && 'reason' in failure && failure.reason).toMatch(/ENOENT/)
   })
+
+  test('does not announce a Meeting deleted while it was being exported', async () => {
+    t = await start()
+    t.engine.setExportSettings({ autoExport: true, folder: vault })
+    t.engine.subscribe((event) => {
+      if (event.type === 'meeting-exported') void t!.engine.deleteMeeting(event.meetingId)
+    })
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForEvent((e) => e.type === 'meeting-deleted')
+
+    expect(t.engine.getMeeting(meeting.id)).toBeUndefined()
+    expect(
+      t.events.some((e) => e.type === 'meeting-stage-changed' && e.stage === 'ready')
+    ).toBe(false)
+  })
 })

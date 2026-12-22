@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
   ActionItem,
+  CopyablePart,
   Meeting,
   MeetingDetail,
   Segment,
@@ -8,6 +9,7 @@ import type {
   SummaryItem
 } from '../../engine/types'
 import {
+  errorText,
   formatDate,
   formatDuration,
   formatTimestamp,
@@ -15,9 +17,6 @@ import {
   stageLabel,
   UNTITLED
 } from './format'
-
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 /** A request to scroll to and highlight a Segment; a new object on every click, so repeats scroll again. */
 export interface Highlight {
@@ -352,7 +351,7 @@ function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Eleme
       return filePath && `Exported to ${filePath}`
     }, 'Could not export')
 
-  const copy = (part: 'summary' | 'transcript', done: string): Promise<void> =>
+  const copy = (part: CopyablePart, done: string): Promise<void> =>
     run(async () => {
       await api.copyMeetingText(meeting.id, part)
       return done
@@ -369,8 +368,8 @@ function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Eleme
         </button>
       )}
       {meeting.finalTranscript.length > 0 && (
-        <button type="button" onClick={() => copy('transcript', 'Transcript copied')}>
-          Copy transcript
+        <button type="button" onClick={() => copy('transcript', 'Final Transcript copied')}>
+          Copy Final Transcript
         </button>
       )}
       {notice && (

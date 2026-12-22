@@ -77,7 +77,7 @@ describe('exporting a Meeting', () => {
     await open(aMeeting({ title: 'Em andamento', stage: 'transcribing' }))
 
     expect(screen.queryByRole('button', { name: 'Export…' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy transcript' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy Final Transcript' })).not.toBeInTheDocument()
   })
 })
 
@@ -94,9 +94,9 @@ describe('copying a Meeting', () => {
   test('puts the Final Transcript on the clipboard', async () => {
     const meeting = await open(summarized())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy transcript' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Copy Final Transcript' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Transcript copied')
+    expect(await screen.findByRole('status')).toHaveTextContent('Final Transcript copied')
     expect(api.clipboard).toEqual([{ meetingId: meeting.id, part: 'transcript' }])
   })
 
@@ -104,7 +104,7 @@ describe('copying a Meeting', () => {
     await open(summarized({ summary: null }))
 
     expect(screen.queryByRole('button', { name: 'Copy Summary' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy transcript' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy Final Transcript' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
   })
 
