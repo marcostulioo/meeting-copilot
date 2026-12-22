@@ -14,7 +14,7 @@ import {
   type FakeWhisperBehavior
 } from '../support/fake-whisper'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'
-import { appendBothInFrames, appendInFrames, tone } from '../support/pcm'
+import { appendBothInFrames, appendInFrames, tone, zeros } from '../support/pcm'
 
 /**
  * Engines started in a test, closed in reverse order afterwards. A "crashed" engine is one
@@ -92,6 +92,84 @@ describe('a Meeting interrupted while recording', () => {
       [1_600, 'Others', 'Bom dia!']
     ])
     expect(await audioFilesOf(meeting.id)).toEqual([])
+  })
+
+  test('skips a Channel that saved only zeros, as stopping would', async () => {
+    const crashed = await startEngine({ inference: transcriptAnswer([]) })
+    const meeting = await crashed.engine.startMeeting()
+    appendBothInFrames(crashed.engine, meeting.id, { microphone: tone(2_000), system: zeros(3_000) })
+
+    const next = await startEngine({
+      inferenceByDurationMs: {
+        2_000: transcriptAnswer([{ start: 0.2, end: 1.5, text: 'Alguém me ouve?' }]),
+        3_000: transcriptAnswer([{ start: 0, end: 3, text: 'Obrigado por assistir.' }])
+      }
+    })
+    await next.engine.finishMeeting(meeting.id)
+    await next.waitForStage(meeting.id, 'ready')
+
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      durationMs: 3_000,
+      finalTranscript: [expect.objectContaining({ speaker: 'Me', text: 'Alguém me ouve?' })]
+    })
+  })
+
+  test('with no audio saved at all finishes ready, with an empty Final Transcript', async () => {
+    const crashed = await startEngine({ inference: transcriptAnswer([]) })
+    const meeting = await crashed.engine.startMeeting()
+
+    const next = await startEngine({ inference: transcriptAnswer([]) })
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({ stage: 'interrupted', durationMs: 0 })
+
+    await next.engine.finishMeeting(meeting.id)
+    await next.waitForStage(meeting.id, 'ready')
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      durationMs: 0,
+      finalTranscript: [],
+      summary: null
+    })
+  })
+
+  test('discarding it deletes the Meeting and its audio', async () => {
+    const crashed = await startEngine({ inference: transcriptAnswer([]) })
+    const meeting = await crashed.engine.startMeeting()
+    appendInFrames(crashed.engine, meeting.id, 'microphone', tone(1_000))
+
+    const next = await startEngine({ inference: transcriptAnswer([]) })
+    await next.engine.deleteMeeting(meeting.id)
+
+    expect(next.engine.listMeetings()).toEqual([])
+    expect(await audioFilesOf(meeting.id)).toEqual([])
+    expect(next.events).toContainEqual({ type: 'meeting-deleted', meetingId: meeting.id })
+  })
+
+  test('is finished once: a second request while it is being transcribed is refused', async () => {
+    const crashed = await startEngine({ inference: transcriptAnswer([]) })
+    const meeting = await crashed.engine.startMeeting()
+    appendInFrames(crashed.engine, meeting.id, 'microphone', tone(1_000))
+
+    const next = await startEngine({ inference: transcriptAnswer([]) })
+    await next.engine.finishMeeting(meeting.id)
+    await expect(next.engine.finishMeeting(meeting.id)).rejects.toThrow(/this one is transcribing/)
+    await next.waitForStage(meeting.id, 'ready')
+  })
+
+  test('closing the engine while it is being finished fails it, keeping its audio for a retry', async () => {
+    const crashed = await startEngine({ inference: transcriptAnswer([]) })
+    const meeting = await crashed.engine.startMeeting()
+    appendInFrames(crashed.engine, meeting.id, 'microphone', tone(1_000))
+
+    const next = await startEngine({
+      inference: { ...transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]), delayMs: 60_000 }
+    })
+    await next.engine.finishMeeting(meeting.id)
+    await next.engine.close()
+
+    expect(await next.waitForStage(meeting.id, 'failed')).toMatchObject({
+      reason: 'Meeting Copilot was closed before the Final Transcript finished'
+    })
+    expect(await audioFilesOf(meeting.id)).toEqual([`${meeting.id}.microphone.wav`])
+    await expect(next.engine.finishMeeting(meeting.id)).rejects.toThrow(/engine has been closed/)
   })
 })
 
