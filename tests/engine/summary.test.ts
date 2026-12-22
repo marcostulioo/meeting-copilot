@@ -50,6 +50,16 @@ async function importUntilReady(engine: TestEngine): Promise<MeetingDetail> {
   return engine.engine.getMeeting(meeting.id)!
 }
 
+/** Asks for the Summary again and waits until the Meeting is ready once more. */
+async function summarizeAgain(engine: TestEngine, meetingId: string): Promise<MeetingDetail> {
+  const readyCount = (): number =>
+    stagesOf(engine, meetingId).filter((stage) => stage === 'ready').length
+  const before = readyCount()
+  await engine.engine.regenerateSummary(meetingId)
+  await expect.poll(readyCount, { timeout: 30_000 }).toBe(before + 1)
+  return engine.engine.getMeeting(meetingId)!
+}
+
 /** Has the fake provider answer with a Summary built from the Meeting's Final Transcript. */
 function summarizeAs(engine: TestEngine, build: (segments: Segment[]) => SummaryContent): void {
   engine.llm.answerWith(() => {
@@ -336,18 +346,9 @@ describe('generating the Summary again', () => {
     const failed = await importUntilReady(t)
     expect(failed.summaryFailureReason).not.toBeNull()
     summarizeAs(t, planningSummary)
-    const eventsBefore = t.events.length
 
-    await t.engine.regenerateSummary(failed.id)
-    await t.waitForEvent(
-      (e) =>
-        t!.events.indexOf(e) >= eventsBefore &&
-        e.type === 'meeting-stage-changed' &&
-        e.meetingId === failed.id &&
-        e.stage === 'ready'
-    )
+    const retried = await summarizeAgain(t, failed.id)
 
-    const retried = t.engine.getMeeting(failed.id)!
     expect(stagesOf(t, failed.id).slice(-2)).toEqual(['summarizing', 'ready'])
     expect(retried.summaryFailureReason).toBeNull()
     expect(retried.summary?.decisions).toHaveLength(1)
@@ -360,16 +361,9 @@ describe('generating the Summary again', () => {
     summarizeAs(t, planningSummary)
     const meeting = await importUntilReady(t)
     summarizeAs(t, (s) => ({ ...planningSummary(s), decisions: [], title: 'Outro título' }))
-    const readyEvents = (): number =>
-      t!.events.filter(
-        (e) =>
-          e.type === 'meeting-stage-changed' && e.meetingId === meeting.id && e.stage === 'ready'
-      ).length
 
-    await t.engine.regenerateSummary(meeting.id)
-    await expect.poll(readyEvents).toBe(2)
+    const again = await summarizeAgain(t, meeting.id)
 
-    const again = t.engine.getMeeting(meeting.id)!
     expect(again.summary?.decisions).toEqual([])
     expect(again.summary?.actionItems).toHaveLength(1)
     expect(again.title).toBe('Outro título')
@@ -436,11 +430,8 @@ describe('the title', () => {
 
     expect(edited.title).toBe('Release da sexta')
     expect(t.engine.listMeetings()[0].title).toBe('Release da sexta')
-    await t.engine.regenerateSummary(meeting.id)
-    await expect
-      .poll(() => stagesOf(t!, meeting.id).filter((stage) => stage === 'ready').length)
-      .toBe(2)
-    expect(t.engine.getMeeting(meeting.id)?.title).toBe('Release da sexta')
+    const again = await summarizeAgain(t, meeting.id)
+    expect(again.title).toBe('Release da sexta')
   })
 
   test('an edited title cannot be empty', async () => {
