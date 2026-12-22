@@ -1,7 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { createMeetingEngine, summaryConfigFromEnv, type MeetingEngine } from '../engine'
+import { createMeetingEngine, type MeetingEngine } from '../engine'
 import models from '../shared/models.json'
 import { openHistoryWindow } from './history-window'
 import { registerIpc } from './ipc'
@@ -21,7 +21,8 @@ function startEngine(): MeetingEngine {
       modelPath: process.env.MEETING_COPILOT_WHISPER_MODEL || join(modelsDir, models.whisper.file),
       vadModelPath: join(modelsDir, models.vad.file)
     },
-    summary: summaryConfigFromEnv(process.env)
+    // Used while no key is saved in Settings (development).
+    summary: { environmentApiKey: process.env.OPENROUTER_API_KEY || undefined }
   })
 }
 

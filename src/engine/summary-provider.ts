@@ -36,7 +36,7 @@ const OPENROUTER_PRIVACY = {
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000
 
-const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 
 /**
  * Provisional default until the summary eval picks one (ticket 13): an open-weight model
@@ -73,7 +73,7 @@ interface ChatCompletion {
   error?: { message?: string }
 }
 
-const hostnameOf = (baseUrl: string): string | null => {
+export const hostnameOf = (baseUrl: string): string | null => {
   try {
     return new URL(baseUrl).hostname
   } catch {
@@ -87,25 +87,12 @@ const isOpenRouterUrl = (baseUrl: string): boolean => {
 }
 
 /** A server on this Mac: the only place besides OpenRouter that transcript text may go (ADR 0001). */
-const isLocalUrl = (baseUrl: string): boolean => {
+export const isLocalUrl = (baseUrl: string): boolean => {
   const hostname = hostnameOf(baseUrl)
-  return hostname === 'localhost' || hostname === '[::1]' || !!hostname?.startsWith('127.')
-}
-
-/**
- * Reads the summary provider from environment variables (development; Settings and the
- * Keychain come later): MEETING_COPILOT_SUMMARY_BASE_URL (default OpenRouter; any other URL
- * means an OpenAI-compatible local server such as Ollama), MEETING_COPILOT_SUMMARY_MODEL and
- * OPENROUTER_API_KEY (sent to OpenRouter only).
- */
-export function summaryConfigFromEnv(
-  env: Record<string, string | undefined>
-): SummaryProviderConfig {
-  const baseUrl = env.MEETING_COPILOT_SUMMARY_BASE_URL || OPENROUTER_BASE_URL
-  const model = env.MEETING_COPILOT_SUMMARY_MODEL || DEFAULT_SUMMARY_MODEL
-  if (!isOpenRouterUrl(baseUrl)) return { provider: 'ollama', baseUrl, model }
-  const apiKey = env.OPENROUTER_API_KEY || undefined
-  return { provider: 'openrouter', baseUrl, model, ...(apiKey ? { apiKey } : {}) }
+  // 127.0.0.0/8 as an IPv4 address only: a name like "127.example.com" is a remote host.
+  return (
+    hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname ?? '')
+  )
 }
 
 /** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter or Ollama). */
@@ -122,13 +109,12 @@ export class ChatCompletionsSummaryProvider implements SummaryProvider {
     const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS
     if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
       throw new Error(
-        `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither. ` +
-          'Point MEETING_COPILOT_SUMMARY_BASE_URL at localhost (e.g. Ollama) or leave it empty.'
+        `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
       )
     }
     if (this.name === 'openrouter' && !apiKey) {
       throw new Error(
-        'No OpenRouter API key: set OPENROUTER_API_KEY and generate the Summary again'
+        'No OpenRouter API key: add it in Settings and generate the Summary again'
       )
     }
 

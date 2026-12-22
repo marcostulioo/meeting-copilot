@@ -27,10 +27,12 @@ export interface FakeTranscript {
 export interface TestEngine {
   engine: MeetingEngine
   dataDir: string
-  /** The fake OpenAI-compatible provider the engine summarizes with (unless the test overrode it). */
+  /** The fake OpenRouter the engine summarizes with (unless the test overrode its URL). */
   llm: FakeLlmServer
-  /** Which kind of summary provider the engine was configured with. */
-  summaryProvider: 'openrouter' | 'ollama'
+  /** The fake Ollama, on this Mac, that `useOllama` points Settings at. */
+  ollama: FakeLlmServer
+  /** Switches Settings to Ollama with this model, served by the fake Ollama. */
+  useOllama(model?: string): void
   events: EngineEvent[]
   /** Resolves with the stage event once the Meeting reaches `stage` (or rejects on another final stage). */
   waitForStage(meetingId: string, stage: MeetingStage): Promise<EngineEvent>
@@ -40,7 +42,7 @@ export interface TestEngine {
 }
 
 type TranscriptionOverrides = Partial<MeetingEngineOptions['transcription']>
-type SummaryOverrides = Partial<MeetingEngineOptions['summary']>
+type SummaryOverrides = NonNullable<MeetingEngineOptions['summary']>
 
 export async function startTestEngine(
   overrides: {
@@ -63,11 +65,10 @@ export async function startTestEngine(
     fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   }
   const llm = await FakeLlmServer.start()
-  const summary = {
-    provider: 'openrouter' as const,
-    baseUrl: llm.baseUrl,
-    model: 'fake/model-1',
-    apiKey: 'test-key',
+  const ollama = await FakeLlmServer.start()
+  const summary: SummaryOverrides = {
+    openRouterBaseUrl: llm.baseUrl,
+    environmentApiKey: 'test-key',
     ...overrides.summary
   }
   const engine = createMeetingEngine({
@@ -122,7 +123,14 @@ export async function startTestEngine(
     engine,
     dataDir,
     llm,
-    summaryProvider: summary.provider,
+    ollama,
+    useOllama(model = 'qwen3:8b') {
+      engine.updateSettings({
+        summaryProvider: 'ollama',
+        ollamaBaseUrl: ollama.baseUrl,
+        ollamaModel: model
+      })
+    },
     events,
     waitForStage,
     waitForEvent,
@@ -130,6 +138,7 @@ export async function startTestEngine(
       unsubscribe()
       await engine.close()
       await llm.close()
+      await ollama.close()
       if (!overrides.dataDir || overrides.ownsDataDir)
         await rm(dataDir, { recursive: true, force: true })
     }

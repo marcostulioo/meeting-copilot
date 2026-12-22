@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import type { MeetingDetail, Segment } from '../../src/engine'
+import { DEFAULT_SUMMARY_MODEL, type MeetingDetail, type Segment } from '../../src/engine'
 import { chatCompletion, emptySummary, type SummaryContent } from '../support/fake-llm-server'
 import {
   fixturePath,
@@ -29,15 +29,16 @@ afterEach(async () => {
   // Every request the engine sent in the test, not only the ones it looked at.
   for (const request of t?.llm.requests ?? []) {
     expect(request.body.response_format?.type).toBe('json_schema')
-    if (t?.summaryProvider === 'openrouter') {
-      expect(request.body.provider).toEqual({
-        data_collection: 'deny',
-        zdr: true,
-        require_parameters: true
-      })
-    } else {
-      expect(request.body.provider).toBeUndefined()
-    }
+    expect(request.body.provider).toEqual({
+      data_collection: 'deny',
+      zdr: true,
+      require_parameters: true
+    })
+  }
+  for (const request of t?.ollama.requests ?? []) {
+    expect(request.body.response_format?.type).toBe('json_schema')
+    expect(request.body.provider).toBeUndefined()
+    expect(request.headers.authorization).toBeUndefined()
   }
   await t?.dispose()
   t = undefined
@@ -133,8 +134,9 @@ describe('what the engine sends to the summary provider', () => {
   test('asks OpenRouter for a JSON Schema Summary, only from zero-data-retention endpoints', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,
-      summary: { apiKey: 'sk-or-123' }
+      summary: { environmentApiKey: 'sk-or-123' }
     })
+    t.engine.updateSettings({ openRouterModel: 'qwen/qwen3-32b' })
 
     const meeting = await importUntilReady(t)
 
@@ -143,7 +145,7 @@ describe('what the engine sends to the summary provider', () => {
     expect(request.method).toBe('POST')
     expect(request.path).toBe('/api/v1/chat/completions')
     expect(request.headers.authorization).toBe('Bearer sk-or-123')
-    expect(request.body.model).toBe('fake/model-1')
+    expect(request.body.model).toBe('qwen/qwen3-32b')
     expect(request.body.provider).toEqual({
       data_collection: 'deny',
       zdr: true,
@@ -172,20 +174,37 @@ describe('what the engine sends to the summary provider', () => {
     expect(prompt).toContain('[00:00:09]')
   })
 
-  test('talks to Ollama without OpenRouter-only fields or an API key', async () => {
-    t = await startTestEngine({
-      fakeTranscript: planningTranscript,
-      summary: { provider: 'ollama', model: 'qwen3:8b', apiKey: undefined }
-    })
+  test('talks to Ollama, when Settings say so, without OpenRouter-only fields or the API key', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    t.useOllama('llama3.3:70b')
+    t.ollama.answerWith(() => ({ body: chatCompletion(emptySummary(), { model: 'llama3.3:70b' }) }))
 
     const meeting = await importUntilReady(t)
 
-    const [request] = t.llm.requests
+    expect(t.llm.requests).toHaveLength(0)
+    const [request] = t.ollama.requests
+    expect(request.path).toBe('/api/v1/chat/completions')
     expect(request.body.provider).toBeUndefined()
     expect(request.headers.authorization).toBeUndefined()
-    expect(request.body.model).toBe('qwen3:8b')
+    expect(request.body.model).toBe('llama3.3:70b')
     expect(request.body.response_format?.type).toBe('json_schema')
-    expect(meeting.summary?.provider).toBe('ollama')
+    expect(meeting.summary).toMatchObject({ provider: 'ollama', model: 'llama3.3:70b' })
+  })
+
+  test('a provider switched in Settings applies to the next Summary, with no restart', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    const meeting = await importUntilReady(t)
+    expect(meeting.summary?.provider).toBe('openrouter')
+
+    t.useOllama()
+    const viaOllama = await summarizeAgain(t, meeting.id)
+    t.engine.updateSettings({ summaryProvider: 'openrouter', openRouterModel: 'z-ai/glm-5' })
+    const backOnOpenRouter = await summarizeAgain(t, meeting.id)
+
+    expect(viaOllama.summary).toMatchObject({ provider: 'ollama', model: 'fake/model-1' })
+    expect(t.ollama.requests.map((r) => r.body.model)).toEqual(['qwen3:8b'])
+    expect(t.llm.requests.map((r) => r.body.model)).toEqual([DEFAULT_SUMMARY_MODEL, 'z-ai/glm-5'])
+    expect(backOnOpenRouter.summary?.provider).toBe('openrouter')
   })
 
   test('records the configured model when the provider does not name one', async () => {
@@ -198,7 +217,7 @@ describe('what the engine sends to the summary provider', () => {
 
     const meeting = await importUntilReady(t)
 
-    expect(meeting.summary?.model).toBe('fake/model-1')
+    expect(meeting.summary?.model).toBe(DEFAULT_SUMMARY_MODEL)
   })
 })
 
@@ -328,7 +347,7 @@ describe('when the Summary cannot be generated', () => {
   test('the reason says the provider could not be reached', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,
-      summary: { baseUrl: `http://127.0.0.1:${await closedPort()}/v1` }
+      summary: { openRouterBaseUrl: `http://127.0.0.1:${await closedPort()}/v1` }
     })
 
     const meeting = await importExpectingSummaryFailure(t)
@@ -341,28 +360,27 @@ describe('when the Summary cannot be generated', () => {
   test('transcript text is never sent to a remote server that is not OpenRouter', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,
-      summary: { provider: 'ollama', baseUrl: 'https://llm.example.com/v1', apiKey: undefined }
+      summary: { openRouterBaseUrl: 'https://llm.example.com/v1' }
     })
 
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(meeting.summaryFailureReason).toBe(
-      'Summaries go only to OpenRouter or to a server on this Mac; llm.example.com is neither. ' +
-        'Point MEETING_COPILOT_SUMMARY_BASE_URL at localhost (e.g. Ollama) or leave it empty.'
+      'Summaries go only to OpenRouter or to a server on this Mac; llm.example.com is neither'
     )
   })
 
   test('OpenRouter is not called without an API key', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,
-      summary: { apiKey: undefined }
+      summary: { environmentApiKey: undefined }
     })
 
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(t.llm.requests).toHaveLength(0)
     expect(meeting.summaryFailureReason).toBe(
-      'No OpenRouter API key: set OPENROUTER_API_KEY and generate the Summary again'
+      'No OpenRouter API key: add it in Settings and generate the Summary again'
     )
   })
 })

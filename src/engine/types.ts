@@ -47,6 +47,37 @@ export interface Segment {
 /** Where Summaries are generated: OpenRouter (default) or a local Ollama (offline mode). */
 export type SummaryProviderName = 'openrouter' | 'ollama'
 
+/**
+ * What the User can change in Settings. Stored by the engine; the OpenRouter API key is not
+ * part of it (see `SettingsState.openRouterApiKey`).
+ */
+export interface Settings {
+  /** Where Summaries are generated. OpenRouter requests always carry the privacy routing. */
+  summaryProvider: SummaryProviderName
+  /** OpenRouter model, e.g. "deepseek/deepseek-v4.1-flash". */
+  openRouterModel: string
+  /** Base URL of Ollama's OpenAI-compatible API; must be a server on this Mac. */
+  ollamaBaseUrl: string
+  /** Ollama model, e.g. "qwen3:8b". */
+  ollamaModel: string
+  /**
+   * The language every Summary is written in, as a lowercase English name (e.g. "portuguese");
+   * null writes each Summary in its Meeting's main language.
+   */
+  summaryLanguage: string | null
+}
+
+/**
+ * Where the OpenRouter API key comes from: saved encrypted in Settings, the OPENROUTER_API_KEY
+ * environment variable (development and tests), or nowhere. The key itself never leaves the engine.
+ */
+export type ApiKeyStatus = 'saved' | 'environment' | 'missing'
+
+/** Settings as the Settings window shows them. */
+export interface SettingsState extends Settings {
+  openRouterApiKey: ApiKeyStatus
+}
+
 /** A Decision or Open Question, linked to the Segments that serve as its evidence. */
 export interface SummaryItem {
   text: string

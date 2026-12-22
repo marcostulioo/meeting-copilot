@@ -5,10 +5,11 @@ import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import { LiveRecording, type RecordedChannel } from './live-recording'
+import { settingsFrom, validateSettingsChange } from './settings'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
-  type SummaryProvider,
+  OPENROUTER_BASE_URL,
   type SummaryProviderConfig
 } from './summary-provider'
 import {
@@ -28,7 +29,9 @@ import type {
   MeetingMarkdown,
   MeetingSource,
   MeetingStage,
-  SearchHit
+  SearchHit,
+  Settings,
+  SettingsState
 } from './types'
 import { defaultWhisperServerPath } from './whisper-server-path'
 
@@ -45,8 +48,18 @@ export interface MeetingEngineOptions {
     /** How long whisper-server stays up with no work. Default: 3 minutes. */
     idleTimeoutMs?: number
   }
-  /** Where Summaries are generated; see `summaryConfigFromEnv`. */
-  summary: SummaryProviderConfig
+  /** How Summaries reach their provider; which provider and model is up to Settings. */
+  summary?: {
+    /** OpenRouter's API. Default: https://openrouter.ai/api/v1; tests point it at a fake server. */
+    openRouterBaseUrl?: string
+    /**
+     * The OpenRouter API key used while none is saved in Settings: OPENROUTER_API_KEY in
+     * development and tests.
+     */
+    environmentApiKey?: string
+    /** How long to wait for the provider's answer. Default: 2 minutes. */
+    timeoutMs?: number
+  }
   /** What time it is; defaults to the system clock. Tests pass a fixed one. */
   clock?: () => Date
 }
@@ -123,6 +136,14 @@ export interface MeetingEngine {
    * Throws when turning it on without an absolute folder.
    */
   setExportSettings(settings: ExportSettings): void
+  /** The User's Settings, with where the OpenRouter API key comes from (never the key itself). */
+  getSettings(): SettingsState
+  /**
+   * Changes some Settings and returns them all. Values are checked first (e.g. the Ollama base
+   * URL must be on this Mac) and one invalid value refuses the whole change. The next Summary
+   * uses them; there is nothing to restart.
+   */
+  updateSettings(changes: Partial<Settings>): SettingsState
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -177,8 +198,29 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
-  const summaryProvider: SummaryProvider = new ChatCompletionsSummaryProvider(options.summary)
   const now = options.clock ?? (() => new Date())
+  const summaryOptions = options.summary ?? {}
+
+  const getSettings = (): SettingsState => ({
+    ...settingsFrom(store.getAllSettings()),
+    openRouterApiKey: summaryOptions.environmentApiKey ? 'environment' : 'missing'
+  })
+
+  /** The provider the current Settings point at, built for each Summary so changes apply at once. */
+  function currentSummaryConfig(): SummaryProviderConfig {
+    const settings = getSettings()
+    const { timeoutMs } = summaryOptions
+    if (settings.summaryProvider === 'ollama') {
+      return { provider: 'ollama', baseUrl: settings.ollamaBaseUrl, model: settings.ollamaModel, timeoutMs }
+    }
+    return {
+      provider: 'openrouter',
+      baseUrl: summaryOptions.openRouterBaseUrl ?? OPENROUTER_BASE_URL,
+      model: settings.openRouterModel,
+      apiKey: summaryOptions.environmentApiKey || undefined,
+      timeoutMs
+    }
+  }
 
   const emit = (event: EngineEvent): void => {
     for (const listener of listeners) {
@@ -254,6 +296,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     moveToStage(meetingId, 'summarizing')
     try {
       const segments = store.getFinalTranscript(meetingId)
+      const summaryProvider = new ChatCompletionsSummaryProvider(currentSummaryConfig())
       const result = await summaryProvider.summarize(segments, closing.signal)
       if (isDeleted(meetingId)) return
       store.saveSummary(
@@ -507,6 +550,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       recording?.finish()
       await deleteAudioOf(id)
       emit({ type: 'meeting-deleted', meetingId: id })
+    },
+
+    getSettings() {
+      assertOpen()
+      return getSettings()
+    },
+
+    updateSettings(changes) {
+      assertOpen()
+      store.saveSettings(validateSettingsChange(changes))
+      return getSettings()
     },
 
     subscribe(listener) {

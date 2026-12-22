@@ -111,6 +111,14 @@ const migrations: string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  `,
+  // Secrets (ticket 10: the OpenRouter API key), only ever encrypted, kept apart from settings
+  // so no settings read can leak them.
+  `
+  CREATE TABLE secrets (
+    name TEXT PRIMARY KEY,
+    encrypted BLOB NOT NULL
+  );
   `
 ]
 
@@ -391,6 +399,40 @@ export class Store {
     this.db
       .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
       .run(key, JSON.stringify(value))
+  }
+
+  /** Every setting stored, by key, with its value parsed from JSON. */
+  getAllSettings(): Record<string, unknown> {
+    const rows = this.db.prepare('SELECT key, value FROM settings').all() as unknown as {
+      key: string
+      value: string
+    }[]
+    return Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value)]))
+  }
+
+  /** Stores the given settings together: all of them or none. */
+  saveSettings(values: Record<string, unknown>): void {
+    this.transaction(() => {
+      for (const [key, value] of Object.entries(values)) this.setSetting(key, value)
+    })
+  }
+
+  /** The encrypted bytes of a secret; the store never sees it in plain text. */
+  getSecret(name: string): Uint8Array | undefined {
+    const row = this.db.prepare('SELECT encrypted FROM secrets WHERE name = ?').get(name) as
+      | { encrypted: Uint8Array }
+      | undefined
+    return row?.encrypted
+  }
+
+  saveSecret(name: string, encrypted: Uint8Array): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO secrets (name, encrypted) VALUES (?, ?)')
+      .run(name, encrypted)
+  }
+
+  deleteSecret(name: string): void {
+    this.db.prepare('DELETE FROM secrets WHERE name = ?').run(name)
   }
 
   close(): void {
