@@ -53,11 +53,15 @@ export interface MeetingEngine {
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
   searchMeetings(query: string): SearchHit[]
-  /** Sets the Meeting's title, trimmed; search follows it. Throws for a blank title or an unknown Meeting. */
+  /**
+   * Sets the Meeting's title, trimmed; search follows it, and later Summaries keep it instead
+   * of the generated one. Throws for a blank title or an unknown Meeting.
+   */
   renameMeeting(id: string, title: string): void
   /**
-   * Deletes the Meeting and everything produced from it: Final Transcript, search entries
-   * and audio files. A Meeting still being transcribed is dropped when its job ends.
+   * Deletes the Meeting and everything produced from it: Final Transcript, Summary, search
+   * entries and audio files. A Meeting still being transcribed or summarized is dropped when
+   * its job ends.
    * Emits "meeting-deleted"; does nothing for an unknown Meeting.
    */
   deleteMeeting(id: string): Promise<void>
@@ -66,8 +70,6 @@ export interface MeetingEngine {
    * once summarizing has started; follow it through "meeting-stage-changed" events.
    */
   regenerateSummary(id: string): Promise<void>
-  /** Sets the title the User chose. Later Summaries keep it instead of the generated one. */
-  editTitle(id: string, title: string): Meeting
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -130,7 +132,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     inFlight.add(job)
   }
 
-  const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+  const errorMessage = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error)
 
   /**
    * Generates and stores the Summary. Whatever happens, the Meeting ends up ready with its
@@ -139,7 +142,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   async function summarize(meetingId: string): Promise<void> {
     moveToStage(meetingId, 'summarizing')
     try {
-      const result = await summaryProvider.summarize(store.getFinalTranscript(meetingId), closing.signal)
+      const segments = store.getFinalTranscript(meetingId)
+      const result = await summaryProvider.summarize(segments, closing.signal)
+      if (isDeleted(meetingId)) return
       store.saveSummary(
         meetingId,
         {
@@ -154,6 +159,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         result.mainLanguage
       )
     } catch (error) {
+      if (isDeleted(meetingId)) return
       store.setSummaryFailure(
         meetingId,
         closed ? 'Meeting Copilot was closed before the Summary finished' : errorMessage(error)
@@ -223,7 +229,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     getMeeting(id) {
       const meeting = store.getMeeting(id)
       return (
-        meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id), summary: store.getSummary(id) }
+        meeting && {
+          ...meeting,
+          finalTranscript: store.getFinalTranscript(id),
+          summary: store.getSummary(id)
+        }
       )
     },
 
@@ -238,14 +248,6 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         throw new Error('This Meeting has no Final Transcript to summarize')
       }
       track(summarize(id))
-    },
-
-    editTitle(id, title) {
-      const trimmed = title.trim()
-      if (!trimmed) throw new Error('A Meeting title cannot be empty')
-      if (!store.getMeeting(id)) throw new Error(`No Meeting with id ${id}`)
-      store.setTitleByUser(id, trimmed)
-      return store.getMeeting(id)!
     },
 
     searchMeetings(query) {

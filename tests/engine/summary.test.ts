@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -25,6 +26,19 @@ const planningTranscript: FakeTranscript = {
 
 let t: TestEngine | undefined
 afterEach(async () => {
+  // Every request the engine sent in the test, not only the ones it looked at.
+  for (const request of t?.llm.requests ?? []) {
+    expect(request.body.response_format?.type).toBe('json_schema')
+    if (t?.summaryProvider === 'openrouter') {
+      expect(request.body.provider).toEqual({
+        data_collection: 'deny',
+        zdr: true,
+        require_parameters: true
+      })
+    } else {
+      expect(request.body.provider).toBeUndefined()
+    }
+  }
   await t?.dispose()
   t = undefined
 })
@@ -369,6 +383,21 @@ describe('generating the Summary again', () => {
     expect(again.title).toBe('Outro título')
   })
 
+  test('a failed retry keeps the previous Summary and says why the new one failed', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    summarizeAs(t, planningSummary)
+    const meeting = await importUntilReady(t)
+    t.llm.answerWith(() => ({ status: 503, body: 'Service unavailable' }))
+
+    const again = await summarizeAgain(t, meeting.id)
+
+    expect(again.summary).toEqual(meeting.summary)
+    expect(again.title).toBe(meeting.title)
+    expect(again.summaryFailureReason).toBe(
+      'The summary provider answered HTTP 503: Service unavailable'
+    )
+  })
+
   test('is refused for an unknown Meeting', async () => {
     t = await startTestEngine()
 
@@ -421,32 +450,69 @@ describe('a Meeting with no speech', () => {
 })
 
 describe('the title', () => {
-  test('the User can edit it, and a new Summary keeps the edited title', async () => {
+  test('a title the User set is kept when the Summary is generated again', async () => {
     t = await startTestEngine({ fakeTranscript: planningTranscript })
     summarizeAs(t, planningSummary)
     const meeting = await importUntilReady(t)
 
-    const edited = t.engine.editTitle(meeting.id, '  Release da sexta  ')
+    t.engine.renameMeeting(meeting.id, '  Release da sexta  ')
 
-    expect(edited.title).toBe('Release da sexta')
     expect(t.engine.listMeetings()[0].title).toBe('Release da sexta')
     const again = await summarizeAgain(t, meeting.id)
     expect(again.title).toBe('Release da sexta')
   })
 
-  test('an edited title cannot be empty', async () => {
+  test('the generated title can be searched', async () => {
     t = await startTestEngine({ fakeTranscript: planningTranscript })
+    summarizeAs(t, (s) => ({ ...planningSummary(s), title: 'Retrospectiva do trimestre' }))
     const meeting = await importUntilReady(t)
 
-    expect(() => t!.engine.editTitle(meeting.id, '   ')).toThrow('A Meeting title cannot be empty')
+    const hits = t.engine.searchMeetings('retrospectiva')
+
+    expect(hits).toMatchObject([{ meetingId: meeting.id, match: { source: 'title' } }])
+  })
+})
+
+describe('deleting a summarized Meeting', () => {
+  test('leaves no Summary behind', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    summarizeAs(t, planningSummary)
+    const meeting = await importUntilReady(t)
+
+    await t.engine.deleteMeeting(meeting.id)
+
+    expect(t.engine.getMeeting(meeting.id)).toBeUndefined()
+    // Only the database can show an orphaned Summary row: nothing in the interface reads one.
+    await t.engine.close()
+    const db = new DatabaseSync(join(t.dataDir, 'meeting-copilot.sqlite'), { readOnly: true })
+    try {
+      expect(db.prepare('SELECT count(*) AS n FROM summaries').get()).toEqual({ n: 0 })
+    } finally {
+      db.close()
+    }
   })
 
-  test('editing the title of an unknown Meeting is refused', async () => {
-    t = await startTestEngine()
+  test('while it is summarizing drops the answer and reports nothing more for it', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    let answer: () => void = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    t.llm.answerWith(async () => {
+      await answered
+      return { body: chatCompletion(emptySummary()) }
+    })
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForStage(meeting.id, 'summarizing')
 
-    expect(() => t!.engine.editTitle('no-such-meeting', 'Planning')).toThrow(
-      'No Meeting with id no-such-meeting'
-    )
+    await t.engine.deleteMeeting(meeting.id)
+    const eventsAfterDelete = t.events.length
+    answer()
+    await expect.poll(() => t!.llm.requests.length).toBe(1)
+    // Let the engine handle the answer before looking.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    expect(t.events.slice(eventsAfterDelete)).toEqual([])
+    expect(t.engine.getMeeting(meeting.id)).toBeUndefined()
+    expect(t.engine.listMeetings()).toEqual([])
   })
 })
 
@@ -459,7 +525,7 @@ describe('persistence', () => {
       const summarized = await importUntilReady(before)
       before.llm.answerWith(() => ({ status: 500, body: 'boom' }))
       const failed = await importUntilReady(before)
-      before.engine.editTitle(failed.id, 'Sem resumo')
+      before.engine.renameMeeting(failed.id, 'Sem resumo')
       await before.dispose()
 
       t = await startTestEngine({ dataDir })

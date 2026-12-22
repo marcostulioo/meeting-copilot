@@ -338,18 +338,18 @@ describe('editing the title', () => {
 
   test('shows why the engine refused the title and keeps the field open', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript }))
-    api.editTitleWillThrow(new Error('A Meeting title cannot be empty'))
+    api.renameWillThrow(new Error('A Meeting title cannot be blank'))
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '{Enter}')
 
-    expect(await screen.findByText('A Meeting title cannot be empty')).toBeInTheDocument()
+    expect(await screen.findByText('A Meeting title cannot be blank')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument()
   })
 
   test('shows a refusal that is not an Error as text', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript }))
-    api.editTitleWillThrow('IPC channel closed')
+    api.renameWillThrow('IPC channel closed')
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -9,9 +9,10 @@ const api: MeetingCopilotApi = {
   deleteMeeting: (id) => ipcRenderer.invoke(IpcChannel.deleteMeeting, id),
   importAudioFiles: () => ipcRenderer.invoke(IpcChannel.importAudioFiles),
   regenerateSummary: (id) => ipcRenderer.invoke(IpcChannel.regenerateSummary, id),
-  editTitle: (id, title) => ipcRenderer.invoke(IpcChannel.editTitle, id, title),
+  renameMeeting: (id, title) => ipcRenderer.invoke(IpcChannel.renameMeeting, id, title),
   onEngineEvent(listener) {
-    const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void => listener(engineEvent)
+    const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
+      listener(engineEvent)
     ipcRenderer.on(IpcChannel.engineEvent, forward)
     return () => ipcRenderer.off(IpcChannel.engineEvent, forward)
   }

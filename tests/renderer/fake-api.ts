@@ -22,7 +22,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private heldSearches: Map<string, () => void> | undefined
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
   private regenerateFailure: unknown
-  private editTitleFailure: unknown
+  private renameFailure: unknown
   /** IDs of the Meetings the User asked to summarize again, in order. */
   readonly regenerateRequests: string[] = []
   /** When set, getMeeting waits for the test to release each answer. */
@@ -66,9 +66,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.regenerateFailure = error
   }
 
-  /** Makes the next title edits fail, as the engine refuses them. */
-  editTitleWillThrow(error: unknown): void {
-    this.editTitleFailure = error
+  /** Makes the next renames fail, as the engine refuses them. */
+  renameWillThrow(error: unknown): void {
+    this.renameFailure = error
   }
 
   /** Delivers an engine event to the window, as the main process forwards it. */
@@ -138,16 +138,11 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.regenerateRequests.push(id)
   }
 
-  async editTitle(id: string, title: string): Promise<Meeting> {
-    if (this.editTitleFailure !== undefined) throw this.editTitleFailure
+  async renameMeeting(id: string, title: string): Promise<void> {
+    if (this.renameFailure !== undefined) throw this.renameFailure
     const meeting = this.meetings.get(id)
-    if (!meeting) throw new Error(`No Meeting with id ${id}`)
-    const {
-      finalTranscript: _,
-      summary: __,
-      ...updated
-    } = this.save({ ...meeting, title: title.trim() })
-    return updated
+    if (!meeting) throw new Error(`Meeting not found: ${id}`)
+    this.save({ ...meeting, title: title.trim() })
   }
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {

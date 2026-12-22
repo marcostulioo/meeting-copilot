@@ -9,7 +9,7 @@ export const IpcChannel = {
   deleteMeeting: 'meetings:delete',
   importAudioFiles: 'meetings:import-audio-files',
   regenerateSummary: 'meetings:regenerate-summary',
-  editTitle: 'meetings:edit-title',
+  renameMeeting: 'meetings:rename',
   engineEvent: 'engine:event'
 } as const
 
@@ -28,7 +28,8 @@ export interface MeetingCopilotApi {
   importAudioFiles(): Promise<ImportResult>
   /** Generates the Meeting's Summary again; progress arrives as engine events. */
   regenerateSummary(id: string): Promise<void>
-  editTitle(id: string, title: string): Promise<Meeting>
+  /** Sets the title the User chose; the engine refuses a blank one. */
+  renameMeeting(id: string, title: string): Promise<void>
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

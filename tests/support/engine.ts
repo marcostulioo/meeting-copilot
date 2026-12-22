@@ -29,6 +29,8 @@ export interface TestEngine {
   dataDir: string
   /** The fake OpenAI-compatible provider the engine summarizes with (unless the test overrode it). */
   llm: FakeLlmServer
+  /** Which kind of summary provider the engine was configured with. */
+  summaryProvider: 'openrouter' | 'ollama'
   events: EngineEvent[]
   /** Resolves with the stage event once the Meeting reaches `stage` (or rejects on another final stage). */
   waitForStage(meetingId: string, stage: MeetingStage): Promise<EngineEvent>
@@ -59,6 +61,13 @@ export async function startTestEngine(
     fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   }
   const llm = await FakeLlmServer.start()
+  const summary = {
+    provider: 'openrouter' as const,
+    baseUrl: llm.baseUrl,
+    model: 'fake/model-1',
+    apiKey: 'test-key',
+    ...overrides.summary
+  }
   const engine = createMeetingEngine({
     dataDir,
     transcription: {
@@ -68,13 +77,7 @@ export async function startTestEngine(
       ...fakeTranscription,
       ...overrides.transcription
     },
-    summary: {
-      provider: 'openrouter',
-      baseUrl: llm.baseUrl,
-      model: 'fake/model-1',
-      apiKey: 'test-key',
-      ...overrides.summary
-    }
+    summary
   })
 
   const events: EngineEvent[] = []
@@ -116,6 +119,7 @@ export async function startTestEngine(
     engine,
     dataDir,
     llm,
+    summaryProvider: summary.provider,
     events,
     waitForStage,
     waitForEvent,
@@ -123,7 +127,8 @@ export async function startTestEngine(
       unsubscribe()
       await engine.close()
       await llm.close()
-      if (!overrides.dataDir || overrides.ownsDataDir) await rm(dataDir, { recursive: true, force: true })
+      if (!overrides.dataDir || overrides.ownsDataDir)
+        await rm(dataDir, { recursive: true, force: true })
     }
   }
 }

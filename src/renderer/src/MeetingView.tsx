@@ -181,7 +181,7 @@ function TitleEditor({
     event?.preventDefault()
     if (draft === null) return
     try {
-      await api.editTitle(meeting.id, draft)
+      await api.renameMeeting(meeting.id, draft)
       cancel()
       await onSaved()
     } catch (failure) {

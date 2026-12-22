@@ -62,14 +62,11 @@ export const summaryJsonSchema = {
   additionalProperties: false
 } as const
 
-/** The model's answer could not be used as a Summary. */
-export class InvalidSummaryError extends Error {}
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * Parses and validates the model's message content. Throws `InvalidSummaryError` when it is
+ * Parses and validates the model's message content. Throws an Error saying what is wrong when it is
  * not JSON, does not match the schema, or cites Segments that are not in `segmentIds`.
  */
 export function parseSummary(content: string, segmentIds: ReadonlySet<number>): GeneratedSummary {
@@ -77,15 +74,11 @@ export function parseSummary(content: string, segmentIds: ReadonlySet<number>): 
   try {
     json = JSON.parse(content)
   } catch {
-    throw new InvalidSummaryError(
-      `The summary provider returned invalid JSON: ${content.slice(0, 200)}`
-    )
+    throw new Error(`The summary provider returned invalid JSON: ${content.slice(0, 200)}`)
   }
 
-  const shapeError = (path: string, expected: string): InvalidSummaryError =>
-    new InvalidSummaryError(
-      `The Summary does not match the expected shape: ${path} must be ${expected}`
-    )
+  const shapeError = (path: string, expected: string): Error =>
+    new Error(`The Summary does not match the expected shape: ${path} must be ${expected}`)
 
   if (!isObject(json)) throw shapeError('the answer', 'an object')
   const text = (value: unknown, path: string): string => {
@@ -136,7 +129,7 @@ export function parseSummary(content: string, segmentIds: ReadonlySet<number>): 
     openQuestions: list('openQuestions', summaryItem)
   }
   if (unknownIds.size > 0) {
-    throw new InvalidSummaryError(
+    throw new Error(
       `The Summary cites Segments that are not in this Meeting: ${[...unknownIds].join(', ')}`
     )
   }

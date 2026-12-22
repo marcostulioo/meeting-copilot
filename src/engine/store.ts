@@ -1,6 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
-import type { Channel, Meeting, MeetingSource, MeetingStage, SearchHit, Segment, Summary } from './types'
+import type {
+  Channel,
+  Meeting,
+  MeetingSource,
+  MeetingStage,
+  SearchHit,
+  Segment,
+  Summary
+} from './types'
 
 /** A Segment as produced by transcription, before it is stored. */
 export interface NewSegment {
@@ -291,11 +299,6 @@ export class Store {
     this.db.prepare('UPDATE meetings SET summary_failure_reason = ? WHERE id = ?').run(reason, id)
   }
 
-  /** Sets the title the User chose; later Summaries no longer replace it. */
-  setTitleByUser(id: string, title: string): void {
-    this.db.prepare('UPDATE meetings SET title = ?, title_edited = 1 WHERE id = ?').run(title, id)
-  }
-
   getFinalTranscript(id: string): Segment[] {
     const rows = this.db
       .prepare(
@@ -306,8 +309,12 @@ export class Store {
     return (rows as unknown as SegmentRow[]).map(toSegment)
   }
 
+  /** Sets the title the User chose; later Summaries keep it instead of the generated one. */
   setTitle(id: string, title: string): boolean {
-    return this.db.prepare('UPDATE meetings SET title = ? WHERE id = ?').run(title, id).changes > 0
+    return (
+      this.db.prepare('UPDATE meetings SET title = ?, title_edited = 1 WHERE id = ?').run(title, id)
+        .changes > 0
+    )
   }
 
   /**
