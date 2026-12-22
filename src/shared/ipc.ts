@@ -6,7 +6,9 @@ import type {
   ExportSettings,
   Meeting,
   MeetingDetail,
-  SearchHit
+  SearchHit,
+  Settings,
+  SettingsState
 } from '../engine/types'
 
 export const IpcChannel = {
@@ -22,6 +24,11 @@ export const IpcChannel = {
   getExportSettings: 'settings:get-export',
   setExportSettings: 'settings:set-export',
   chooseExportFolder: 'settings:choose-export-folder',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update',
+  saveOpenRouterApiKey: 'settings:save-openrouter-api-key',
+  removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
+  openSettings: 'settings:open-window',
   engineEvent: 'engine:event'
 } as const
 
@@ -54,6 +61,14 @@ export interface MeetingCopilotApi {
   setExportSettings(settings: ExportSettings): Promise<void>
   /** Asks the User to pick a folder; resolves with its path, or null when the User cancels. */
   chooseExportFolder(): Promise<string | null>
+  getSettings(): Promise<SettingsState>
+  /** Changes some Settings; the engine refuses invalid values (e.g. a remote Ollama URL). */
+  updateSettings(changes: Partial<Settings>): Promise<SettingsState>
+  /** Saves the key encrypted in the main process; it never comes back to the renderer. */
+  saveOpenRouterApiKey(key: string): Promise<SettingsState>
+  removeOpenRouterApiKey(): Promise<SettingsState>
+  /** Opens the Settings window, or focuses it if it is already open. */
+  openSettings(): Promise<void>
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

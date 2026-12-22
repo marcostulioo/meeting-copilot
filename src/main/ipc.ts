@@ -3,9 +3,11 @@ import {
   IMPORTABLE_EXTENSIONS,
   type CopyablePart,
   type ExportSettings,
-  type MeetingEngine
+  type MeetingEngine,
+  type Settings
 } from '../engine'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
+import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
 export function registerIpc(engine: MeetingEngine): void {
@@ -17,6 +19,17 @@ export function registerIpc(engine: MeetingEngine): void {
   ipcMain.handle(IpcChannel.renameMeeting, (_event, id: string, title: string) =>
     engine.renameMeeting(id, title)
   )
+  ipcMain.handle(IpcChannel.getSettings, () => engine.getSettings())
+  ipcMain.handle(IpcChannel.updateSettings, (_event, changes: Partial<Settings>) =>
+    engine.updateSettings(changes)
+  )
+  ipcMain.handle(IpcChannel.saveOpenRouterApiKey, (_event, key: string) =>
+    engine.saveOpenRouterApiKey(key)
+  )
+  ipcMain.handle(IpcChannel.removeOpenRouterApiKey, () => engine.removeOpenRouterApiKey())
+  ipcMain.handle(IpcChannel.openSettings, () => {
+    openSettingsWindow()
+  })
   ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<ImportResult> => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     const options: Electron.OpenDialogOptions = {

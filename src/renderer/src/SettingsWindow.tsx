@@ -1,0 +1,231 @@
+import { useEffect, useState } from 'react'
+import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/** Languages offered for Summaries, as the lowercase English names the engine stores. */
+const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'italian']
+
+const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** The Settings window: summary provider and model, OpenRouter API key and summary language. */
+export function SettingsWindow(): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [settings, setSettings] = useState<SettingsState | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.getSettings().then(setSettings, (error: unknown) => setLoadError(errorText(error)))
+  }, [api])
+
+  return (
+    <main className="settings">
+      <h1>Settings</h1>
+      {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
+      {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
+    </main>
+  )
+}
+
+function SummarySettings({
+  settings,
+  onSaved
+}: {
+  settings: SettingsState
+  onSaved(settings: SettingsState): void
+}): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [draft, setDraft] = useState<Settings>(settings)
+  const [status, setStatus] = useState<{ saved: boolean; error: string | null }>({
+    saved: false,
+    error: null
+  })
+
+  const change = (changes: Partial<Settings>): void => {
+    setDraft((current) => ({ ...current, ...changes }))
+    setStatus({ saved: false, error: null })
+  }
+
+  async function save(event: React.FormEvent): Promise<void> {
+    event.preventDefault()
+    try {
+      const saved = await api.updateSettings({
+        summaryProvider: draft.summaryProvider,
+        openRouterModel: draft.openRouterModel,
+        ollamaBaseUrl: draft.ollamaBaseUrl,
+        ollamaModel: draft.ollamaModel,
+        summaryLanguage: draft.summaryLanguage
+      })
+      setDraft(saved)
+      onSaved(saved)
+      setStatus({ saved: true, error: null })
+    } catch (error) {
+      setStatus({ saved: false, error: errorText(error) })
+    }
+  }
+
+  const languages =
+    draft.summaryLanguage && !LANGUAGES.includes(draft.summaryLanguage)
+      ? [...LANGUAGES, draft.summaryLanguage]
+      : LANGUAGES
+
+  return (
+    <form className="settings-form" onSubmit={save}>
+      <fieldset>
+        <legend>Summary provider</legend>
+        <label className="choice">
+          <input
+            type="radio"
+            name="provider"
+            checked={draft.summaryProvider === 'openrouter'}
+            onChange={() => change({ summaryProvider: 'openrouter' })}
+          />
+          OpenRouter
+        </label>
+        <label className="choice">
+          <input
+            type="radio"
+            name="provider"
+            checked={draft.summaryProvider === 'ollama'}
+            onChange={() => change({ summaryProvider: 'ollama' })}
+          />
+          Ollama (offline, on this Mac)
+        </label>
+
+        {draft.summaryProvider === 'openrouter' ? (
+          <>
+            <label className="field">
+              Model
+              <input
+                value={draft.openRouterModel}
+                onChange={(event) => change({ openRouterModel: event.target.value })}
+              />
+            </label>
+            <p className="hint">
+              Only the transcript text is sent, and only to zero-data-retention endpoints of
+              providers that do not collect data. This cannot be turned off.
+            </p>
+            <ApiKey status={settings.openRouterApiKey} onChanged={onSaved} />
+          </>
+        ) : (
+          <>
+            <label className="field">
+              Base URL
+              <input
+                value={draft.ollamaBaseUrl}
+                onChange={(event) => change({ ollamaBaseUrl: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              Model
+              <input
+                value={draft.ollamaModel}
+                onChange={(event) => change({ ollamaModel: event.target.value })}
+              />
+            </label>
+            <p className="hint">Nothing leaves this Mac: the base URL must be on localhost.</p>
+          </>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Summary language</legend>
+        <label className="field">
+          Summary language
+          <select
+            value={draft.summaryLanguage ?? ''}
+            onChange={(event) => change({ summaryLanguage: event.target.value || null })}
+          >
+            <option value="">Meeting&apos;s main language</option>
+            {languages.map((language) => (
+              <option key={language} value={language}>
+                {capitalized(language)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
+
+      <div className="settings-actions">
+        <button type="submit">Save</button>
+        {status.saved && <span role="status">Settings saved</span>}
+      </div>
+      {status.error && (
+        <p role="alert" className="error">
+          {status.error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+const apiKeyStatusText: Record<ApiKeyStatus, string> = {
+  saved: 'Saved in the macOS Keychain.',
+  environment: 'Using OPENROUTER_API_KEY from the environment. A key saved here takes its place.',
+  missing: 'No API key: Summaries via OpenRouter will fail.'
+}
+
+/**
+ * The OpenRouter API key goes one way: typed here, encrypted by the main process, and from then
+ * on only its status comes back. Its buttons are not form submits, so it saves on its own.
+ */
+function ApiKey({
+  status,
+  onChanged
+}: {
+  status: ApiKeyStatus
+  onChanged(settings: SettingsState): void
+}): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [key, setKey] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  async function run(action: () => Promise<SettingsState>): Promise<void> {
+    setError(null)
+    try {
+      onChanged(await action())
+      setKey('')
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  const save = (): Promise<void> => run(() => api.saveOpenRouterApiKey(key))
+
+  return (
+    <fieldset className="api-key">
+      <legend>OpenRouter API key</legend>
+      <p className="hint">{apiKeyStatusText[status]}</p>
+      <div className="api-key-row">
+        <input
+          type="password"
+          aria-label="OpenRouter API key"
+          autoComplete="off"
+          placeholder={status === 'saved' ? 'Replace the saved key' : 'sk-or-…'}
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            // Enter saves the key, not the rest of the form.
+            event.preventDefault()
+            if (key.trim() !== '') void save()
+          }}
+        />
+        <button type="button" disabled={key.trim() === ''} onClick={save}>
+          Save key
+        </button>
+        {status === 'saved' && (
+          <button type="button" onClick={() => run(() => api.removeOpenRouterApiKey())}>
+            Remove key
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}

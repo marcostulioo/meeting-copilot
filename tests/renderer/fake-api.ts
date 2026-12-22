@@ -4,7 +4,9 @@ import type {
   ExportSettings,
   Meeting,
   MeetingDetail,
-  SearchHit
+  SearchHit,
+  Settings,
+  SettingsState
 } from '../../src/engine/types'
 import type { ImportResult, MeetingCopilotApi } from '../../src/shared/ipc'
 
@@ -46,6 +48,32 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private settingsFailure: unknown
   /** The folder the next "Choose folder…" picks; null is the User canceling. */
   private nextFolder: string | null = null
+
+  /** The Settings as the engine holds them; tests may set them before rendering. */
+  settings: SettingsState = {
+    summaryProvider: 'openrouter',
+    openRouterModel: 'deepseek/deepseek-v4.1-flash',
+    ollamaBaseUrl: 'http://localhost:11434/v1',
+    ollamaModel: 'qwen3:8b',
+    summaryLanguage: null,
+    openRouterApiKey: 'missing'
+  }
+  /** Every change the window asked for, in order. */
+  readonly settingsChanges: Partial<Settings>[] = []
+  private updateSettingsFailure: unknown
+  private apiKeyFailure: unknown
+  /** How many times the User asked to open the Settings window. */
+  openSettingsCount = 0
+
+  /** Makes the next Settings changes fail, as the engine refuses invalid values. */
+  updateSettingsWillThrow(error: unknown): void {
+    this.updateSettingsFailure = error
+  }
+
+  /** Makes the next API key saves fail, as when this Mac cannot encrypt. */
+  saveApiKeyWillThrow(error: unknown): void {
+    this.apiKeyFailure = error
+  }
 
   /** Adds or replaces a Meeting, as the engine would have stored it. */
   save(meeting: MeetingDetail): MeetingDetail {
@@ -210,6 +238,34 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async chooseExportFolder(): Promise<string | null> {
     return this.nextFolder
+  }
+
+  async getSettings(): Promise<SettingsState> {
+    return { ...this.settings }
+  }
+
+  async updateSettings(changes: Partial<Settings>): Promise<SettingsState> {
+    if (this.updateSettingsFailure !== undefined) throw this.updateSettingsFailure
+    this.settingsChanges.push(changes)
+    this.settings = { ...this.settings, ...changes }
+    return { ...this.settings }
+  }
+
+  /** Like the engine: keeps no trace of the key the window could read back, only its status. */
+  async saveOpenRouterApiKey(key: string): Promise<SettingsState> {
+    if (this.apiKeyFailure !== undefined) throw this.apiKeyFailure
+    if (key.trim() === '') throw new Error('The OpenRouter API key cannot be blank')
+    this.settings = { ...this.settings, openRouterApiKey: 'saved' }
+    return { ...this.settings }
+  }
+
+  async removeOpenRouterApiKey(): Promise<SettingsState> {
+    this.settings = { ...this.settings, openRouterApiKey: 'missing' }
+    return { ...this.settings }
+  }
+
+  async openSettings(): Promise<void> {
+    this.openSettingsCount++
   }
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {

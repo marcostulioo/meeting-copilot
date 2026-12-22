@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
 import models from '../shared/models.json'
-import { openHistoryWindow } from './history-window'
 import { registerIpc } from './ipc'
+import { safeStorageEncryptor } from './secret-encryptor'
+import { openHistoryWindow } from './windows'
 
 // Running from source, read optional overrides from .env (see .env.example).
 if (!app.isPackaged && existsSync('.env')) process.loadEnvFile('.env')
@@ -22,7 +23,8 @@ function startEngine(): MeetingEngine {
       vadModelPath: join(modelsDir, models.vad.file)
     },
     // Used while no key is saved in Settings (development).
-    summary: { environmentApiKey: process.env.OPENROUTER_API_KEY || undefined }
+    summary: { environmentApiKey: process.env.OPENROUTER_API_KEY || undefined },
+    secretEncryptor: safeStorageEncryptor
   })
 }
 

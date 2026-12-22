@@ -15,6 +15,11 @@ const api: MeetingCopilotApi = {
   getExportSettings: () => ipcRenderer.invoke(IpcChannel.getExportSettings),
   setExportSettings: (settings) => ipcRenderer.invoke(IpcChannel.setExportSettings, settings),
   chooseExportFolder: () => ipcRenderer.invoke(IpcChannel.chooseExportFolder),
+  getSettings: () => ipcRenderer.invoke(IpcChannel.getSettings),
+  updateSettings: (changes) => ipcRenderer.invoke(IpcChannel.updateSettings, changes),
+  saveOpenRouterApiKey: (key) => ipcRenderer.invoke(IpcChannel.saveOpenRouterApiKey, key),
+  removeOpenRouterApiKey: () => ipcRenderer.invoke(IpcChannel.removeOpenRouterApiKey),
+  openSettings: () => ipcRenderer.invoke(IpcChannel.openSettings),
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

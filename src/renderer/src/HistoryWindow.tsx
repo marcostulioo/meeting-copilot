@@ -134,9 +134,14 @@ export function HistoryWindow(): React.JSX.Element {
         <header className="sidebar-header">
           <div className="sidebar-title">
             <h1>Meetings</h1>
-            <button type="button" onClick={importAudio}>
-              Import audio…
-            </button>
+            <div className="sidebar-actions">
+              <button type="button" onClick={importAudio}>
+                Import audio…
+              </button>
+              <button type="button" onClick={() => void api.openSettings()}>
+                Settings…
+              </button>
+            </div>
           </div>
           <input
             type="search"
