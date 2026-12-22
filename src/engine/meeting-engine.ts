@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
@@ -224,6 +224,8 @@ export interface MeetingEngine {
 }
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
+/** Stages in which the engine is working on a Meeting that already stopped recording. */
+const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
@@ -612,18 +614,42 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * A Meeting left recording when the engine starts was interrupted: Meeting Copilot quit
-   * (crash, shutdown, or a close while recording) before it was stopped. Its audio is on disk.
+   * Meetings Meeting Copilot quit in the middle of (a crash, a shutdown, or a close while
+   * recording) are found when the engine starts, so none stays stuck in a working stage:
+   * - one with its Final Transcript stored only lacks a Summary: it is ready, with a Summary
+   *   failure the User can retry;
+   * - a live one still has its audio on disk: it is interrupted, to be finished or discarded;
+   * - an imported one kept no copy of its file: it failed, and the User imports it again.
    */
   function recoverUnfinishedMeetings(): void {
     for (const meeting of store.listMeetings()) {
-      if (meeting.stage !== 'recording') continue
-      const durationMs = Math.max(
-        ...CHANNELS.map((channel) => recordedDurationMs(channelAudioPath(meeting.id, channel)))
-      )
-      store.setDuration(meeting.id, durationMs)
-      store.setStage(meeting.id, 'interrupted', 'Meeting Copilot quit while this Meeting was recording')
+      if (meeting.stage === 'recording') {
+        interrupt(meeting.id, 'Meeting Copilot quit while this Meeting was recording')
+      } else if (WORKING_STAGES.includes(meeting.stage)) {
+        if (store.getFinalTranscript(meeting.id).length > 0) {
+          store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
+          store.setStage(meeting.id, 'ready', null)
+        } else if (meeting.source === 'live') {
+          interrupt(meeting.id, 'Meeting Copilot quit before the Final Transcript finished')
+        } else {
+          store.setStage(
+            meeting.id,
+            'failed',
+            'Meeting Copilot quit before the Final Transcript finished. Import the file again.'
+          )
+          // The decoded copy of the imported file, which the quit left behind.
+          rmSync(audioFilesOf(meeting.id)[0], { force: true })
+        }
+      }
     }
+  }
+
+  function interrupt(meetingId: string, reason: string): void {
+    const durationMs = Math.max(
+      ...CHANNELS.map((channel) => recordedDurationMs(channelAudioPath(meetingId, channel)))
+    )
+    store.setDuration(meetingId, durationMs)
+    store.setStage(meetingId, 'interrupted', reason)
   }
   recoverUnfinishedMeetings()
 

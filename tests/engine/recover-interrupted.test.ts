@@ -13,6 +13,7 @@ import {
   transcriptAnswer,
   type FakeWhisperBehavior
 } from '../support/fake-whisper'
+import { chatCompletion, emptySummary } from '../support/fake-llm-server'
 import { appendBothInFrames, appendInFrames, tone } from '../support/pcm'
 
 /**
@@ -91,6 +92,76 @@ describe('a Meeting interrupted while recording', () => {
       [1_600, 'Others', 'Bom dia!']
     ])
     expect(await audioFilesOf(meeting.id)).toEqual([])
+  })
+})
+
+describe('a Meeting whose work was cut short when Meeting Copilot quit', () => {
+  /** Answers so late that the engine is always gone first, as when the app crashed mid-job. */
+  const neverAnswered = { ...transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }]), delayMs: 60_000 }
+
+  test('a live Meeting being transcribed is interrupted, and can be finished from its audio', async () => {
+    const crashed = await startEngine({ inference: neverAnswered })
+    const meeting = await crashed.engine.startMeeting()
+    appendInFrames(crashed.engine, meeting.id, 'microphone', tone(2_000))
+    await crashed.engine.stopMeeting(meeting.id)
+
+    const next = await startEngine({
+      inference: transcriptAnswer([{ start: 0.1, end: 1.2, text: 'Recuperado.' }])
+    })
+
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      stage: 'interrupted',
+      failureReason: 'Meeting Copilot quit before the Final Transcript finished',
+      durationMs: 2_000
+    })
+    await next.engine.finishMeeting(meeting.id)
+    await next.waitForStage(meeting.id, 'ready')
+    expect(next.engine.getMeeting(meeting.id)?.finalTranscript.map((s) => s.text)).toEqual([
+      'Recuperado.'
+    ])
+  })
+
+  test('an imported Meeting being transcribed fails with a reason: its file must be imported again', async () => {
+    const crashed = await startEngine({ inference: neverAnswered })
+    const meeting = await crashed.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    // The import's decoded copy, sent to whisper-server, is what the quit leaves behind.
+    const leftovers = async (): Promise<string[]> =>
+      (await readdir(join(dataDir!, 'tmp'))).filter((file) => file.startsWith(meeting.id))
+    await expect.poll(leftovers).toHaveLength(1)
+
+    const next = await startEngine({ inference: transcriptAnswer([]) })
+
+    expect(await leftovers()).toEqual([])
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      stage: 'failed',
+      failureReason:
+        'Meeting Copilot quit before the Final Transcript finished. Import the file again.'
+    })
+    await expect(next.engine.finishMeeting(meeting.id)).rejects.toThrow(/this one is failed/)
+  })
+
+  test('a Meeting being summarized is ready with its Final Transcript, and its Summary can be generated again', async () => {
+    const crashed = await startEngine({
+      inference: transcriptAnswer([{ start: 0, end: 1, text: 'Decidimos lançar na sexta.' }])
+    })
+    crashed.llm.answerWith(() => ({ body: chatCompletion(emptySummary()), delayMs: 60_000 }))
+    const meeting = await crashed.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await crashed.waitForStage(meeting.id, 'summarizing')
+
+    const next = await startEngine({ inference: transcriptAnswer([]) })
+
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      stage: 'ready',
+      summary: null,
+      summaryFailureReason: 'Meeting Copilot quit before the Summary finished',
+      finalTranscript: [expect.objectContaining({ text: 'Decidimos lançar na sexta.' })]
+    })
+    await next.engine.regenerateSummary(meeting.id)
+    await next.waitForStage(meeting.id, 'ready')
+    expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+      title: 'Weekly sync',
+      summaryFailureReason: null
+    })
   })
 })
 
