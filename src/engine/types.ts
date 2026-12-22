@@ -37,7 +37,10 @@ export interface Meeting {
 export interface Segment {
   id: number
   channel: Channel | null
-  /** "Me", "Others", "Speaker 1"…; null when not known yet (e.g. imported Meetings). */
+  /**
+   * Who said it, as the User named them: "Me", "Others", "Speaker 1"… or the name the User
+   * gave that Speaker in this Meeting. null when the voice could not be told apart.
+   */
   speaker: string | null
   startMs: number
   endMs: number
@@ -103,8 +106,18 @@ export interface Summary {
   createdAt: string
 }
 
+/** One of the voices told apart in a Meeting, and what the User calls them there. */
+export interface Speaker {
+  /** The label Speaker separation gave it, e.g. "Speaker 2". */
+  label: string
+  /** The name the User gave it in this Meeting, or the label until then. */
+  name: string
+}
+
 export interface MeetingDetail extends Meeting {
   finalTranscript: Segment[]
+  /** The Meeting's Speakers, in order of first appearance. */
+  speakers: Speaker[]
   summary: Summary | null
 }
 

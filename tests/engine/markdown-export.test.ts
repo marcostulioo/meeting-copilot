@@ -29,6 +29,7 @@ const aMeeting = (overrides: Partial<ExportableMeeting> = {}): ExportableMeeting
   mainLanguage: 'english',
   summaryFailureReason: null,
   finalTranscript: [],
+  speakers: [],
   summary: null,
   ...overrides
 })

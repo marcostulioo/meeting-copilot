@@ -147,6 +147,13 @@ export interface MeetingEngine {
    */
   renameMeeting(id: string, title: string): void
   /**
+   * Names one of the Meeting's Speakers (e.g. "Speaker 2" → "Ana"), trimmed. The transcript
+   * and later Summaries use the name; regenerate the Summary to apply it to an existing one.
+   * Giving two Speakers the same name makes them read as one person. A blank name gives the
+   * Speaker its label back. Throws for an unknown Meeting or a label it does not have.
+   */
+  renameSpeaker(meetingId: string, label: string, name: string): void
+  /**
    * Deletes the Meeting and everything produced from it: Final Transcript, Summary, search
    * entries and audio files. A Meeting still being transcribed or summarized is dropped when
    * its job ends.
@@ -357,6 +364,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       meeting && {
         ...meeting,
         finalTranscript: store.getFinalTranscript(id),
+        speakers: store.getSpeakers(id),
         summary: store.getSummary(id)
       }
     )
@@ -665,6 +673,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const trimmed = title.trim()
       if (trimmed === '') throw new Error('A Meeting title cannot be blank')
       if (!store.setTitle(id, trimmed)) throw new Error(`Meeting not found: ${id}`)
+    },
+
+    renameSpeaker(meetingId, label, name) {
+      assertOpen()
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      if (!store.getSpeakers(meetingId).some((speaker) => speaker.label === label)) {
+        throw new Error(`This Meeting has no "${label}"`)
+      }
+      const trimmed = name.trim()
+      store.setSpeakerName(meetingId, label, trimmed === '' || trimmed === label ? null : trimmed)
     },
 
     async deleteMeeting(id) {

@@ -29,6 +29,7 @@ export const IpcChannel = {
   saveOpenRouterApiKey: 'settings:save-openrouter-api-key',
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
   openSettings: 'settings:open-window',
+  renameSpeaker: 'meetings:rename-speaker',
   engineEvent: 'engine:event'
 } as const
 
@@ -69,6 +70,8 @@ export interface MeetingCopilotApi {
   removeOpenRouterApiKey(): Promise<SettingsState>
   /** Opens the Settings window, or focuses it if it is already open. */
   openSettings(): Promise<void>
+  /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
+  renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

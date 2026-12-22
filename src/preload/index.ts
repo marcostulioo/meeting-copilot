@@ -20,6 +20,8 @@ const api: MeetingCopilotApi = {
   saveOpenRouterApiKey: (key) => ipcRenderer.invoke(IpcChannel.saveOpenRouterApiKey, key),
   removeOpenRouterApiKey: () => ipcRenderer.invoke(IpcChannel.removeOpenRouterApiKey),
   openSettings: () => ipcRenderer.invoke(IpcChannel.openSettings),
+  renameSpeaker: (meetingId, label, name) =>
+    ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

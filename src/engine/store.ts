@@ -7,6 +7,7 @@ import type {
   MeetingStage,
   SearchHit,
   Segment,
+  Speaker,
   Summary
 } from './types'
 
@@ -118,6 +119,15 @@ const migrations: string[] = [
   CREATE TABLE secrets (
     name TEXT PRIMARY KEY,
     encrypted BLOB NOT NULL
+  );
+  `,
+  // Speaker renames (ticket 12): the name the User gave a Speaker label in one Meeting.
+  `
+  CREATE TABLE speaker_names (
+    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, label)
   );
   `
 ]
@@ -324,14 +334,42 @@ export class Store {
     this.db.prepare('UPDATE meetings SET summary_failure_reason = ? WHERE id = ?').run(reason, id)
   }
 
+  /** The Final Transcript, with each Speaker as the User named them in this Meeting. */
   getFinalTranscript(id: string): Segment[] {
     const rows = this.db
       .prepare(
-        `SELECT id, channel, speaker, start_ms, end_ms, text FROM segments
-         WHERE meeting_id = ? AND kind = 'final' ORDER BY start_ms, id`
+        `SELECT s.id, s.channel, COALESCE(n.name, s.speaker) AS speaker, s.start_ms, s.end_ms, s.text
+         FROM segments s
+         LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker
+         WHERE s.meeting_id = ? AND s.kind = 'final' ORDER BY s.start_ms, s.id`
       )
       .all(id)
     return (rows as unknown as SegmentRow[]).map(toSegment)
+  }
+
+  /** The Speakers of the Final Transcript, in order of first appearance. */
+  getSpeakers(id: string): Speaker[] {
+    return this.db
+      .prepare(
+        `SELECT s.speaker AS label, COALESCE(n.name, s.speaker) AS name
+         FROM segments s
+         LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker
+         WHERE s.meeting_id = ? AND s.kind = 'final' AND s.speaker IS NOT NULL
+         GROUP BY s.speaker
+         ORDER BY MIN(s.start_ms), MIN(s.id)`
+      )
+      .all(id) as unknown as Speaker[]
+  }
+
+  /** Names a Speaker in one Meeting; null gives it its label back. */
+  setSpeakerName(id: string, label: string, name: string | null): void {
+    if (name === null) {
+      this.db.prepare('DELETE FROM speaker_names WHERE meeting_id = ? AND label = ?').run(id, label)
+    } else {
+      this.db
+        .prepare('INSERT OR REPLACE INTO speaker_names (meeting_id, label, name) VALUES (?, ?, ?)')
+        .run(id, label, name)
+    }
   }
 
   /** Sets the title the User chose; later Summaries keep it instead of the generated one. */

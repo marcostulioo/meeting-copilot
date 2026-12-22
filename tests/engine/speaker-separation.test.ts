@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail } from '../../src/engine'
-import { emptySummary } from '../support/fake-llm-server'
+import { chatCompletion, emptySummary } from '../support/fake-llm-server'
 import {
   diarizationModels,
   fixturePath,
@@ -225,5 +225,127 @@ describe('the Speaker separation process', () => {
     await expect.poll(() => isRunning(pid)).toBe(false)
     expect(t.engine.getMeeting(meeting.id)).toBeUndefined()
     expect(t.llm.requests).toHaveLength(0)
+  })
+})
+
+describe('renaming Speakers', () => {
+  // Segments 1, 3 and 5 by one voice, 2 and 6 by another, 4 by nobody known.
+  const twoVoices: FakeDiarization = {
+    turns: [
+      turn(0, 4, 5),
+      turn(4, 8, 8),
+      turn(8, 12, 5),
+      turn(16, 20, 5),
+      turn(20, 24, 8)
+    ]
+  }
+
+  test('shows the new name on every Segment of that Speaker, in that Meeting only', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+    const other = await importSpeakers(t, 'planning-pt-br.m4a')
+    expect(meeting.speakers).toEqual([
+      { label: 'Speaker 1', name: 'Speaker 1' },
+      { label: 'Speaker 2', name: 'Speaker 2' }
+    ])
+
+    t.engine.renameSpeaker(meeting.id, 'Speaker 2', '  Ana ')
+
+    const renamed = t.engine.getMeeting(meeting.id)!
+    expect(renamed.speakers).toEqual([
+      { label: 'Speaker 1', name: 'Speaker 1' },
+      { label: 'Speaker 2', name: 'Ana' }
+    ])
+    expect(renamed.finalTranscript.map((s) => s.speaker)).toEqual([
+      'Speaker 1',
+      'Ana',
+      'Speaker 1',
+      null,
+      'Speaker 1',
+      'Ana'
+    ])
+    expect(t.engine.getMeeting(other.id)!.finalTranscript[1].speaker).toBe('Speaker 2')
+  })
+
+  test('two Speakers given the same name read as one person (e.g. when one voice was split in two)', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+
+    t.engine.renameSpeaker(meeting.id, 'Speaker 1', 'Bruno')
+    t.engine.renameSpeaker(meeting.id, 'Speaker 2', 'Bruno')
+
+    const speakers = new Set(t.engine.getMeeting(meeting.id)!.finalTranscript.map((s) => s.speaker))
+    expect(speakers).toEqual(new Set(['Bruno', null]))
+  })
+
+  test('a blank name gives the Speaker its label back', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+    t.engine.renameSpeaker(meeting.id, 'Speaker 1', 'Bruno')
+
+    t.engine.renameSpeaker(meeting.id, 'Speaker 1', '   ')
+
+    const detail = t.engine.getMeeting(meeting.id)!
+    expect(detail.speakers[0]).toEqual({ label: 'Speaker 1', name: 'Speaker 1' })
+    expect(detail.finalTranscript[0].speaker).toBe('Speaker 1')
+  })
+
+  test('refuses a Speaker the Meeting does not have, or an unknown Meeting', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+
+    expect(() => t!.engine.renameSpeaker(meeting.id, 'Speaker 3', 'Ana')).toThrow(
+      'This Meeting has no "Speaker 3"'
+    )
+    expect(() => t!.engine.renameSpeaker('no-such-meeting', 'Speaker 1', 'Ana')).toThrow(
+      'Meeting not found: no-such-meeting'
+    )
+  })
+
+  test('keeps the names when the engine restarts', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const { dataDir } = t
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+    t.engine.renameSpeaker(meeting.id, 'Speaker 1', 'Bruno')
+    await t.engine.close()
+
+    const reopened = await startTestEngine({ dataDir })
+    try {
+      expect(reopened.engine.getMeeting(meeting.id)!.speakers[0].name).toBe('Bruno')
+    } finally {
+      await reopened.dispose()
+    }
+  })
+
+  test('a regenerated Summary is written with the names, so Action Items name their owners', async () => {
+    t = await startTestEngine({ fakeTranscript: sixSegments, fakeDiarization: twoVoices })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+    t.engine.renameSpeaker(meeting.id, 'Speaker 2', 'Ana')
+    const engine = t
+    // Like a model would, the fake names as owner whoever said the second Segment.
+    engine.llm.answerWith((request) => {
+      const prompt = request.body.messages.map((m) => m.content).join('\n')
+      const [, owner] = /#\d+ \[00:00:04\] ([^:]+):/.exec(prompt)!
+      const segments = engine.engine.getMeeting(meeting.id)!.finalTranscript
+      return {
+        body: chatCompletion({
+          ...emptySummary(),
+          actionItems: [
+            { text: 'Fazer', owner, dueDate: null, evidenceSegmentIds: [segments[1].id] }
+          ]
+        })
+      }
+    })
+
+    await engine.engine.regenerateSummary(meeting.id)
+    await expect
+      .poll(() => engine.engine.getMeeting(meeting.id)!.summary?.actionItems[0]?.owner)
+      .toBe('Ana')
+
+    const prompt = engine.llm.requests.at(-1)!.body.messages.map((m) => m.content).join('\n')
+    const segments = engine.engine.getMeeting(meeting.id)!.finalTranscript
+    expect(prompt).toContain(`#${segments[0].id} [00:00:00] Speaker 1: Frase 1.`)
+    expect(prompt).toContain(`#${segments[1].id} [00:00:04] Ana: Frase 2.`)
+    expect(prompt).not.toContain('Speaker 2')
   })
 })

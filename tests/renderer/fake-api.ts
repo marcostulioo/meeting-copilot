@@ -32,6 +32,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
   private regenerateFailure: unknown
   private renameFailure: unknown
+  private speakerRenameFailure: unknown
   /** IDs of the Meetings the User asked to summarize again, in order. */
   readonly regenerateRequests: string[] = []
   /** When set, getMeeting waits for the test to release each answer. */
@@ -85,7 +86,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   importWillReturn(result: Partial<ImportResult>): void {
     this.nextImport = async () => {
       for (const meeting of result.imported ?? []) {
-        this.save({ ...meeting, finalTranscript: [], summary: null })
+        this.save({ ...meeting, finalTranscript: [], speakers: [], summary: null })
       }
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
     }
@@ -144,6 +145,11 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.nextFolder = folder
   }
 
+  /** Makes the next Speaker renames fail, as the engine refuses them. */
+  renameSpeakerWillThrow(error: unknown): void {
+    this.speakerRenameFailure = error
+  }
+
   /** Delivers an engine event to the window, as the main process forwards it. */
   emit(event: EngineEvent): void {
     for (const listener of this.listeners) listener(event)
@@ -167,7 +173,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async listMeetings(): Promise<Meeting[]> {
     return [...this.meetings.values()]
-      .map(({ finalTranscript: _, summary: __, ...meeting }) => meeting)
+      .map(({ finalTranscript: _, speakers: __, summary: ___, ...meeting }) => meeting)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
@@ -268,6 +274,22 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.openSettingsCount++
   }
 
+  /** Like the engine: the name replaces the Speaker's current one on its Segments; blank restores the label. */
+  async renameSpeaker(meetingId: string, label: string, name: string): Promise<void> {
+    if (this.speakerRenameFailure !== undefined) throw this.speakerRenameFailure
+    const meeting = this.meetings.get(meetingId)
+    const speaker = meeting?.speakers.find((s) => s.label === label)
+    if (!meeting || !speaker) throw new Error(`This Meeting has no "${label}"`)
+    const newName = name.trim() || label
+    this.save({
+      ...meeting,
+      speakers: meeting.speakers.map((s) => (s.label === label ? { label, name: newName } : s)),
+      finalTranscript: meeting.finalTranscript.map((segment) =>
+        segment.speaker === speaker.name ? { ...segment, speaker: newName } : segment
+      )
+    })
+  }
+
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {
     this.listeners.add(listener)
     this.subscriptionCount++
@@ -277,10 +299,15 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
 let count = 0
 
-/** A Meeting with sensible defaults; override what the test cares about. */
+/**
+ * A Meeting with sensible defaults; override what the test cares about. Unless given, its
+ * Speakers are the ones its Final Transcript names, unrenamed.
+ */
 export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail {
   count++
+  const named = (overrides.finalTranscript ?? []).flatMap((s) => (s.speaker ? [s.speaker] : []))
   return {
+    speakers: [...new Set(named)].map((label) => ({ label, name: label })),
     id: `meeting-${count}`,
     source: 'imported',
     stage: 'ready',
