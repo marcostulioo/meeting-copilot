@@ -116,7 +116,10 @@ export interface Summary {
  * "Others" of a live Meeting. Never "Me".
  */
 export interface Speaker {
-  /** The label Speaker separation gave it, e.g. "Speaker 2", or "Others". */
+  /**
+   * The label Speaker separation gave it, e.g. "Speaker 2", or "Others" for system audio whose
+   * voices it could not tell apart.
+   */
   label: string
   /** The name the User gave it in this Meeting, or the label until then. */
   name: string

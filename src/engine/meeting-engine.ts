@@ -144,9 +144,10 @@ export interface MeetingEngine {
   /**
    * Finishes a live Meeting from the audio saved so far, as `stopMeeting` would have: Final
    * Transcript per Channel, Speaker separation, audio deletion, Summary, title and auto-export.
-   * Works for an "interrupted" Meeting (Meeting Copilot quit while it was recording or being
-   * transcribed) and for a live Meeting whose Final Transcript failed (a retry). Resolves once
-   * the Meeting is transcribing. To discard an interrupted Meeting instead, delete it.
+   * Works for an "interrupted" Meeting (Meeting Copilot quit while it was recording, being
+   * transcribed or having its Speakers told apart, in which case it is not transcribed again)
+   * and for a live Meeting whose Final Transcript failed (a retry). Resolves once the Meeting is
+   * transcribing (or separating Speakers). To discard an interrupted Meeting instead, delete it.
    */
   finishMeeting(meetingId: string): Promise<void>
   /** Meetings, most recent first. */
@@ -227,6 +228,7 @@ export interface MeetingEngine {
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
 const CLOSED_MID_TRANSCRIPT = 'Meeting Copilot was closed before the Final Transcript finished'
+const CLOSED_MID_SEPARATION = 'Meeting Copilot was closed before its Speakers were told apart'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
@@ -247,11 +249,8 @@ const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
   system: { speaker: 'Others', rank: 1 }
 }
 
-/**
- * The User, known from the microphone Channel: never renamed. "Others" is: when its voices
- * could not be told apart, the User often still knows who it is (e.g. a one-on-one call).
- */
-const ME = liveChannels.microphone.speaker
+/** The Speaker of the microphone Channel: the User, who is never renamed. */
+const userSpeaker = liveChannels.microphone.speaker
 
 /** A new Meeting, as stored before any of its work is done. */
 const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
@@ -391,11 +390,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * The Meeting's Speakers the User can name: the voices Speaker separation told apart and
-   * "Others", with the names the User gave them. Never "Me".
+   * The Meeting's Speakers the User can name, with the names the User gave them: the voices
+   * Speaker separation told apart and "Others" (voices it could not tell apart, whom the User
+   * often still knows, e.g. in a one-on-one call). Never "Me".
    */
   const speakersOf = (id: string): Speaker[] =>
-    store.getSpeakers(id).filter((speaker) => speaker.label !== ME)
+    store.getSpeakers(id).filter((speaker) => speaker.label !== userSpeaker)
 
   const getMeeting = (id: string): MeetingDetail | undefined => {
     const meeting = store.getMeeting(id)
@@ -541,20 +541,40 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       failFinalTranscript(meetingId, error)
       return
     }
-    try {
-      // "Me" is known from its Channel: only the system audio's voices need telling apart.
-      const system = recorded.find((r) => r.channel === 'system')
-      if (diarizer && system && transcription.segments.some((s) => s.channel === 'system')) {
-        await separateSpeakers(meetingId, system.path, system.durationMs, diarizer, 'system')
-        if (isDeleted(meetingId)) return
-      }
-    } finally {
-      // The Final Transcript is stored: audio that could not be deleted must not stop the Meeting.
-      await deleteAudioOf(meetingId).catch((error: unknown) =>
-        console.error('Could not delete the audio of Meeting', meetingId, error)
+    await separateLiveSpeakersAndSummarize(meetingId, recorded)
+  }
+
+  /**
+   * Once a live Meeting's Final Transcript is stored: tells the voices on its system audio apart,
+   * then deletes the audio and summarizes. Closing the engine in the middle of the separation
+   * leaves the Meeting interrupted with its audio, so finishing it picks up from here.
+   */
+  async function separateLiveSpeakersAndSummarize(
+    meetingId: string,
+    recorded: RecordedChannel[]
+  ): Promise<void> {
+    const transcript = store.getFinalTranscript(meetingId)
+    // "Me" is known from its Channel: only the system audio's voices need telling apart.
+    const system = recorded.find((r) => r.channel === 'system')
+    if (diarizer && system && transcript.some((s) => s.channel === 'system')) {
+      const separated = await separateSpeakers(
+        meetingId,
+        system.path,
+        system.durationMs,
+        diarizer,
+        'system'
       )
+      if (isDeleted(meetingId)) return
+      if (!separated) {
+        moveToStage(meetingId, 'interrupted', CLOSED_MID_SEPARATION)
+        return
+      }
     }
-    await summarizeOrFinish(meetingId, transcription.segments.length)
+    // Audio that could not be deleted must not stop the Meeting.
+    await deleteAudioOf(meetingId).catch((error: unknown) =>
+      console.error('Could not delete the audio of Meeting', meetingId, error)
+    )
+    await summarizeOrFinish(meetingId, transcript.length)
   }
 
   const recordingOf = (meetingId: string): LiveRecording => {
@@ -564,9 +584,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * Labels the Final Transcript's Segments from `channel` (null for an imported Meeting, which
-   * has none) with the voices told apart in its audio. On failure or after the time budget, the
-   * Segments keep the Speaker they had (none, or "Others"): the Meeting goes on.
+   * Labels the Final Transcript's Segments from `channel` with the voices told apart in its
+   * audio; imported Segments have no Channel, so null labels them all. On failure or after the
+   * time budget, the Segments keep the Speaker they had (none, or "Others"): the Meeting goes on.
+   * Resolves false when closing the engine cut the separation short, true otherwise.
    */
   async function separateSpeakers(
     meetingId: string,
@@ -574,8 +595,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     audioDurationMs: number,
     diarizer: Diarizer,
     channel: Channel | null
-  ): Promise<void> {
-    moveToStage(meetingId, 'separating-speakers')
+  ): Promise<boolean> {
+    // A Meeting finished after an interruption is already there.
+    if (store.getMeeting(meetingId)?.stage !== 'separating-speakers') {
+      moveToStage(meetingId, 'separating-speakers')
+    }
     const deleted = new AbortController()
     separations.set(meetingId, deleted)
     try {
@@ -583,12 +607,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         timeBudgetMs: options.diarization?.timeBudgetMs ?? defaultTimeBudgetMs(audioDurationMs),
         signal: AbortSignal.any([closing.signal, deleted.signal])
       })
-      if (isDeleted(meetingId)) return
+      if (isDeleted(meetingId)) return true
       const segments = store.getFinalTranscript(meetingId).filter((s) => s.channel === channel)
       store.setSpeakers(meetingId, labelSegments(segments, turns))
+      return true
     } catch (error) {
-      if (isDeleted(meetingId)) return
-      console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
+      if (closed) return false
+      if (!isDeleted(meetingId)) {
+        console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
+      }
+      return true
     } finally {
       separations.delete(meetingId)
     }
@@ -625,8 +653,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     await summarizeOrFinish(meetingId, transcription.segments.length)
   }
 
-  /** Reads back the audio a live Meeting left on disk and finishes it as if it had stopped. */
-  async function finishFromSavedAudio(meetingId: string): Promise<void> {
+  /**
+   * Reads back the audio a live Meeting left on disk and finishes it as if it had stopped. One
+   * whose Final Transcript is already stored (interrupted while its Speakers were told apart)
+   * is not transcribed again.
+   */
+  async function finishFromSavedAudio(meetingId: string, transcribed: boolean): Promise<void> {
     let recorded: RecordedChannel[]
     try {
       const channels = await Promise.all(
@@ -638,7 +670,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return
     }
     store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
-    await finishLiveMeeting(meetingId, recorded)
+    if (transcribed) await separateLiveSpeakersAndSummarize(meetingId, recorded)
+    else await finishLiveMeeting(meetingId, recorded)
   }
 
   /**
@@ -653,6 +686,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     for (const meeting of store.listMeetings()) {
       if (meeting.stage === 'recording') {
         interrupt(meeting.id, 'Meeting Copilot quit while this Meeting was recording')
+      } else if (
+        meeting.stage === 'separating-speakers' &&
+        existsSync(channelAudioPath(meeting.id, 'system'))
+      ) {
+        // A live one keeps the audio its Speaker separation needs, to be finished later.
+        interrupt(meeting.id, 'Meeting Copilot quit before its Speakers were told apart')
       } else if (WORKING_STAGES.includes(meeting.stage)) {
         if (store.getFinalTranscript(meeting.id).length > 0) {
           store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
@@ -762,8 +801,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
             `finished (this one is ${meeting.stage})`
         )
       }
-      moveToStage(meetingId, 'transcribing')
-      track(finishFromSavedAudio(meetingId))
+      const transcribed = store.getFinalTranscript(meetingId).length > 0
+      moveToStage(meetingId, transcribed ? 'separating-speakers' : 'transcribing')
+      track(finishFromSavedAudio(meetingId, transcribed))
     },
 
     listMeetings: () => store.listMeetings(),

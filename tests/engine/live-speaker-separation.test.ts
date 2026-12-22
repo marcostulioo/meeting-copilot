@@ -11,6 +11,7 @@ import {
   type FakeDiarization,
   type TestEngine
 } from '../support/engine'
+import { chatCompletion, emptySummary } from '../support/fake-llm-server'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
 import { appendBothInFrames, concat, decodeToPcm, tone, zeros } from '../support/pcm'
 
@@ -272,28 +273,22 @@ describe('stopping the separation of a live Meeting', () => {
     expect(t.llm.requests).toHaveLength(0)
   })
 
-  test('closing the engine kills the separation process; the Meeting keeps "Others" and no audio', async () => {
+  test('closing the engine kills the separation process and leaves the Meeting interrupted, with its audio', async () => {
     t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { hang: true } })
     const meeting = await stopWhileSeparating(t)
 
     await t.engine.close()
 
     await expect.poll(() => isRunning(meeting.pid)).toBe(false)
-    expect(await audioFilesOf(t, meeting.id)).toEqual([])
-    const reopened = await startWithFakeWhisperServer(twoChannels, { dataDir: t.dataDir })
-    try {
-      const detail = reopened.engine.getMeeting(meeting.id)!
-      expect(detail.stage).toBe('ready')
-      expect(detail.finalTranscript.map((s) => s.speaker)).toEqual([
-        'Others',
-        'Me',
-        'Others',
-        'Others',
-        'Others'
-      ])
-    } finally {
-      await reopened.dispose()
-    }
+    expect(await t.waitForStage(meeting.id, 'interrupted')).toMatchObject({
+      reason: 'Meeting Copilot was closed before its Speakers were told apart'
+    })
+    // Kept for finishing the separation at the next launch.
+    expect(await audioFilesOf(t, meeting.id)).toEqual([
+      `${meeting.id}.microphone.wav`,
+      `${meeting.id}.system.wav`
+    ])
+    expect(t.llm.requests).toHaveLength(0)
   })
 })
 
@@ -334,25 +329,65 @@ describe('a live Meeting recovered after Meeting Copilot quit', () => {
     }
   })
 
-  test('quit while telling voices apart, is ready with "Others" and a Summary to generate again', async () => {
+  test('quit while telling voices apart, is interrupted and finished by separating them, without transcribing again', async () => {
     t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { hang: true } })
     const meeting = await stopWhileSeparating(t)
 
-    // The next launch, while the first engine never got to finish (as after a crash).
+    // The next launch, while the first engine never got to finish (as after a crash). Its
+    // whisper-server would transcribe differently, so a second transcription would show.
+    const next = await startWithFakeWhisperServer(
+      { inference: transcriptAnswer([{ start: 0, end: 1, text: 'Outra transcrição.' }]) },
+      {
+        dataDir: t.dataDir,
+        fakeDiarization: { turns: [turn(0, 2, 5), turn(2, 4, 3), turn(4, 8, 5)] }
+      }
+    )
+    try {
+      expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+        stage: 'interrupted',
+        failureReason: 'Meeting Copilot quit before its Speakers were told apart'
+      })
+      expect(await audioFilesOf(next, meeting.id)).toHaveLength(2)
+
+      await next.engine.finishMeeting(meeting.id)
+      await next.waitForStage(meeting.id, 'ready')
+
+      expect(stagesOf(next.events, meeting.id)).toEqual([
+        'separating-speakers',
+        'summarizing',
+        'ready'
+      ])
+      expect(spokenBy(next.engine.getMeeting(meeting.id)!)).toEqual([
+        ['Oi, tudo bem?', 'Speaker 1'],
+        ['Bom dia.', 'Me'],
+        ['Tudo ótimo.', 'Speaker 2'],
+        ['Vamos começar.', 'Speaker 1'],
+        ['Pode ser.', 'Speaker 1']
+      ])
+      expect(await audioFilesOf(next, meeting.id)).toEqual([])
+      expect(next.engine.getMeeting(meeting.id)!.summary).not.toBeNull()
+    } finally {
+      await next.dispose()
+    }
+  })
+
+  test('quit while being summarized, after its audio was deleted, is ready with a Summary to generate again', async () => {
+    t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { turns: [] } })
+    t.llm.answerWith(() => ({ body: chatCompletion(emptySummary()), delayMs: 60_000 }))
+    const meeting = await t.engine.startMeeting()
+    appendBothInFrames(t.engine, meeting.id, {
+      microphone: tone(MICROPHONE_MS),
+      system: tone(SYSTEM_MS)
+    })
+    await t.engine.stopMeeting(meeting.id)
+    await t.waitForStage(meeting.id, 'summarizing')
+
     const next = await startWithFakeWhisperServer(twoChannels, { dataDir: t.dataDir })
     try {
       expect(next.engine.getMeeting(meeting.id)).toMatchObject({
         stage: 'ready',
         summaryFailureReason: 'Meeting Copilot quit before the Summary finished'
       })
-      expect(next.engine.getMeeting(meeting.id)!.speakers).toEqual([
-        { label: 'Others', name: 'Others' }
-      ])
-      // Nothing will tell those voices apart any more: the recording is not kept for it.
-      expect(await audioFilesOf(next, meeting.id)).toEqual([])
-      await next.engine.regenerateSummary(meeting.id)
-      await next.waitForStage(meeting.id, 'ready')
-      expect(next.engine.getMeeting(meeting.id)!.summaryFailureReason).toBeNull()
     } finally {
       await next.dispose()
     }
