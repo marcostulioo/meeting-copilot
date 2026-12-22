@@ -221,6 +221,52 @@ describe('what the engine sends to the summary provider', () => {
   })
 })
 
+describe('the summary language', () => {
+  const instructions = (engine: TestEngine): string =>
+    engine.llm.requests
+      .at(-1)!
+      .body.messages.map((m) => m.content)
+      .join('\n')
+
+  test("by default the Summary is written in the Meeting's main language", async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+
+    await importUntilReady(t)
+
+    expect(instructions(t)).toContain(
+      "Write the title and every item in the meeting's main language."
+    )
+  })
+
+  test('a fixed language in Settings is asked for whatever the Meeting language', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    t.engine.updateSettings({ summaryLanguage: 'English' })
+    t.llm.answerWith(() => ({
+      body: chatCompletion({ ...emptySummary(), title: 'Release planning' })
+    }))
+
+    const meeting = await importUntilReady(t)
+
+    expect(instructions(t)).toContain(
+      'Write the title and every item in english, whatever language the meeting was held in.'
+    )
+    expect(instructions(t)).not.toContain("in the meeting's main language")
+    // The main language is still the one spoken in the Meeting.
+    expect(meeting).toMatchObject({ title: 'Release planning', mainLanguage: 'portuguese' })
+  })
+
+  test('going back to the Meeting language applies to the next Summary', async () => {
+    t = await startTestEngine({ fakeTranscript: planningTranscript })
+    t.engine.updateSettings({ summaryLanguage: 'english' })
+    const meeting = await importUntilReady(t)
+
+    t.engine.updateSettings({ summaryLanguage: null })
+    await summarizeAgain(t, meeting.id)
+
+    expect(instructions(t)).toContain("in the meeting's main language")
+  })
+})
+
 describe('when the Summary cannot be generated', () => {
   /** Imports the fixture and returns the ready Meeting, checking it kept its Final Transcript. */
   async function importExpectingSummaryFailure(engine: TestEngine): Promise<MeetingDetail> {

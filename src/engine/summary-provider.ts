@@ -10,6 +10,8 @@ export interface SummaryProviderConfig {
   apiKey?: string
   /** How long to wait for the provider's answer. Default: 2 minutes. */
   timeoutMs?: number
+  /** The language to write the Summary in (e.g. "portuguese"); default: the Meeting's main language. */
+  language?: string | null
 }
 
 export interface SummaryResult extends GeneratedSummary {
@@ -53,8 +55,12 @@ Extract only what the transcript supports:
 - openQuestions: questions raised and left unanswered.
 Every item lists in evidenceSegmentIds the ids of the Segments that support it (at least one; only ids that appear in the transcript).
 Return empty lists when there were no decisions, action items or open questions; never invent them.
-Also give a short title for the meeting and its main language as a lowercase English name (e.g. "portuguese").
-Write the title and every item in the meeting's main language.`
+Also give a short title for the meeting and its main language as a lowercase English name (e.g. "portuguese").`
+
+const languageInstruction = (language: string | null | undefined): string =>
+  language
+    ? `Write the title and every item in ${language}, whatever language the meeting was held in.`
+    : "Write the title and every item in the meeting's main language."
 
 const timestamp = (ms: number): string => {
   const total = Math.floor(ms / 1000)
@@ -113,15 +119,16 @@ export class ChatCompletionsSummaryProvider implements SummaryProvider {
       )
     }
     if (this.name === 'openrouter' && !apiKey) {
-      throw new Error(
-        'No OpenRouter API key: add it in Settings and generate the Summary again'
-      )
+      throw new Error('No OpenRouter API key: add it in Settings and generate the Summary again')
     }
 
     const body = {
       model,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        {
+          role: 'system',
+          content: `${SYSTEM_PROMPT}\n${languageInstruction(this.config.language)}`
+        },
         { role: 'user', content: `Transcript:\n${transcriptForPrompt(segments)}` }
       ],
       temperature: 0,

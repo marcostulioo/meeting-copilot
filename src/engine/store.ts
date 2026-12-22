@@ -420,8 +420,7 @@ export class Store {
   /** The encrypted bytes of a secret; the store never sees it in plain text. */
   getSecret(name: string): Uint8Array | undefined {
     const row = this.db.prepare('SELECT encrypted FROM secrets WHERE name = ?').get(name) as
-      | { encrypted: Uint8Array }
-      | undefined
+      { encrypted: Uint8Array } | undefined
     return row?.encrypted
   }
 

@@ -63,7 +63,10 @@ describe('changing Settings', () => {
     [{ openRouterModel: '   ' }, 'The OpenRouter model cannot be blank'],
     [{ ollamaModel: '' }, 'The Ollama model cannot be blank'],
     [{ ollamaBaseUrl: 'not a url' }, 'The Ollama base URL is not a valid http(s) URL: not a url'],
-    [{ ollamaBaseUrl: 'ftp://localhost/v1' }, 'The Ollama base URL is not a valid http(s) URL: ftp://localhost/v1'],
+    [
+      { ollamaBaseUrl: 'ftp://localhost/v1' },
+      'The Ollama base URL is not a valid http(s) URL: ftp://localhost/v1'
+    ],
     [
       { ollamaBaseUrl: 'https://llm.example.com/v1' },
       'The Ollama base URL must point at this Mac (localhost), so transcript text stays here: llm.example.com'
@@ -72,7 +75,10 @@ describe('changing Settings', () => {
       { ollamaBaseUrl: 'http://127.example.com/v1' },
       'The Ollama base URL must point at this Mac (localhost), so transcript text stays here: 127.example.com'
     ],
-    [{ summaryLanguage: '  ' }, 'The summary language cannot be blank; use null for the Meeting language'],
+    [
+      { summaryLanguage: '  ' },
+      'The summary language cannot be blank; use null for the Meeting language'
+    ],
     [{ summaryLanguage: 42 }, 'The summary language must be text or null'],
     [{ openRouterModel: 7 }, 'The OpenRouter model cannot be blank'],
     [{ theme: 'dark' }, 'Unknown Setting: theme']
@@ -89,7 +95,11 @@ describe('changing Settings', () => {
   test('accepts any address on this Mac for Ollama', async () => {
     t = await startTestEngine()
 
-    for (const url of ['http://127.0.0.1:11434/v1', 'http://[::1]:11434/v1', 'http://localhost:8080']) {
+    for (const url of [
+      'http://127.0.0.1:11434/v1',
+      'http://[::1]:11434/v1',
+      'http://localhost:8080'
+    ]) {
       expect(t.engine.updateSettings({ ollamaBaseUrl: url }).ollamaBaseUrl).toBe(url)
     }
   })

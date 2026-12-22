@@ -209,16 +209,21 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** The provider the current Settings point at, built for each Summary so changes apply at once. */
   function currentSummaryConfig(): SummaryProviderConfig {
     const settings = getSettings()
-    const { timeoutMs } = summaryOptions
+    const request = { timeoutMs: summaryOptions.timeoutMs, language: settings.summaryLanguage }
     if (settings.summaryProvider === 'ollama') {
-      return { provider: 'ollama', baseUrl: settings.ollamaBaseUrl, model: settings.ollamaModel, timeoutMs }
+      return {
+        provider: 'ollama',
+        baseUrl: settings.ollamaBaseUrl,
+        model: settings.ollamaModel,
+        ...request
+      }
     }
     return {
       provider: 'openrouter',
       baseUrl: summaryOptions.openRouterBaseUrl ?? OPENROUTER_BASE_URL,
       model: settings.openRouterModel,
       apiKey: summaryOptions.environmentApiKey || undefined,
-      timeoutMs
+      ...request
     }
   }
 
