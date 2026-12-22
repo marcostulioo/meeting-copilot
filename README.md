@@ -24,7 +24,9 @@ More screenshots and GIFs will come with live recording.
 | **Whisper large-v3-turbo (q5_0) + Silero VAD** | Multilingual (Portuguese with English mixed in) and fast on the M-series GPU. The 5-bit quantized build was picked over the f16 one by measurement (see [Decisions](#decisions-and-learnings)); VAD skips silence. |
 | **SQLite via `node:sqlite`** | Built into Node and Electron, so no native addon to rebuild per Electron version (see [Decisions](#decisions-and-learnings)). |
 | **`afconvert`** | Ships with macOS and decodes mp3/m4a/wav to the 16 kHz mono WAV Whisper wants, so there is no ffmpeg dependency. |
-| **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. |
+| **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. Two projects: engine tests in Node, renderer tests in jsdom. |
+| **Testing Library + jsdom** | Renderer tests check what the User sees and does, against a fake preload API. jsdom over happy-dom because it follows the DOM spec more closely and is what Testing Library is built and documented against; the speed difference does not matter at this size. |
+| **`@vitest/coverage-v8`** | Coverage from V8's built-in counters, with no instrumentation step, enforced as a gate per area. |
 
 ## Architecture
 
@@ -72,7 +74,7 @@ src/
   renderer/   React history window
   shared/     IPC contract and model list shared across layers
 scripts/      setup-models.mts
-tests/        Engine integration tests and audio fixtures
+tests/        Engine integration tests, renderer component tests, fixtures and test support
 ```
 
 The domain vocabulary (Meeting, Segment, Channel, Speaker, Final Transcript…) is defined in [`GLOSSARY.md`](GLOSSARY.md); architectural decisions live in [`docs/adr/`](docs/adr/).
@@ -125,11 +127,24 @@ The app stores its data (SQLite database, models) in `~/Library/Application Supp
 ## Tests
 
 ```bash
-npm test            # run once
-npm run test:watch  # watch mode
+npm test               # run once (the fast loop for TDD)
+npm run test:watch     # watch mode
+npm run test:coverage  # run once with coverage; fails below the thresholds
 ```
 
-Tests drive the Meeting engine through its public interface only: real `whisper-server`, real SQLite in a temp folder, and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Failure cases that need no model (undecodable file, missing model, missing `whisper-server`) always run.
+The suite is split into two [Vitest projects](https://vitest.dev/guide/projects):
+
+- **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. These failure cases, like the undecodable file and the missing model, need no model and always run.
+- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback and live stage updates pushed by the engine.
+
+**Coverage gate.** `npm run test:coverage` fails when coverage drops below these thresholds (set in `vitest.config.mts`, never lowered to land a change):
+
+| Area | Lines / statements / functions | Branches |
+| --- | --- | --- |
+| Meeting engine (`src/engine`) | ≥ 90% | ≥ 80% |
+| Renderer (`src/renderer`) | ≥ 80% | ≥ 80% |
+
+The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
 
 ## Decisions and learnings
 
@@ -141,6 +156,8 @@ Tests drive the Meeting engine through its public interface only: real `whisper-
 - **The engine reports whisper-server's lifecycle as events** (`transcriber-started`, `transcriber-stopped` with `idle` / `crashed` / `closed`). They are not in the original event list of the spec, but they make ADR 0002's "only lives while needed" guarantee observable through the public interface, so tests verify it without reaching into internals, and the memory benchmark can use them later.
 - **Imported Meetings have no Channel and no Speaker.** Speaker separation comes later; until then the labels stay honest about what is known.
 - **One test seam.** Tests never reach into the store or the sidecar; they import files and observe events and queries, so the internals can be refactored freely.
+- **A fake whisper-server process instead of mocking the transcriber.** The engine's own seam stays the only one; the double sits at the process boundary, and the file passed as `--model` tells it how to answer, so each test sets up its own behavior without environment variables.
+- **Coverage gate per area, not global.** A global number would let well-covered engine code hide an untested window. Some engine branches stay uncovered on purpose because the public interface cannot reach them (for example, WAV header checks that only fail if `afconvert` writes a broken file).
 
 **Next:** live recording from the menu bar, the Provisional Transcript window, Summaries via OpenRouter, search, export and Speaker separation (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
 
