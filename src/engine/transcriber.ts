@@ -48,19 +48,58 @@ export class WhisperServerTranscriber implements Transcriber {
     if (result.error) throw new Error(`whisper-server could not transcribe: ${result.error}`)
     return {
       language: result.language ?? null,
-      segments: (result.segments ?? [])
-        .map((s) => ({
-          startMs: Math.round(s.start * 1000),
-          endMs: Math.round(s.end * 1000),
-          text: s.text.trim()
-        }))
-        .filter((s) => s.text.length > 0)
+      segments: toSegments(result.segments ?? [])
     }
   }
 
   close(): Promise<void> {
     return this.sidecar.close()
   }
+}
+
+/**
+ * Turns whisper-server's segments into trimmed Segments with times in milliseconds, dropping
+ * blank ones.
+ *
+ * whisper writes every word with its leading space, so a segment that starts without one
+ * finishes the previous segment's last word ("pipel" + "ine quebrou."). Only that fragment
+ * moves back to the previous Segment, so the boundary falls between two words; merging whole
+ * segments instead would make Segments longer and coarser for Speaker separation, which labels
+ * each Segment by its time range. A segment left with nothing but the fragment is dropped and
+ * its end time goes to the Segment that took it.
+ */
+function toSegments(raw: { start: number; end: number; text: string }[]): TranscribedSegment[] {
+  const segments: TranscribedSegment[] = []
+  let previousText = ''
+  for (const { start, end, text } of raw) {
+    const last = segments.at(-1)
+    const fragment = /^\S+/.exec(text)?.[0]
+    const joined =
+      last !== undefined && fragment !== undefined && continuesWord(previousText, fragment)
+    if (joined) last.text += fragment
+    previousText = text
+
+    const rest = (joined ? text.slice(fragment.length) : text).trim()
+    const endMs = Math.round(end * 1000)
+    if (rest.length > 0) segments.push({ startMs: Math.round(start * 1000), endMs, text: rest })
+    else if (joined) last.endMs = Math.max(last.endMs, endMs)
+  }
+  return segments
+}
+
+/** A character of a script written without spaces between words (Chinese, Japanese, Thai…). */
+const UNSPACED =
+  '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Tibetan}]'
+const ENDS_IN_SPACED_WORD = new RegExp(`(?!${UNSPACED})\\S$`, 'u')
+const HAS_UNSPACED = new RegExp(UNSPACED, 'u')
+
+/**
+ * Whether `fragment`, at the start of a segment, finishes the word `previousText` ends with.
+ * In scripts without spaces between words a missing space means nothing, so their segments
+ * are never joined.
+ */
+function continuesWord(previousText: string, fragment: string): boolean {
+  return ENDS_IN_SPACED_WORD.test(previousText) && !HAS_UNSPACED.test(fragment)
 }
 
 /**

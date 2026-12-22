@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { fixturePath, type TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer as startEngine } from '../support/fake-whisper'
-import { appendInFrames, tone } from '../support/pcm'
+import { appendBothInFrames, appendInFrames, tone } from '../support/pcm'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -120,5 +120,131 @@ describe('closing the engine while whisper-server is starting', () => {
     expect(await engine.waitForStage(meeting.id, 'interrupted')).toMatchObject({
       reason: 'Meeting Copilot was closed before the Final Transcript finished'
     })
+  })
+})
+
+/** Imports a file whose transcript is `segments` and returns its Final Transcript. */
+async function importTranscribedAs(
+  segments: { start: number; end: number; text: string }[]
+): Promise<{ startMs: number; endMs: number; text: string }[]> {
+  const engine = await startWithFakeWhisperServer({
+    inference: { body: { language: 'portuguese', segments } }
+  })
+  const meeting = await engine.engine.importFile(fixturePath('planning-pt-br.m4a'))
+  await engine.waitForStage(meeting.id, 'ready')
+  return engine.engine
+    .getMeeting(meeting.id)!
+    .finalTranscript.map(({ startMs, endMs, text }) => ({ startMs, endMs, text }))
+}
+
+// whisper-server sometimes ends a segment in the middle of a word: the next segment then
+// starts without the space that begins every new word.
+describe('words whisper-server splits across segments', () => {
+  test('joins the rest of the word to the Segment it started in', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 8.57, end: 13.65, text: ' Isso. O build leva 25 minutos, e o pipel' },
+        { start: 13.65, end: 17.06, text: 'ino de C falha duas vezes por dia.' }
+      ])
+    ).toEqual([
+      { startMs: 8570, endMs: 13650, text: 'Isso. O build leva 25 minutos, e o pipelino' },
+      { startMs: 13650, endMs: 17060, text: 'de C falha duas vezes por dia.' }
+    ])
+  })
+
+  test('absorbs a segment that only finishes a word, extending the Segment to its end', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 27.54, end: 31.53, text: ' por 10 problemas de rede e deploy coorden' },
+        { start: 31.53, end: 32.05, text: 'ado.' },
+        { start: 32.05, end: 37.06, text: ' Eu concordo com o Zeca.' }
+      ])
+    ).toEqual([
+      { startMs: 27540, endMs: 32050, text: 'por 10 problemas de rede e deploy coordenado.' },
+      { startMs: 32050, endMs: 37060, text: 'Eu concordo com o Zeca.' }
+    ])
+  })
+
+  test('keeps segments apart in scripts written without spaces between words', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 0, end: 2, text: '大家好。' },
+        { start: 2, end: 4, text: '今天讨论架构。' },
+        { start: 4, end: 6, text: 'では、始めましょう。' }
+      ])
+    ).toEqual([
+      { startMs: 0, endMs: 2000, text: '大家好。' },
+      { startMs: 2000, endMs: 4000, text: '今天讨论架构。' },
+      { startMs: 4000, endMs: 6000, text: 'では、始めましょう。' }
+    ])
+  })
+
+  test('joins punctuation and the rest of a hyphenated word, across several segments', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 92.64, end: 96.46, text: ' Consegue trazer na próxima segunda-' },
+        { start: 96.46, end: 97.18, text: 'feira?' },
+        { start: 97.86, end: 101.23, text: ' Trago a lista com os testes fla' },
+        { start: 101.23, end: 101.5, text: 'que' },
+        { start: 101.5, end: 101.71, text: '.' }
+      ])
+    ).toEqual([
+      { startMs: 92640, endMs: 97180, text: 'Consegue trazer na próxima segunda-feira?' },
+      { startMs: 97860, endMs: 101710, text: 'Trago a lista com os testes flaque.' }
+    ])
+  })
+
+  test('keeps a first segment that starts without a space, and one after a blank segment', async () => {
+    expect(
+      await importTranscribedAs([
+        { start: 0, end: 1, text: 'Bom dia.' },
+        { start: 1, end: 2, text: ' ' },
+        { start: 2, end: 3, text: 'Vamos lá.' }
+      ])
+    ).toEqual([
+      { startMs: 0, endMs: 1000, text: 'Bom dia.' },
+      { startMs: 2000, endMs: 3000, text: 'Vamos lá.' }
+    ])
+  })
+})
+
+describe('a live Meeting whose Channel transcripts split words', () => {
+  test("joins words within each Channel's transcript, never across Channels", async () => {
+    t = await startEngine({
+      inferenceByDurationMs: {
+        // The microphone Channel records 3 s, the system audio 4 s.
+        3_000: {
+          body: {
+            segments: [
+              { start: 0.2, end: 1.0, text: ' O pipel' },
+              { start: 1.0, end: 1.5, text: 'ine quebrou.' }
+            ]
+          }
+        },
+        4_000: {
+          body: {
+            segments: [
+              { start: 1.6, end: 2.4, text: 'ine de novo?' },
+              { start: 2.4, end: 3.5, text: ' Vou ver o deploy' }
+            ]
+          }
+        }
+      }
+    })
+    const meeting = await t.engine.startMeeting()
+    appendBothInFrames(t.engine, meeting.id, { microphone: tone(3_000), system: tone(4_000) })
+    await t.engine.stopMeeting(meeting.id)
+    await t.waitForStage(meeting.id, 'ready')
+
+    expect(
+      t.engine
+        .getMeeting(meeting.id)
+        ?.finalTranscript.map((s) => [s.startMs, s.endMs, s.speaker, s.text])
+    ).toEqual([
+      [200, 1_000, 'Me', 'O pipeline'],
+      [1_000, 1_500, 'Me', 'quebrou.'],
+      [1_600, 2_400, 'Others', 'ine de novo?'],
+      [2_400, 3_500, 'Others', 'Vou ver o deploy']
+    ])
   })
 })
