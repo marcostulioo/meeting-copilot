@@ -2,7 +2,9 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { EngineEvent } from '../../src/engine'
-import type { TestEngine } from '../support/engine'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { startTestEngine, type TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
 import { appendInFrames, concat, decodeToPcm, tone, zeros } from '../support/pcm'
 
@@ -182,5 +184,80 @@ describe('a live Meeting', () => {
       expect(detail?.durationMs).toBe(3_000)
       expect(detail?.finalTranscript.map((s) => [s.speaker, s.text])).toEqual([['Me', 'Alguém me ouve?']])
     })
+  })
+
+  test('with no audio at all reaches ready with an empty Final Transcript and no Summary', async () => {
+    t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+    const meeting = await t.engine.startMeeting()
+
+    await t.engine.stopMeeting(meeting.id)
+    await t.waitForStage(meeting.id, 'ready')
+
+    expect(stagesOf(t.events, meeting.id)).toEqual(['recording', 'transcribing', 'ready'])
+    expect(t.engine.getMeeting(meeting.id)).toMatchObject({ durationMs: 0, finalTranscript: [], summary: null })
+  })
+
+  describe('commands that do not fit the Meeting', () => {
+    test('refuses a second live Meeting while one is recording, and allows one after stopping', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const first = await t.engine.startMeeting()
+
+      await expect(t.engine.startMeeting()).rejects.toThrow(/already being recorded/)
+
+      await t.engine.stopMeeting(first.id)
+      const second = await t.engine.startMeeting()
+      expect(second.id).not.toBe(first.id)
+    })
+
+    test('refuses audio and stop for a Meeting that is not recording', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+      await t.engine.stopMeeting(meeting.id)
+
+      expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(/No Meeting is recording/)
+      expect(() => t!.engine.appendAudio('unknown', 'system', tone(100))).toThrow(/No Meeting is recording/)
+      await expect(t.engine.stopMeeting(meeting.id)).rejects.toThrow(/No Meeting is recording/)
+    })
+
+    test('refuses live commands once the engine is closed', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      await t.engine.close()
+
+      await expect(t.engine.startMeeting()).rejects.toThrow(/engine has been closed/)
+      expect(() => t!.engine.appendAudio('any', 'microphone', tone(100))).toThrow(/engine has been closed/)
+      await expect(t.engine.stopMeeting('any')).rejects.toThrow(/engine has been closed/)
+    })
+  })
+
+  test('deleted while recording stops recording and removes its audio', async () => {
+    t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+    const meeting = await t.engine.startMeeting()
+    appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
+
+    await t.engine.deleteMeeting(meeting.id)
+
+    expect(t.engine.listMeetings()).toEqual([])
+    expect(await audioFilesOf(t, meeting.id)).toEqual([])
+    expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(/No Meeting is recording/)
+    // The recording slot is free again.
+    await expect(t.engine.startMeeting()).resolves.toMatchObject({ stage: 'recording' })
+  })
+
+  test('still recording when the engine closes stays recording, with its audio, for a later recovery', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    try {
+      const before = await startTestEngine({ dataDir })
+      const meeting = await before.engine.startMeeting()
+      const audio = tone(1_500)
+      appendInFrames(before.engine, meeting.id, 'system', audio)
+      await before.dispose()
+
+      t = await startTestEngine({ dataDir })
+      expect(t.engine.getMeeting(meeting.id)).toMatchObject({ source: 'live', stage: 'recording' })
+      expect(await audioFilesOf(t, meeting.id)).toEqual([`${meeting.id}.system.wav`])
+      expect(await decodeToPcm(join(dataDir, 'audio', `${meeting.id}.system.wav`))).toEqual(audio)
+    } finally {
+      await rm(dataDir, { recursive: true, force: true })
+    }
   })
 })
