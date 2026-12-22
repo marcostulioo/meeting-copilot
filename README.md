@@ -4,7 +4,7 @@ A local-first, bot-free meeting assistant for macOS. It captures your meetings o
 
 Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
 
-> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. You can also search every Meeting's title and transcript, export a Meeting to Markdown (by hand or automatically to a folder such as an Obsidian vault after each Summary), copy its Summary or transcript, and delete a Meeting with everything produced from it. Live recording, the floating transcript window and Speaker separation are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
+> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. You can also search every Meeting's title and transcript, export a Meeting to Markdown (by hand or automatically to a folder such as an Obsidian vault after each Summary), copy its Summary or transcript, and delete a Meeting with everything produced from it. The engine can already record a live Meeting from microphone and system audio frames (Speakers "Me" and "Others"), and the history window shows it; the capture itself and the menu bar that start it, the floating transcript window and Speaker separation are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
 
 ## Demo
 
@@ -85,6 +85,7 @@ flowchart LR
     subgraph Engine["Meeting engine (no Electron)"]
       ME[Meeting engine API]
       DEC[Audio decoder<br/>afconvert]
+      REC[Live recording<br/>one WAV per Channel]
       TR[Transcriber]
       SC[whisper-server sidecar<br/>lifecycle]
       ST[(SQLite store<br/>node:sqlite)]
@@ -98,9 +99,11 @@ flowchart LR
   OL[(Ollama<br/>offline mode)]
 
   HW -- "preload: list / get / search / delete / import /<br/>rename / regenerate Summary / export / copy /<br/>export settings" --> IPC
+  CAP[Live capture<br/>planned] -. "PCM frames per Channel" .-> ME
   IPC -- commands & queries --> ME
   ME -- events --> IPC -- "engine:event" --> HW
   ME --> DEC
+  ME --> REC
   ME --> TR --> SC -- "HTTP POST /inference<br/>localhost" --> WS
   ME --> ST
   ME --> MD
@@ -113,6 +116,7 @@ flowchart LR
 **Engine interface** (`src/engine/index.ts`): commands in, events and queries out.
 
 - `importFile(path)` creates an imported Meeting and, in the background, produces its Final Transcript and then its Summary.
+- `startMeeting()` starts recording a live Meeting (one at a time). `appendAudio(id, channel, samples)` appends 16 kHz mono 16-bit PCM (`Int16Array`) to the `microphone` or `system` Channel; the samples are on disk when it returns. `stopMeeting(id)` ends the recording and, in the background, transcribes each Channel, labels its Segments "Me" (microphone) or "Others" (system audio), merges them by start time, deletes the audio and summarizes.
 - `listMeetings()`, `getMeeting(id)` (with the Final Transcript Segments and the Summary).
 - `searchMeetings(query)` returns hits on titles and Final Transcript Segments, best first: the Meeting, where it matched (the title, or a Segment with its id and start time) and an excerpt split into plain and matched parts.
 - `renameMeeting(id, title)` sets a Meeting's title (trimmed, never blank); search follows it, and later Summaries keep it instead of the generated one.
@@ -121,8 +125,10 @@ flowchart LR
 - `exportMarkdown(id)` renders the Meeting as Markdown (title, date, duration, Speakers, Summary with the timestamps of each item's evidence, User Notes when present, Final Transcript with Speaker labels) plus a macOS-safe file name from its date and title; `exportMeeting(id, filePath)` writes it to a file.
 - `meetingText(id, 'summary' | 'transcript')` returns just the Summary or the Final Transcript as Markdown, for the clipboard.
 - `getExportSettings()` / `setExportSettings({ autoExport, folder })` read and persist auto-export (off by default; turning it on needs an absolute folder). While on, every Summary writes the Meeting's Markdown to the folder before the Meeting is announced ready.
-- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `summarizing`, `ready`, `failed` with a reason), `meeting-deleted`, `meeting-exported` / `meeting-export-failed` (auto-export), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
-- `close()` stops the sidecar, aborts a pending Summary request, lets in-flight work settle and closes the database.
+- `subscribe(listener)` emits `meeting-stage-changed` (`recording`, `transcribing`, `summarizing`, `ready`, `failed` with a reason), `meeting-deleted`, `channel-silent` (a recording Channel delivered only zeros for 5 seconds: usually a missing permission), `meeting-exported` / `meeting-export-failed` (auto-export), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
+- `close()` stops the sidecar, aborts a pending Summary request, lets in-flight work settle and closes the database. A Meeting still recording keeps its audio and stays _recording_, to be recovered later.
+
+**Live Meeting pipeline**: while recording, each Channel goes to its own WAV file, `<app data>/audio/<meeting id>.<channel>.wav`, created with the Channel's first frame. On stop the Meeting moves to _transcribing_; each Channel that recorded sound is sent whole to whisper-server (a Channel of only zeros is skipped, so Whisper can't invent speech from silence), and the Segments of both Channels are merged by start time. Once the Final Transcript is stored the audio is deleted (keeping it becomes a setting later) and the Meeting is summarized (and auto-exported) like an imported one. If transcription fails, the audio stays on disk so the Meeting can be finished later; deleting the Meeting removes it.
 
 **Summary pipeline**: after the Final Transcript the Meeting moves to _summarizing_. The engine sends the transcript (each Segment as `#<id> [hh:mm:ss] <Speaker>: <text>`) and asks for this JSON Schema:
 
@@ -198,7 +204,7 @@ npm start           # run the built app
 npm run typecheck   # main/engine and renderer
 ```
 
-The app stores its data (SQLite database, models) in `~/Library/Application Support/Meeting Copilot/`.
+The app stores its data (SQLite database, models, audio of Meetings being recorded or processed) in `~/Library/Application Support/Meeting Copilot/`.
 
 **Troubleshooting:** if `npm run dev` builds the main and preload scripts but never opens the window, Vite's native file watcher is stalled. Run `VITE_USE_POLLING=1 npm run dev` to use a polling watcher instead.
 
@@ -213,7 +219,8 @@ npm run test:coverage  # run once with coverage; fails below the thresholds
 The suite is split into two [Vitest projects](https://vitest.dev/guide/projects):
 
 - **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search, deletion, Summary and export tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run. Summaries are tested against a **fake OpenAI-compatible HTTP server** (`tests/support/fake-llm-server.ts`, real local HTTP, no module mocks) standing in for OpenRouter and Ollama: tests assert that every request carries the zero-data-retention routing and the JSON Schema, and simulate HTTP errors, timeouts, invalid JSON, schema violations and unknown evidence Segment IDs, plus the retry. No test calls a real provider. Export tests give the engine a fixed clock so the Markdown of a known Meeting is asserted line by line, and auto-export writes to a temp folder.
-- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, deletion with confirmation, the Summary with its evidence links, "Summary failed" with its retry, title editing, export and copy with their feedback, and the auto-export toggle and folder.
+  Live Meetings are tested by appending PCM frames per Channel (tones, digital silence and the decoded fixture, built in `tests/support/pcm.ts`): the fake whisper-server answers by the uploaded audio's duration, so each Channel says what the test chose, and one test runs both Channels through the real model. The tests cover the lifecycle and its stage events, Speaker labels, merge order, the Channel silent warning, skipping an all-zero Channel, audio deletion, and that each Channel's file decodes with `afconvert` to exactly the samples appended so far while the Meeting is still recording (what a crash would leave behind).
+- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, a live Meeting from recording to its labeled Final Transcript, the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, deletion with confirmation, the Summary with its evidence links, "Summary failed" with its retry, title editing, export and copy with their feedback, and the auto-export toggle and folder.
 
 **Coverage gate.** `npm run test:coverage` fails when coverage drops below these thresholds (set in `vitest.config.mts`, never lowered to land a change):
 
@@ -234,6 +241,10 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **Decoding with `afconvert` behind an `AudioDecoder` interface.** whisper-server's `--convert` needs ffmpeg. macOS already ships a decoder, and the interface leaves room for another implementation later.
 - **Streaming multipart over `node:http` instead of `fetch`.** Transcribing a long Meeting can take longer than `fetch`'s default headers timeout, and streaming avoids loading a large WAV into memory.
 - **The engine reports whisper-server's lifecycle as events** (`transcriber-started`, `transcriber-stopped` with `idle` / `crashed` / `closed`). They are not in the original event list of the spec, but they make ADR 0002's "only lives while needed" guarantee observable through the public interface, so tests verify it without reaching into internals, and the memory benchmark can use them later.
+- **Live audio as a WAV file patched on every append.** Each frame is written with a synchronous positional write, then the RIFF and data sizes in the header are rewritten (two 4-byte writes). So after every `appendAudio` the file is a complete, valid WAV with every sample so far: if the app crashes, even with SIGKILL, any tool (and the recovery of interrupted Meetings) can read it with no repair step. The alternatives were a WAV whose header is patched every few seconds (loses up to that much audio, or needs a repair that trusts the file length) and raw PCM plus a header written on stop (unreadable until repaired). Synchronous writes of ~3 KB frames go to the OS page cache in microseconds and keep data and header in order without a write queue. What a crash of the OS itself (power loss) leaves depends on what the OS had flushed; there is no `fsync` per frame.
+- **Silence is measured in audio time, not wall-clock time.** The Channel silent warning fires when a Channel's trailing run of exact zeros reaches 5 seconds of samples, once per run, and re-arms after any non-zero sample. Counting samples keeps it deterministic and testable without timers. Exact zeros are what macOS delivers when a capture permission is missing; a real microphone's noise floor is never all zeros. The trade-off: a call app that outputs digital silence while nobody talks can trigger it on the system Channel, which the menu bar should present as a soft warning.
+- **Channels are transcribed whole and one after the other**, through the same sidecar as imports. whisper-server serializes requests anyway, and transcribing each Channel separately is what makes "Me" vs "Others" exact without any voice analysis. Both Channels are assumed to start when the Meeting starts; aligning a Channel whose capture starts late is up to the capture side.
+- **The audio is deleted right after the Final Transcript is stored**, before summarizing, since the Summary only needs text: it spends as little time on disk as possible.
 - **Imported Meetings have no Channel and no Speaker.** Speaker separation comes later; until then the labels stay honest about what is known.
 - **One test seam.** Tests never reach into the store or the sidecar; they import files and observe events and queries, so the internals can be refactored freely.
 - **A fake whisper-server process instead of mocking the transcriber.** The engine's own seam stays the only one; the double sits at the process boundary, and the file passed as `--model` tells it how to answer, so each test sets up its own behavior without environment variables.
@@ -253,7 +264,7 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **Settings stored in SQLite.** A small key/value `settings` table (one JSON value per key) holds the auto-export setting next to the data it applies to, with no extra settings file. The engine owns it, so the Settings window only reads and writes it through the engine.
 - **The User's title wins.** Once the User edits a title, a later Summary keeps it instead of overwriting it with a generated one.
 
-**Next:** live recording from the menu bar, the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), Speaker separation and a Settings window (which takes over the auto-export control) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
+**Next:** capturing live Meetings from the menu bar (the engine side is done), the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), Speaker separation and a Settings window (which takes over the auto-export control) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
 
 ## Privacy
 
