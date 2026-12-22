@@ -23,13 +23,17 @@ interface RunningServer {
   ready: boolean
   /** Set when we asked the process to stop; absent means an exit is a crash. */
   stopReason?: SidecarStopReason
-  /** Rejects when the process exits; every piece of work races against it. */
+  /** Rejects with `exitError` when the process exits; every piece of work races against it. */
   lost: Promise<never>
+  exitError?: Error
   exited: Promise<void>
 }
 
 const OUTPUT_LINES_KEPT = 20
 const STOP_GRACE_MS = 5_000
+const EXIT_REPORT_GRACE_MS = 1_000
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Owns the whisper-server child process (ADR 0002): starts it on demand on a free
@@ -52,7 +56,14 @@ export class WhisperSidecar {
     this.clearIdleTimer()
     try {
       const server = await this.ensureStarted()
-      return await Promise.race([work(server.url), server.lost])
+      try {
+        return await Promise.race([work(server.url), server.lost])
+      } catch (error) {
+        // A dying server usually breaks the socket (ECONNRESET) before its exit is
+        // reported. Give the exit a moment to arrive so the reason names the crash.
+        await Promise.race([server.exited, delay(EXIT_REPORT_GRACE_MS)])
+        throw server.exitError ?? error
+      }
     } finally {
       this.busy--
       if (this.busy === 0 && !this.closed) this.scheduleIdleStop()
@@ -135,13 +146,11 @@ export class WhisperSidecar {
         failStartup(new Error(`whisper-server exited while starting (${how}): ${output.slice(-3).join(' | ')}`))
         return
       }
-      if (server.stopReason) {
-        rejectLost(new Error('Transcription was interrupted because the transcriber was stopped'))
-        this.options.onStopped?.(server.stopReason)
-      } else {
-        rejectLost(new Error(`whisper-server stopped unexpectedly (${how})`))
-        this.options.onStopped?.('crashed')
-      }
+      server.exitError = server.stopReason
+        ? new Error('Transcription was interrupted because the transcriber was stopped')
+        : new Error(`whisper-server stopped unexpectedly (${how})`)
+      rejectLost(server.exitError)
+      this.options.onStopped?.(server.stopReason ?? 'crashed')
     })
 
     const stopPolling = new AbortController()
@@ -197,7 +206,7 @@ async function waitUntilReady(url: string, timeoutMs: number, signal: AbortSigna
     } catch {
       // not listening yet
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await delay(100)
   }
   throw new Error(`whisper-server did not become ready within ${timeoutMs} ms`)
 }
