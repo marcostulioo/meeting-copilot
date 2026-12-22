@@ -1,14 +1,18 @@
 # Meeting Copilot
 
-A local-first, bot-free meeting assistant for macOS. It captures your calls on any platform without putting a bot in the room, transcribes them **on your Mac** with whisper.cpp, and hands back what matters.
+A local-first, bot-free meeting assistant for macOS. It captures your meetings on any platform (Meet, Zoom, Teams…) without putting a bot in the room, transcribes them **on your Mac** with whisper.cpp, and hands back what matters.
 
-Notes taken by hand during calls are incomplete, and the alternatives either add a visible bot to the call, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
+Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
 
 > **Status: early MVP.** You can import an audio file (mp3, m4a, wav) and get its Final Transcript, with timestamps, in a history window. Live recording, the floating transcript window, Speaker separation and Summaries (Decisions, Action Items and Open Questions with evidence) are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
 
 ## Demo
 
-Screenshots and GIFs of the main flows will be added once live recording lands. For now: open the history window, click **Import audio…**, pick a file, and its Meeting moves from _Transcribing_ to _Ready_, showing the Final Transcript as timestamped Segments.
+Open the history window, click **Import audio…** and pick a file. Its Meeting moves from _Transcribing_ to _Ready_ and shows the Final Transcript as timestamped Segments (below: the synthetic test clip).
+
+![History window showing an imported Meeting and its Final Transcript](docs/images/history-window.png)
+
+More screenshots and GIFs will come with live recording.
 
 ## Stack
 
@@ -134,6 +138,7 @@ Tests drive the Meeting engine through its public interface only: real `whisper-
 - **whisper-server as an on-demand sidecar, not a Node addon** ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). The model's memory lives in a separate process that exits after an idle timeout, and a Whisper crash fails one Meeting instead of the app. When the server dies, the HTTP socket usually breaks before the exit is reported, so the engine waits briefly for the exit and reports the crash, not a bare `ECONNRESET`.
 - **Decoding with `afconvert` behind an `AudioDecoder` interface.** whisper-server's `--convert` needs ffmpeg. macOS already ships a decoder, and the interface leaves room for another implementation later.
 - **Streaming multipart over `node:http` instead of `fetch`.** Transcribing a long Meeting can take longer than `fetch`'s default headers timeout, and streaming avoids loading a large WAV into memory.
+- **The engine reports whisper-server's lifecycle as events** (`transcriber-started`, `transcriber-stopped` with `idle` / `crashed` / `closed`). They are not in the original event list of the spec, but they make ADR 0002's "only lives while needed" guarantee observable through the public interface, so tests verify it without reaching into internals, and the memory benchmark can use them later.
 - **Imported Meetings have no Channel and no Speaker.** Speaker separation comes later; until then the labels stay honest about what is known.
 - **One test seam.** Tests never reach into the store or the sidecar; they import files and observe events and queries, so the internals can be refactored freely.
 
