@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
@@ -117,5 +117,154 @@ describe('history window', () => {
       expect(screen.getByText(/Recorded/)).toBeInTheDocument()
       expect(screen.queryByText(/Imported/)).not.toBeInTheDocument()
     })
+  })
+
+  describe('importing audio', () => {
+    test('opens the first imported Meeting and adds it to the list', async () => {
+      render(<HistoryWindow />)
+      await screen.findByText(/No Meetings yet/)
+      api.importWillReturn({ imported: [aMeeting({ title: 'Planning', stage: 'transcribing' })] })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Import audio…' }))
+
+      expect(await screen.findByRole('heading', { name: 'Planning' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Planning/ })).toHaveClass('selected')
+      expect(screen.queryByText(/No Meetings yet/)).not.toBeInTheDocument()
+    })
+
+    test('shows why each refused file failed, keeping the ones that were imported', async () => {
+      render(<HistoryWindow />)
+      api.importWillReturn({
+        imported: [aMeeting({ title: 'Planning' })],
+        failed: [
+          { filePath: '/tmp/notes.txt', reason: 'Unsupported audio file ".txt"' },
+          { filePath: '/tmp/gone.m4a', reason: 'Audio file not found: /tmp/gone.m4a' }
+        ]
+      })
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Import audio…' }))
+
+      const error = await screen.findByText(/Unsupported audio file/)
+      expect(error).toHaveTextContent('Unsupported audio file ".txt" Audio file not found')
+      expect(screen.getByRole('button', { name: /Planning/ })).toBeInTheDocument()
+    })
+
+    test('shows the error when the import itself fails', async () => {
+      render(<HistoryWindow />)
+      api.importWillThrow(new Error('The Meeting engine has been closed'))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Import audio…' }))
+
+      expect(await screen.findByText('The Meeting engine has been closed')).toBeInTheDocument()
+    })
+
+    test('shows a failure that is not an Error as text', async () => {
+      render(<HistoryWindow />)
+      api.importWillThrow('IPC channel closed')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Import audio…' }))
+
+      expect(await screen.findByText('IPC channel closed')).toBeInTheDocument()
+    })
+
+    test('clears the previous error when the User imports again', async () => {
+      render(<HistoryWindow />)
+      api.importWillThrow(new Error('The Meeting engine has been closed'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Import audio…' }))
+      await screen.findByText('The Meeting engine has been closed')
+
+      api.importWillReturn({ imported: [aMeeting({ title: 'Planning' })] })
+      await userEvent.click(screen.getByRole('button', { name: 'Import audio…' }))
+
+      await screen.findByRole('heading', { name: 'Planning' })
+      expect(screen.queryByText('The Meeting engine has been closed')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('live updates from the engine', () => {
+    test('updates the open Meeting and its stage in the list when it becomes ready', async () => {
+      const meeting = api.save(aMeeting({ title: 'Planning', stage: 'transcribing' }))
+      render(<HistoryWindow />)
+      await userEvent.click(await screen.findByRole('button', { name: /Planning/ }))
+      await screen.findByText('Producing the Final Transcript…')
+
+      api.save({
+        ...meeting,
+        stage: 'ready',
+        finalTranscript: [
+          { id: 1, channel: null, speaker: null, startMs: 0, endMs: 2_000, text: 'Bom dia.' }
+        ]
+      })
+      act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' }))
+
+      expect(await screen.findByText('Bom dia.')).toBeInTheDocument()
+      expect(screen.queryByText('Producing the Final Transcript…')).not.toBeInTheDocument()
+      expect(
+        await within(screen.getByRole('button', { name: /Planning/ })).findByText('Ready')
+      ).toBeInTheDocument()
+    })
+
+    test('updates another Meeting in the list without leaving the open one', async () => {
+      api.save(aMeeting({ title: 'Open one', stage: 'ready' }))
+      const other = api.save(aMeeting({ title: 'Other one', stage: 'transcribing' }))
+      render(<HistoryWindow />)
+      await userEvent.click(await screen.findByRole('button', { name: /Open one/ }))
+      await screen.findByRole('heading', { name: 'Open one' })
+
+      api.save({ ...other, stage: 'failed', failureReason: 'whisper-server stopped unexpectedly' })
+      act(() =>
+        api.emit({
+          type: 'meeting-stage-changed',
+          meetingId: other.id,
+          stage: 'failed',
+          reason: 'whisper-server stopped unexpectedly'
+        })
+      )
+
+      const otherItem = screen.getByRole('button', { name: /Other one/ })
+      expect(await within(otherItem).findByText('Failed')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Open one' })).toBeInTheDocument()
+    })
+
+    test('ignores the transcriber starting and stopping', async () => {
+      const meeting = api.save(aMeeting({ title: 'Planning', stage: 'transcribing' }))
+      render(<HistoryWindow />)
+      await screen.findByText('Transcribing')
+
+      api.save({ ...meeting, stage: 'ready' })
+      act(() => {
+        api.emit({ type: 'transcriber-started', url: 'http://127.0.0.1:1234' })
+        api.emit({ type: 'transcriber-stopped', reason: 'idle' })
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(screen.getByText('Transcribing')).toBeInTheDocument()
+    })
+
+    test('stops listening to the engine when the window goes away', async () => {
+      const { unmount } = render(<HistoryWindow />)
+      await screen.findByText(/No Meetings yet/)
+      expect(api.listenerCount).toBe(1)
+
+      unmount()
+
+      expect(api.listenerCount).toBe(0)
+    })
+  })
+
+  test('shows the Meeting the User picked last, even if an earlier one answers later', async () => {
+    const first = api.save(aMeeting({ title: 'First' }))
+    const second = api.save(aMeeting({ title: 'Second' }))
+    render(<HistoryWindow />)
+    const answers = api.holdMeetingAnswers()
+
+    await userEvent.click(await screen.findByRole('button', { name: /First/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Second/ }))
+    await act(async () => answers.release(second.id))
+    await screen.findByRole('heading', { name: 'Second' })
+    await act(async () => answers.release(first.id))
+
+    expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'First' })).not.toBeInTheDocument()
   })
 })
