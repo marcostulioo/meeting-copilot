@@ -1,0 +1,258 @@
+{
+  "date": "2026-12-22T16:30:04.422Z",
+  "host": "Apple M5, 16 GB",
+  "clip": "clip-ptbr.wav",
+  "clipSeconds": 167.778625,
+  "models": [
+    {
+      "model": "ggml-large-v3-turbo.bin",
+      "chunks": {
+        "2": {
+          "single": {
+            "n": 12,
+            "medianMs": 1161,
+            "maxMs": 1394,
+            "meanMs": 1182
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 2319,
+            "maxMs": 2382,
+            "meanMs": 2323
+          },
+          "rtfSingle": 0.591,
+          "werApprox": 0.333,
+          "sampleText": [
+            "Bom dia, pessoal!",
+            "começar a reunião de planejamento",
+            "."
+          ]
+        },
+        "5": {
+          "single": {
+            "n": 12,
+            "medianMs": 1220,
+            "maxMs": 1936,
+            "meanMs": 1277
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 2437,
+            "maxMs": 3644,
+            "meanMs": 2551
+          },
+          "rtfSingle": 0.255,
+          "werApprox": 0.189,
+          "sampleText": [
+            "Bom dia, pessoal. Vamos começar a reunião de planejamento da Sprint.",
+            "Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada,",
+            "e definir os próximos passos primeiro ou de ploi agentes"
+          ]
+        },
+        "10": {
+          "single": {
+            "n": 12,
+            "medianMs": 1334,
+            "maxMs": 1389,
+            "meanMs": 1331
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 2678,
+            "maxMs": 2783,
+            "meanMs": 2666
+          },
+          "rtfSingle": 0.133,
+          "werApprox": 0.13,
+          "sampleText": [
+            "Bom dia, pessoal! Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada.",
+            "e definir os próximos passos.\n Primeiro, o deploy.\n A gente subiu a nova versão do checkout na quinta-feira,\n mas o pipeline me disse que...",
+            "duas vezes por causa de um teste\n flaqui no módulo de pagamentos.\n O Rafael abriu um\n pull request para corrigir isso,\n e o code review ficou com a"
+          ]
+        }
+      },
+      "coldStartMs": 1282,
+      "idleRssMB": 1781.8,
+      "idleFootprintMB": 1815,
+      "firstRequestMs": 1232,
+      "afterFirstRssMB": 1804.1,
+      "fullFile": {
+        "seconds": 167.8,
+        "ms": 9134,
+        "rtf": 0.054,
+        "wer": 0.066,
+        "text": "Bom dia, pessoal. Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada e definir os próximos passos.\n Primeiro, o deploy.\n A gente subiu a nova versão do checkout na quinta-feira,\n mas o pipelin me disse e quebrou duas vezes por causa de um teste flaqui no módulo de pagamentos.\n O Rafael abriu um pull request para corrigir isso, e o code review ficou com a Juliana.\n Juliana, você conseguiu olhar o PR?\n Sim, eu olhei ontem.\n O fixe está correto, mas eu pedi para ele adicionar um teste de integração com o gateway.\n Acho que hoje à tarde dá para fazer o merge.\n Ótimo.\n Outro ponto, o dashboard de métricas no datadog mostrou um aumento de latência na API de pedidos.\n O página 99 subiu de 200 para quase 800 milissegundos depois do release.\n Alguém investigou?\n Eu dei uma olhada.\n Parece que é uma querice índice no banco Postgres.\n Quando o cache do Redis expira, todas as requisições batem direto no banco.\n A solução mais simples é criar o índice e aumentar o TTL do cache.\n Beleza.\n Então fica decidido, vamos criar o índice ainda hoje e monitorar o página 99 até amanhã.\n O Bruno fica responsável por isso, com prazo até sexta-feira.\n Agora, sobre o roadmap.\n O time de produto quer lançar um onboarding novo no próximo quartier.\n Isso envolve mudar o fluxo de sign-up, integrar com o strip para o trial gratuito e mandar e-mails de boas-vindas pelo SendGrid.\n Eu tenho uma dúvida.\n O trial vai exigir cartão de crédito ou não?\n Isso muda bastante o escopo.\n Ninguém sabe ainda.\n A gente precisa confirmar com o time de Grout.\n Certo?\n Deixa isso como questão e aberto.\n Eu vou mandar uma mensagem no Slack para a Mariana e trago a resposta na daily de amanhã.\n O último ponto, a migração para o Kubernetes.\n A gente ainda tem três serviços rodando em máquinas virtuais.\n A ideia é migrar o serviço de notificações primeiro, porque ele é stateles e tem pouco tráfego.\n Concordo.\n Eu posso escrever o Relum Chart e configurar o Argo CD.\n Acho que em duas semanas a gente tem isso rodando em staging.\n Perfeito.\n Resumindo, ou Rafael termina o fix do teste Flaki, ou Bruno cria o índice no post-gris até sexta,\n eu falo com a Mariana sobre o trial, e a migração do serviço de notificações começa na próxima sprint.\n Obrigado a todos, até amanhã."
+      },
+      "peakRssMB": 1807.8,
+      "afterFullFootprintMB": 1950
+    },
+    {
+      "model": "ggml-large-v3-turbo-q5_0.bin",
+      "chunks": {
+        "2": {
+          "single": {
+            "n": 12,
+            "medianMs": 920,
+            "maxMs": 1617,
+            "meanMs": 977
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 1840,
+            "maxMs": 2914,
+            "meanMs": 1929
+          },
+          "rtfSingle": 0.488,
+          "werApprox": 0.283,
+          "sampleText": [
+            "Bom dia, pessoal!",
+            "começar a reunião de planejamento",
+            "."
+          ]
+        },
+        "5": {
+          "single": {
+            "n": 12,
+            "medianMs": 955,
+            "maxMs": 983,
+            "meanMs": 954
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 1904,
+            "maxMs": 1952,
+            "meanMs": 1899
+          },
+          "rtfSingle": 0.191,
+          "werApprox": 0.189,
+          "sampleText": [
+            "Bom dia, pessoal. Vamos começar a reunião de planejamento da Sprint.",
+            "Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada,",
+            "e definir os próximos passos primeiro ou deploy agentes"
+          ]
+        },
+        "10": {
+          "single": {
+            "n": 12,
+            "medianMs": 1023,
+            "maxMs": 1065,
+            "meanMs": 1022
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 2039,
+            "maxMs": 2286,
+            "meanMs": 2055
+          },
+          "rtfSingle": 0.102,
+          "werApprox": 0.127,
+          "sampleText": [
+            "Bom dia, pessoal! Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada.",
+            "e definir os próximos passos.\n Primeiro, o deploy.\n A gente subiu a nova versão do checkout na quinta-feira,\n mas o pipelin me disse que...",
+            "duas vezes por causa de um teste\n flaquinho módulo de pagamentos.\n O Rafael abriu um\n pull request para corrigir isso,\n e o code review ficou com a"
+          ]
+        }
+      },
+      "coldStartMs": 571,
+      "idleRssMB": 801.1,
+      "idleFootprintMB": 741,
+      "firstRequestMs": 1407,
+      "afterFirstRssMB": 686.6,
+      "fullFile": {
+        "seconds": 167.8,
+        "ms": 6417,
+        "rtf": 0.038,
+        "wer": 0.058,
+        "text": "Bom dia, pessoal. Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada e definir os próximos passos.\n Primeiro, o deploy.\n A gente subiu a nova versão do checkout na quinta-feira,\n mas o pipelin me disse e quebrou duas vezes por causa de um teste flaquinho módulo de pagamentos.\n O Rafael abriu um pull request para corrigir isso, e o code review ficou com a Juliana.\n Juliana, você conseguiu olhar o PR?\n Sim, eu olhei ontem.\n O fixe está correto, mas eu pedi para ele adicionar um teste de integração com o gateway.\n Acho que hoje à tarde dá para fazer o merge.\n Ótimo.\n Outro ponto, o dashboard de métricas no datadog mostrou um aumento de latência na API de pedidos.\n O página 99 subiu de 200 para quase 800 milissegundos depois do release.\n Alguém investigou?\n Eu dei uma olhada.\n Parece que é uma querice índice no banco Postgres.\n Quando o cache do Redis expira, todas as requisições batem direto no banco.\n A solução mais simples é criar o índice e aumentar o TTL do cache.\n Beleza.\n Então fica decidido, vamos criar o índice ainda hoje e monitorar o página 99 até amanhã.\n O Bruno fica responsável por isso, com prazo até sexta-feira.\n Agora, sobre o roadmap.\n O time de produto quer lançar o onboarding novo no próximo quartier.\n Isso envolve mudar o fluxo de sign-up, integrar com o strip para o trial gratuito e mandar e-mails de boas-vindas pelo SendGrid.\n Eu tenho uma dúvida.\n O trial vai exigir cartão de crédito ou não?\n Isso muda bastante o escopo.\n Ninguém sabe ainda.\n A gente precisa confirmar com o time de growth.\n Certo, deixa isso como questão e aberto.\n Eu vou mandar uma mensagem no Slack para a Mariana e trago a resposta na daily de amanhã.\n O último ponto, a migração para o Kubernetes.\n A gente ainda tem três serviços rodando em máquinas virtuais.\n A ideia é migrar o serviço de notificações primeiro, porque ele é sateles e tem pouco tráfego.\n Concordo.\n Eu posso escrever o relum chart e configurar o Argo CD.\n Acho que em duas semanas a gente tem isso rodando em staging.\n Perfeito.\n Resumindo, o Rafael termina o fix do teste Flaki, o Bruno cria o índice no post-gris até sexta.\n Eu falo com a Mariana sobre o trial, e a migração do serviço de notificações começa na próxima sprint.\n Obrigado a todos, até amanhã."
+      },
+      "peakRssMB": 761.2,
+      "afterFullFootprintMB": 878
+    },
+    {
+      "model": "ggml-small.bin",
+      "chunks": {
+        "2": {
+          "single": {
+            "n": 12,
+            "medianMs": 263,
+            "maxMs": 309,
+            "meanMs": 271
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 527,
+            "maxMs": 596,
+            "meanMs": 532
+          },
+          "rtfSingle": 0.136,
+          "werApprox": 0.383,
+          "sampleText": [
+            "Bom dia, pessoal!\n Vamos lá!",
+            "começar a reunir-o de planejamento.",
+            ""
+          ]
+        },
+        "5": {
+          "single": {
+            "n": 12,
+            "medianMs": 322,
+            "maxMs": 364,
+            "meanMs": 321
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 643,
+            "maxMs": 705,
+            "meanMs": 639
+          },
+          "rtfSingle": 0.064,
+          "werApprox": 0.243,
+          "sampleText": [
+            "Bom dia, pessoal!\n Vamos começar a reunião de planejamento da Sprint.",
+            "Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada.",
+            "passada e definir os próximos passos. Primeiro, ou deploy.\n A gente se"
+          ]
+        },
+        "10": {
+          "single": {
+            "n": 12,
+            "medianMs": 452,
+            "maxMs": 471,
+            "meanMs": 445
+          },
+          "bothChannels": {
+            "n": 12,
+            "medianMs": 900,
+            "maxMs": 939,
+            "meanMs": 888
+          },
+          "rtfSingle": 0.044,
+          "werApprox": 0.157,
+          "sampleText": [
+            "Bom dia, pessoal!\n Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada.",
+            "e definir os próximos passos. Primeiro, ou deploy, a gente subiu a nova versão do\n check-out na quinta-feira, mas o Pippeline disse e que deu",
+            "dobrou duas vezes por causa de um teste flaquino módulo de pagamentos.\n O Rafael abriu um pulo recueste para corrigir isso, e o Code Revivo ficou com as"
+          ]
+        }
+      },
+      "coldStartMs": 315,
+      "idleRssMB": 762.6,
+      "idleFootprintMB": 702,
+      "firstRequestMs": 329,
+      "afterFirstRssMB": 700,
+      "fullFile": {
+        "seconds": 167.8,
+        "ms": 5313,
+        "rtf": 0.032,
+        "wer": 0.114,
+        "text": "Bom dia, pessoal!\n Vamos começar a reunião de planejamento da Sprint.\n Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada e definir os próximos\n passos.\n Primeiro, o deploy.\n A gente subiu a nova versão do check-out na quinta-feira, mas o Pippeline disse e quebrou\n duas vezes por causa de um teste flaquino módulo de pagamentos.\n O Rafael abriu um pulo recueste para corrigir isso, e o code review ficou com a Juliana.\n \"Juliana, você conseguiu olhar o PR?\"\n \"Sim, eu olhei ontem.\"\n \"O Fikus está correto, mas eu pedi para ele adicionar um teste de integração ou com\n o Gateway.\"\n \"Acho que hoje a tarde dá para fazer o Merge.\"\n \"Ótimo.\"\n Outro ponto, o dashboard de imétricas no datado que mostrou um aumento de latência\n na API de pedidos.\n O page na 99 subiu de 200 para quase 800 milisegundos depois do release.\n \"Alguém investigou?\"\n \"Eu dei uma olhada.\"\n \"Parece que é uma querice índice no banco postgres.\"\n Quando o cache do redis expira, todas as requisições batem direto no banco.\n \"A solução ou mais simples é criar o índice e aumentar o TTL do cache.\"\n \"Beleza.\"\n \"Então ou fica decidido?\"\n \"Vamos criar o índice ainda hoje e monitorar o page na 99 até amanhã.\"\n \"O Bruno fica responsável por isso, com prazo até sexta-feira.\"\n \"Agora, sobre o hold map.\"\n \"O time de produto quer lançar o onboarding novo no próximo quarteiro.\"\n \"Isso envolve mudar o fluxo de sign-up, integrar com o strip para o trial gratuito e mandar\n e-mails de boas-vindas pelo send grid.\"\n \"Eu tenho uma dúvida.\"\n \"O trial vai exigir cartão de crédito ou não?\"\n \"Isso muda bastante o escopo.\"\n \"Ninguém sabe ainda, a gente precisa confirmar com o time de growth.\"\n \"Certo?\"\n \"Deixa isso como questão e aberto.\"\n \"Eu vou mandar uma mensagem no Slack para a Mariana e trago a resposta na Daily de Amanhã.\"\n \"O último ponto, a migração ou para o Kubernetes.\"\n \"A gente ainda tem três serviços rodando e máquinas virtuais.\"\n \"A ideia é migrar o serviço de notificações primeiro, porque ele é status e tem pouco\n tráfego.\"\n \"Concordo.\"\n \"Eu posso escrever o realm chart e configurar o argocd.\"\n \"Acho que em duas semanas a gente tem isso rodando e está-ging.\"\n \"Perfecto.\"\n \"Resumindo, o Rafael termina o fix do teste Flaki.\"\n \"O Bruno cria o índice no postgres até sexta.\"\n \"Eu falo com a Mariana sobre o trial.\"\n \"E a migração ou do serviço de notificações começa na próxima sprint.\"\n \"Obrigado a todos, até amanhã.\""
+      },
+      "peakRssMB": 713.3,
+      "afterFullFootprintMB": 779
+    }
+  ],
+  "warmCacheColdStartMs": {
+    "model": "ggml-large-v3-turbo.bin",
+    "ms": 883
+  }
+}

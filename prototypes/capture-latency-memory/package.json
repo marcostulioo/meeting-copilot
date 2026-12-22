@@ -1,0 +1,17 @@
+{
+  "name": "prototype-capture-latency-memory",
+  "private": true,
+  "version": "0.0.0",
+  "description": "PROTOTYPE (throwaway): de-risks loopback capture, whisper-server latency and memory. Never merged into main.",
+  "main": "electron/main.js",
+  "scripts": {
+    "models": "bash scripts/download-models.sh",
+    "clip": "bash scripts/make-clip.sh",
+    "capture": "bash scripts/run-capture.sh",
+    "idle": "electron . --idle --duration=20",
+    "latency": "node scripts/latency.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
