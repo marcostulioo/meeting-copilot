@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,20 +31,21 @@ type InferenceAnswers = FakeInferenceAnswer | FakeInferenceAnswer[]
 type AnswersByDuration = Record<number, FakeInferenceAnswer>
 
 /**
- * Starts an engine, in a data folder the test owns, whose whisper-server behaves as `behavior`
- * says; `overrides` sets up the rest of it (e.g. Speaker separation).
+ * Starts an engine whose whisper-server behaves as `behavior` says; `overrides` sets up the rest
+ * of it (e.g. Speaker separation). Its data folder is a new one the engine owns, unless
+ * `overrides.dataDir` names one (e.g. to start the next engine after a crash).
  */
 export async function startWithFakeWhisperServer(
   behavior: FakeWhisperBehavior,
-  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'dataDir' | 'transcription'> = {}
+  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'transcription' | 'ownsDataDir'> = {}
 ): Promise<TestEngine> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
-  const modelPath = join(dataDir, 'fake-model.json')
+  const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
+  const modelPath = join(dataDir, `fake-model-${randomUUID()}.json`)
   await writeFile(modelPath, JSON.stringify(behavior))
   return startTestEngine({
     ...overrides,
     dataDir,
-    ownsDataDir: true,
+    ownsDataDir: !overrides.dataDir,
     transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   })
 }
@@ -55,7 +57,10 @@ export interface FakeSegment {
   text: string
 }
 
-export const transcriptAnswer = (segments: FakeSegment[], language = 'portuguese'): FakeInferenceAnswer => ({
+export const transcriptAnswer = (
+  segments: FakeSegment[],
+  language = 'portuguese'
+): FakeInferenceAnswer => ({
   body: { language, segments }
 })
 

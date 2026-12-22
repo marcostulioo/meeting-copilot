@@ -2,9 +2,17 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { EngineEvent, MeetingDetail } from '../../src/engine'
-import type { FakeDiarization, TestEngine } from '../support/engine'
+import {
+  diarizationModels,
+  fixturePath,
+  missingDiarizationModelsMessage,
+  startTestEngine,
+  whisperModel,
+  type FakeDiarization,
+  type TestEngine
+} from '../support/engine'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
-import { appendBothInFrames, tone, zeros } from '../support/pcm'
+import { appendBothInFrames, concat, decodeToPcm, tone, zeros } from '../support/pcm'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -227,3 +235,224 @@ describe('renaming the Speakers of a live Meeting', () => {
     ])
   })
 })
+
+/** Whether a process with this ID is still running. */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Starts recording, stops and waits until the voices on the system audio are being told apart. */
+async function stopWhileSeparating(engine: TestEngine): Promise<{ id: string; pid: number }> {
+  const meeting = await engine.engine.startMeeting()
+  appendBothInFrames(engine.engine, meeting.id, {
+    microphone: tone(MICROPHONE_MS),
+    system: tone(SYSTEM_MS)
+  })
+  await engine.engine.stopMeeting(meeting.id)
+  await engine.waitForStage(meeting.id, 'separating-speakers')
+  await expect.poll(() => engine.fakeDiarizationPid()).toBeDefined()
+  return { id: meeting.id, pid: (await engine.fakeDiarizationPid())! }
+}
+
+describe('stopping the separation of a live Meeting', () => {
+  test('deleting the Meeting kills the separation process and removes its audio; it is never summarized', async () => {
+    t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { hang: true } })
+    const meeting = await stopWhileSeparating(t)
+
+    await t.engine.deleteMeeting(meeting.id)
+
+    await expect.poll(() => isRunning(meeting.pid)).toBe(false)
+    expect(t.engine.getMeeting(meeting.id)).toBeUndefined()
+    expect(await audioFilesOf(t, meeting.id)).toEqual([])
+    expect(t.llm.requests).toHaveLength(0)
+  })
+
+  test('closing the engine kills the separation process; the Meeting keeps "Others" and no audio', async () => {
+    t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { hang: true } })
+    const meeting = await stopWhileSeparating(t)
+
+    await t.engine.close()
+
+    await expect.poll(() => isRunning(meeting.pid)).toBe(false)
+    expect(await audioFilesOf(t, meeting.id)).toEqual([])
+    const reopened = await startWithFakeWhisperServer(twoChannels, { dataDir: t.dataDir })
+    try {
+      const detail = reopened.engine.getMeeting(meeting.id)!
+      expect(detail.stage).toBe('ready')
+      expect(detail.finalTranscript.map((s) => s.speaker)).toEqual([
+        'Others',
+        'Me',
+        'Others',
+        'Others',
+        'Others'
+      ])
+    } finally {
+      await reopened.dispose()
+    }
+  })
+})
+
+describe('a live Meeting recovered after Meeting Copilot quit', () => {
+  test('finished from its saved audio, has its system audio told apart like a stopped one', async () => {
+    // Quits while recording: the audio stays on disk and the Meeting is found interrupted.
+    t = await startWithFakeWhisperServer(twoChannels)
+    const meeting = await t.engine.startMeeting()
+    appendBothInFrames(t.engine, meeting.id, {
+      microphone: tone(MICROPHONE_MS),
+      system: tone(SYSTEM_MS)
+    })
+
+    const next = await startWithFakeWhisperServer(twoChannels, {
+      dataDir: t.dataDir,
+      fakeDiarization: { turns: [turn(0, 2, 5), turn(2, 4, 3), turn(4, 8, 5)] }
+    })
+    try {
+      await next.engine.finishMeeting(meeting.id)
+      await next.waitForStage(meeting.id, 'ready')
+
+      expect(stagesOf(next.events, meeting.id)).toEqual([
+        'transcribing',
+        'separating-speakers',
+        'summarizing',
+        'ready'
+      ])
+      expect(spokenBy(next.engine.getMeeting(meeting.id)!).map(([, speaker]) => speaker)).toEqual([
+        'Speaker 1',
+        'Me',
+        'Speaker 2',
+        'Speaker 1',
+        'Speaker 1'
+      ])
+      expect(await audioFilesOf(next, meeting.id)).toEqual([])
+    } finally {
+      await next.dispose()
+    }
+  })
+
+  test('quit while telling voices apart, is ready with "Others" and a Summary to generate again', async () => {
+    t = await startWithFakeWhisperServer(twoChannels, { fakeDiarization: { hang: true } })
+    const meeting = await stopWhileSeparating(t)
+
+    // The next launch, while the first engine never got to finish (as after a crash).
+    const next = await startWithFakeWhisperServer(twoChannels, { dataDir: t.dataDir })
+    try {
+      expect(next.engine.getMeeting(meeting.id)).toMatchObject({
+        stage: 'ready',
+        summaryFailureReason: 'Meeting Copilot quit before the Summary finished'
+      })
+      expect(next.engine.getMeeting(meeting.id)!.speakers).toEqual([
+        { label: 'Others', name: 'Others' }
+      ])
+      // Nothing will tell those voices apart any more: the recording is not kept for it.
+      expect(await audioFilesOf(next, meeting.id)).toEqual([])
+      await next.engine.regenerateSummary(meeting.id)
+      await next.waitForStage(meeting.id, 'ready')
+      expect(next.engine.getMeeting(meeting.id)!.summaryFailureReason).toBeNull()
+    } finally {
+      await next.dispose()
+    }
+  })
+})
+
+// A call recorded live, from the fixtures decoded to PCM: first the User says the planning clip
+// (one macOS `say` voice) on the microphone, then, after a second, the other side of the call
+// says tests/fixtures/speakers-pt-br.m4a (five turns by three other `say` voices, see
+// speaker-separation.test.ts) on the system audio.
+async function recordCall(engine: TestEngine): Promise<{ meetingId: string; handoverMs: number }> {
+  const mine = await decodeToPcm(fixturePath('planning-pt-br.m4a'))
+  const theirs = await decodeToPcm(fixturePath('speakers-pt-br.m4a'))
+  const handoverMs = Math.round(mine.length / 16) + 1_000
+  const meeting = await engine.engine.startMeeting()
+  appendBothInFrames(engine.engine, meeting.id, {
+    microphone: mine,
+    system: concat(zeros(handoverMs), theirs)
+  })
+  await engine.engine.stopMeeting(meeting.id)
+  await engine.waitForStage(meeting.id, 'ready')
+  return { meetingId: meeting.id, handoverMs }
+}
+
+describe.skipIf(!diarizationModels)(
+  `telling the other side of a live call apart with sherpa-onnx (${missingDiarizationModelsMessage})`,
+  () => {
+    test('labels the three voices on the system audio, and the microphone stays "Me"', async () => {
+      // The fake whisper-server "transcribes" each Channel into one Segment per turn, so this
+      // checks Speaker separation alone, on the real audio.
+      const mineMs = Math.round((await decodeToPcm(fixturePath('planning-pt-br.m4a'))).length / 16)
+      const theirsMs = Math.round(
+        (await decodeToPcm(fixturePath('speakers-pt-br.m4a'))).length / 16
+      )
+      const handoverS = (mineMs + 1_000) / 1000
+      const turns = [
+        [0, 5.4],
+        [6.0, 10.7],
+        [11.3, 15.7],
+        [16.3, 21.4],
+        [22.0, 25.6]
+      ]
+      t = await startWithFakeWhisperServer(
+        {
+          inferenceByDurationMs: {
+            [mineMs]: transcriptAnswer([{ start: 0, end: mineMs / 1000, text: 'Eu.' }]),
+            [mineMs + 1_000 + theirsMs]: transcriptAnswer(
+              turns.map(([start, end], i) => ({
+                start: handoverS + start,
+                end: handoverS + end,
+                text: `Turno ${i + 1}.`
+              }))
+            )
+          }
+        },
+        { diarization: {} }
+      )
+
+      const { meetingId } = await recordCall(t)
+
+      const meeting = t.engine.getMeeting(meetingId)!
+      expect(stagesOf(t.events, meetingId)).toContain('separating-speakers')
+      expect(spokenBy(meeting)).toEqual([
+        ['Eu.', 'Me'],
+        ['Turno 1.', 'Speaker 1'],
+        ['Turno 2.', 'Speaker 2'],
+        ['Turno 3.', 'Speaker 3'],
+        ['Turno 4.', 'Speaker 1'],
+        ['Turno 5.', 'Speaker 2']
+      ])
+    })
+
+    test.skipIf(!whisperModel)(
+      'labels a real transcription of both Channels and keeps nothing of the voices on disk',
+      async () => {
+        t = await startTestEngine({ diarization: {} })
+
+        const { meetingId, handoverMs } = await recordCall(t)
+
+        const meeting = t.engine.getMeeting(meetingId)!
+        const mine = meeting.finalTranscript.filter((s) => s.channel === 'microphone')
+        expect(mine.length).toBeGreaterThan(0)
+        expect(mine.every((s) => s.speaker === 'Me' && s.startMs < handoverMs)).toBe(true)
+        const byText = (words: string): string | null | undefined =>
+          meeting.finalTranscript.find(
+            (s) => s.channel === 'system' && s.text.toLowerCase().includes(words)
+          )?.speaker
+        expect(byText('bom dia')).toBe('Speaker 1')
+        expect(byText('pagamento')).toBe('Speaker 2')
+        expect(byText('desempenho?')).toBe('Speaker 3')
+        expect(meeting.speakers.map((s) => s.label)).toEqual([
+          'Speaker 1',
+          'Speaker 2',
+          'Speaker 3'
+        ])
+        // ADR 0004: no audio and no voice data left behind, only the database.
+        const entries = await readdir(t.dataDir, { recursive: true, withFileTypes: true })
+        const files = entries.filter((e) => e.isFile()).map((e) => e.name)
+        expect(files.filter((f) => !f.startsWith('meeting-copilot.sqlite'))).toEqual([])
+      }
+    )
+  }
+)
