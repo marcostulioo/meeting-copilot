@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "06-design-review",
+  "title": "Revisão das telas de onboarding",
+  "language": "pt-BR",
+  "audio": "06-design-review.m4a",
+  "durationMs": 88463,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "rafael": "Reed (Português (Brasil))",
+      "sofia": "Luciana"
+    }
+  },
+  "participants": [
+    {
+      "id": "rafael",
+      "name": "Rafael",
+      "voice": "Reed",
+      "rate": 185
+    },
+    {
+      "id": "sofia",
+      "name": "Sofia",
+      "voice": "Luciana",
+      "rate": 185
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "sofia",
+      "text": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma?",
+      "startMs": 500,
+      "endMs": 5096
+    },
+    {
+      "speaker": "rafael",
+      "text": "Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível.",
+      "startMs": 5446,
+      "endMs": 12378
+    },
+    {
+      "speaker": "sofia",
+      "text": "Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial.",
+      "startMs": 12928,
+      "endMs": 18363
+    },
+    {
+      "speaker": "rafael",
+      "text": "Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vale aumentar o contraste.",
+      "startMs": 19113,
+      "endMs": 27976
+    },
+    {
+      "speaker": "sofia",
+      "text": "Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular.",
+      "startMs": 28426,
+      "endMs": 34290
+    },
+    {
+      "speaker": "rafael",
+      "text": "E a tela de permissões? Vamos pedir acesso à câmera logo no começo?",
+      "startMs": 34940,
+      "endMs": 39414
+    },
+    {
+      "speaker": "sofia",
+      "text": "Não. Vamos pedir só quando a pessoa for usar a câmera pela primeira vez.",
+      "startMs": 39764,
+      "endMs": 44694
+    },
+    {
+      "speaker": "rafael",
+      "text": "Mais uma coisa: as ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibilidade.",
+      "startMs": 45244,
+      "endMs": 55710
+    },
+    {
+      "speaker": "sofia",
+      "text": "Puxa, não tinha visto isso. Então vamos colocar um fundo sólido atrás do texto em todas as telas.",
+      "startMs": 56460,
+      "endMs": 63305
+    },
+    {
+      "speaker": "rafael",
+      "text": "E as traduções para o espanhol? Já temos alguém para revisar os textos?",
+      "startMs": 63755,
+      "endMs": 68212
+    },
+    {
+      "speaker": "sofia",
+      "text": "Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu.",
+      "startMs": 68862,
+      "endMs": 74778
+    },
+    {
+      "speaker": "rafael",
+      "text": "Ótimo. Eu atualizo o protótipo com essas mudanças até amanhã.",
+      "startMs": 75128,
+      "endMs": 79272
+    },
+    {
+      "speaker": "sofia",
+      "text": "E eu marco uma nova rodada de testes com usuários para a semana que vem.",
+      "startMs": 79822,
+      "endMs": 84570
+    },
+    {
+      "speaker": "rafael",
+      "text": "Fechado. Valeu, Sofia.",
+      "startMs": 85320,
+      "endMs": 87663
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Aumentar o contraste do botão de pular do onboarding",
+      "evidenceTurns": [4, 5]
+    },
+    {
+      "text": "Pedir acesso à câmera só quando a pessoa for usá-la pela primeira vez",
+      "evidenceTurns": [6, 7]
+    },
+    {
+      "text": "Colocar um fundo sólido atrás do texto das ilustrações em todas as telas",
+      "evidenceTurns": [8, 9]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Atualizar o protótipo com as mudanças",
+      "evidenceTurns": [12],
+      "owner": "rafael",
+      "dueDate": "amanhã"
+    },
+    {
+      "text": "Marcar uma nova rodada de testes com usuários",
+      "evidenceTurns": [13],
+      "owner": "sofia",
+      "dueDate": "semana que vem"
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "Quem vai revisar as traduções dos textos para o espanhol?",
+      "evidenceTurns": [10, 11]
+    }
+  ]
+}

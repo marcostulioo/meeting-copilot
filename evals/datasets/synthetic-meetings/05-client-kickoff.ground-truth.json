@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "id": "05-client-kickoff",
+  "title": "Kickoff do aplicativo de agendamento",
+  "language": "pt-BR",
+  "audio": "05-client-kickoff.m4a",
+  "durationMs": 126074,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "nina": "Shelley (Português (Brasil))",
+      "otavio": "Rocko (Português (Brasil))",
+      "paula": "Flo (Português (Brasil))"
+    }
+  },
+  "participants": [
+    {
+      "id": "nina",
+      "name": "Nina",
+      "voice": "Shelley",
+      "rate": 180
+    },
+    {
+      "id": "otavio",
+      "name": "Otávio",
+      "voice": "Rocko",
+      "rate": 170
+    },
+    {
+      "id": "paula",
+      "name": "Paula",
+      "voice": "Flo",
+      "rate": 185
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "nina",
+      "text": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos.",
+      "startMs": 500,
+      "endMs": 9610
+    },
+    {
+      "speaker": "otavio",
+      "text": "Bom dia. Para nós, o essencial é que o paciente consiga marcar e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos.",
+      "startMs": 9960,
+      "endMs": 20139
+    },
+    {
+      "speaker": "paula",
+      "text": "Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar?",
+      "startMs": 20689,
+      "endMs": 25436
+    },
+    {
+      "speaker": "otavio",
+      "text": "Usamos um sistema próprio, feito há uns dez anos. Acho que tem uma API, mas não sei se está documentada.",
+      "startMs": 26186,
+      "endMs": 33690
+    },
+    {
+      "speaker": "paula",
+      "text": "Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo.",
+      "startMs": 34140,
+      "endMs": 40852
+    },
+    {
+      "speaker": "nina",
+      "text": "Otávio, você consegue pedir para o fornecedor a documentação dessa API?",
+      "startMs": 41502,
+      "endMs": 46304
+    },
+    {
+      "speaker": "otavio",
+      "text": "Consigo, vou falar com eles ainda essa semana.",
+      "startMs": 46654,
+      "endMs": 49779
+    },
+    {
+      "speaker": "nina",
+      "text": "Ótimo. Sobre as plataformas: a ideia é lançar em iOS e Android ao mesmo tempo?",
+      "startMs": 50329,
+      "endMs": 56245
+    },
+    {
+      "speaker": "otavio",
+      "text": "Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora.",
+      "startMs": 56995,
+      "endMs": 63300
+    },
+    {
+      "speaker": "paula",
+      "text": "Então eu recomendo React Native. Com um código só, a gente atende as duas plataformas e reduz o custo.",
+      "startMs": 63750,
+      "endMs": 70808
+    },
+    {
+      "speaker": "otavio",
+      "text": "Pode ser. Confio na recomendação de vocês.",
+      "startMs": 71458,
+      "endMs": 74920
+    },
+    {
+      "speaker": "nina",
+      "text": "Então fica decidido: o aplicativo será feito em React Native, para iOS e Android.",
+      "startMs": 75270,
+      "endMs": 81487
+    },
+    {
+      "speaker": "nina",
+      "text": "E o lançamento? Vocês têm alguma data em mente?",
+      "startMs": 82037,
+      "endMs": 85380
+    },
+    {
+      "speaker": "otavio",
+      "text": "A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração.",
+      "startMs": 86130,
+      "endMs": 91548
+    },
+    {
+      "speaker": "paula",
+      "text": "Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual.",
+      "startMs": 91998,
+      "endMs": 101757
+    },
+    {
+      "speaker": "otavio",
+      "text": "Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração.",
+      "startMs": 102407,
+      "endMs": 108616
+    },
+    {
+      "speaker": "nina",
+      "text": "Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você.",
+      "startMs": 108966,
+      "endMs": 114967
+    },
+    {
+      "speaker": "paula",
+      "text": "E eu preparo uma estimativa técnica das duas opções, para entrar na proposta.",
+      "startMs": 115517,
+      "endMs": 120475
+    },
+    {
+      "speaker": "otavio",
+      "text": "Perfeito. Fico no aguardo. Obrigado, pessoal.",
+      "startMs": 121225,
+      "endMs": 125274
+    }
+  ],
+  "decisions": [
+    {
+      "text": "O aplicativo será feito em React Native, para iOS e Android",
+      "evidenceTurns": [9, 10, 11, 12]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Pedir ao fornecedor a documentação da API do sistema da clínica",
+      "evidenceTurns": [6, 7],
+      "owner": "otavio",
+      "dueDate": "essa semana"
+    },
+    {
+      "text": "Montar uma proposta com duas opções de cronograma e mandar para o Otávio",
+      "evidenceTurns": [17],
+      "owner": "nina",
+      "dueDate": null
+    },
+    {
+      "text": "Preparar uma estimativa técnica das duas opções de cronograma",
+      "evidenceTurns": [18],
+      "owner": "paula",
+      "dueDate": null
+    },
+    {
+      "text": "Levar à diretoria a opção de lançar uma primeira versão sem integração",
+      "evidenceTurns": [16],
+      "owner": "otavio",
+      "dueDate": null
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "A diretoria aceita lançar em julho uma primeira versão sem integração, só com agendamento manual?",
+      "evidenceTurns": [14, 15, 16]
+    }
+  ]
+}

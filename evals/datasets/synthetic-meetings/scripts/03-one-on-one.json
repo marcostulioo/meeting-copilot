@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "03-one-on-one",
+  "title": "Conversa individual entre Helena e Igor",
+  "language": "pt-BR",
+  "participants": [
+    {
+      "id": "helena",
+      "name": "Helena",
+      "voice": "Luciana",
+      "rate": 175
+    },
+    {
+      "id": "igor",
+      "name": "Igor",
+      "voice": "Grandpa",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "helena",
+      "text": "Oi, Igor, tudo bem? Como foram essas últimas duas semanas?"
+    },
+    {
+      "speaker": "igor",
+      "text": "Tudo certo, Helena. Foram corridas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora."
+    },
+    {
+      "speaker": "helena",
+      "text": "Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança."
+    },
+    {
+      "speaker": "igor",
+      "text": "Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno."
+    },
+    {
+      "speaker": "helena",
+      "text": "Então tenho uma proposta. Vamos receber três pessoas novas em fevereiro. Que tal você liderar o onboarding delas?"
+    },
+    {
+      "speaker": "igor",
+      "text": "Topo, com certeza. Acho que vai ser uma boa experiência."
+    },
+    {
+      "speaker": "helena",
+      "text": "Combinado, então. Você fica responsável pelo onboarding das pessoas novas."
+    },
+    {
+      "speaker": "igor",
+      "text": "Uma coisa que eu queria fazer antes disso é uma tech talk sobre Kubernetes para o time, explicando o que mudou no deploy."
+    },
+    {
+      "speaker": "helena",
+      "text": "Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenharia?"
+    },
+    {
+      "speaker": "igor",
+      "text": "Consigo. Eu preparo a apresentação para o dia 15."
+    },
+    {
+      "speaker": "igor",
+      "text": "Ah, e eu queria perguntar: tem orçamento para eu ir na KubeCon esse ano?"
+    },
+    {
+      "speaker": "helena",
+      "text": "Ainda não sei. O orçamento de eventos só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido."
+    },
+    {
+      "speaker": "igor",
+      "text": "Obrigado, Helena. Até a próxima."
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Igor vai liderar o onboarding das três pessoas novas que chegam em fevereiro",
+      "evidenceTurns": [5, 6, 7]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Apresentar uma tech talk sobre Kubernetes na reunião geral de engenharia",
+      "owner": "igor",
+      "dueDate": "dia 15",
+      "evidenceTurns": [8, 9, 10]
+    },
+    {
+      "text": "Mandar para o Igor o formulário de pedido de treinamento",
+      "owner": "helena",
+      "dueDate": "sexta",
+      "evidenceTurns": [12]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "Há orçamento para o Igor ir à KubeCon este ano?",
+      "evidenceTurns": [11, 12]
+    }
+  ]
+}

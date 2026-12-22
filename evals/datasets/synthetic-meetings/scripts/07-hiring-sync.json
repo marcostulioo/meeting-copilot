@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "07-hiring-sync",
+  "title": "Alinhamento da vaga de backend",
+  "language": "pt-BR",
+  "participants": [
+    {
+      "id": "tiago",
+      "name": "Tiago",
+      "voice": "Grandpa",
+      "rate": 175
+    },
+    {
+      "id": "vera",
+      "name": "Vera",
+      "voice": "Sandy",
+      "rate": 185
+    },
+    {
+      "id": "wagner",
+      "name": "Wagner",
+      "voice": "Eddy",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "vera",
+      "text": "Gente, vamos falar rapidinho da vaga de backend. Já são seis semanas com a vaga aberta e nenhuma contratação."
+    },
+    {
+      "speaker": "tiago",
+      "text": "O problema é que a gente está pedindo experiência com Go, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas."
+    },
+    {
+      "speaker": "wagner",
+      "text": "Concordo. Nas últimas 12 entrevistas, só duas pessoas passaram na etapa técnica, e as duas recusaram a proposta por causa do salário."
+    },
+    {
+      "speaker": "vera",
+      "text": "Então temos dois problemas: o perfil exigente demais e a faixa salarial."
+    },
+    {
+      "speaker": "tiago",
+      "text": "Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro."
+    },
+    {
+      "speaker": "wagner",
+      "text": "Eu também tiraria. Go e Kubernetes já são suficientes."
+    },
+    {
+      "speaker": "vera",
+      "text": "Combinado, então: Kafka sai dos requisitos obrigatórios e vira um diferencial. Tiago, você atualiza a descrição da vaga?"
+    },
+    {
+      "speaker": "tiago",
+      "text": "Atualizo, sim, ainda hoje."
+    },
+    {
+      "speaker": "wagner",
+      "text": "E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado."
+    },
+    {
+      "speaker": "vera",
+      "text": "Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima terça."
+    },
+    {
+      "speaker": "wagner",
+      "text": "Outra coisa: vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto?"
+    },
+    {
+      "speaker": "tiago",
+      "text": "Boa pergunta. Tem implicações jurídicas e de fuso horário que a gente nunca discutiu."
+    },
+    {
+      "speaker": "vera",
+      "text": "Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada."
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Kafka sai dos requisitos obrigatórios da vaga e vira um diferencial",
+      "evidenceTurns": [2, 5, 6, 7]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Atualizar a descrição da vaga de backend",
+      "owner": "tiago",
+      "dueDate": "hoje",
+      "evidenceTurns": [7, 8]
+    },
+    {
+      "text": "Levar a faixa salarial ao RH e ao financeiro e dar uma resposta ao Wagner",
+      "owner": "vera",
+      "dueDate": "próxima terça",
+      "evidenceTurns": [9, 10]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "A faixa salarial da vaga será revisada?",
+      "evidenceTurns": [9, 10]
+    },
+    {
+      "text": "Vale a pena abrir a vaga para pessoas de fora do Brasil, trabalhando remoto?",
+      "evidenceTurns": [11, 12, 13]
+    }
+  ]
+}

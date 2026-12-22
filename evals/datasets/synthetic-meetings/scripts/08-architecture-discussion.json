@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "id": "08-architecture-discussion",
+  "title": "Monolito modular ou microservices",
+  "language": "pt-BR",
+  "participants": [
+    {
+      "id": "xavier",
+      "name": "Xavier",
+      "voice": "Rocko",
+      "rate": 180
+    },
+    {
+      "id": "yara",
+      "name": "Yara",
+      "voice": "Shelley",
+      "rate": 190
+    },
+    {
+      "id": "zeca",
+      "name": "Zeca",
+      "voice": "Reed",
+      "rate": 175
+    },
+    {
+      "id": "bia",
+      "name": "Bia",
+      "voice": "Flo",
+      "rate": 185
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "xavier",
+      "text": "Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir."
+    },
+    {
+      "speaker": "yara",
+      "text": "Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo."
+    },
+    {
+      "speaker": "zeca",
+      "text": "Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado."
+    },
+    {
+      "speaker": "bia",
+      "text": "Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo."
+    },
+    {
+      "speaker": "yara",
+      "text": "Justo. Mas então o que vocês propõem para o tempo de build?"
+    },
+    {
+      "speaker": "zeca",
+      "text": "Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram."
+    },
+    {
+      "speaker": "xavier",
+      "text": "Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos."
+    },
+    {
+      "speaker": "bia",
+      "text": "E dá para começar pelo módulo de billing, que é o mais isolado."
+    },
+    {
+      "speaker": "xavier",
+      "text": "Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing."
+    },
+    {
+      "speaker": "yara",
+      "text": "Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline."
+    },
+    {
+      "speaker": "bia",
+      "text": "Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando."
+    },
+    {
+      "speaker": "xavier",
+      "text": "Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira?"
+    },
+    {
+      "speaker": "bia",
+      "text": "Consigo. Segunda-feira eu trago a lista com os testes flaky."
+    },
+    {
+      "speaker": "zeca",
+      "text": "Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint."
+    },
+    {
+      "speaker": "yara",
+      "text": "E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build."
+    },
+    {
+      "speaker": "xavier",
+      "text": "Perfeito. Mais algum ponto?"
+    },
+    {
+      "speaker": "zeca",
+      "text": "Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema?"
+    },
+    {
+      "speaker": "yara",
+      "text": "Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios."
+    },
+    {
+      "speaker": "xavier",
+      "text": "Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso."
+    },
+    {
+      "speaker": "bia",
+      "text": "Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa?"
+    },
+    {
+      "speaker": "xavier",
+      "text": "Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho."
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Não migrar para microservices agora",
+      "evidenceTurns": [3, 4, 9]
+    },
+    {
+      "text": "Evoluir para um monolito modular, começando pelo módulo de billing",
+      "evidenceTurns": [6, 7, 8, 9]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Fazer um levantamento dos testes flaky e trazer a lista",
+      "owner": "bia",
+      "dueDate": "próxima segunda-feira",
+      "evidenceTurns": [11, 12, 13]
+    },
+    {
+      "text": "Escrever um RFC com as fronteiras dos módulos e mandar para revisão",
+      "owner": "zeca",
+      "dueDate": "fim da sprint",
+      "evidenceTurns": [14]
+    },
+    {
+      "text": "Configurar o cache de dependências no GitHub Actions",
+      "owner": "yara",
+      "dueDate": null,
+      "evidenceTurns": [15]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "No monolito modular, os módulos continuam com um banco só ou cada um ganha o próprio schema?",
+      "evidenceTurns": [17, 18, 19]
+    },
+    {
+      "text": "A migração do Redis da versão 6 para a 7 quebra alguma coisa?",
+      "evidenceTurns": [20, 21]
+    }
+  ]
+}

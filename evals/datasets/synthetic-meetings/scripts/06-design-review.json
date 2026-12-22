@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "id": "06-design-review",
+  "title": "Revisão das telas de onboarding",
+  "language": "pt-BR",
+  "participants": [
+    {
+      "id": "rafael",
+      "name": "Rafael",
+      "voice": "Reed",
+      "rate": 185
+    },
+    {
+      "id": "sofia",
+      "name": "Sofia",
+      "voice": "Luciana",
+      "rate": 185
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "sofia",
+      "text": "Rafael, você conseguiu olhar as telas novas do onboarding no Figma?"
+    },
+    {
+      "speaker": "rafael",
+      "text": "Consegui. Gostei muito do fluxo, ficou bem mais curto. Só achei o botão de pular pouco visível."
+    },
+    {
+      "speaker": "sofia",
+      "text": "Eu deixei discreto de propósito, para incentivar a pessoa a terminar o tutorial."
+    },
+    {
+      "speaker": "rafael",
+      "text": "Entendo, mas os testes de usabilidade mostraram que 4 de 10 pessoas ficaram procurando como sair. Acho que vale aumentar o contraste."
+    },
+    {
+      "speaker": "sofia",
+      "text": "Justo, contra dados não tem argumento. Vamos aumentar o contraste do botão de pular."
+    },
+    {
+      "speaker": "rafael",
+      "text": "E a tela de permissões? Vamos pedir acesso à câmera logo no começo?"
+    },
+    {
+      "speaker": "sofia",
+      "text": "Não. Vamos pedir só quando a pessoa for usar a câmera pela primeira vez."
+    },
+    {
+      "speaker": "rafael",
+      "text": "Mais uma coisa: as ilustrações estão lindas, mas o texto em cima delas fica difícil de ler. Eu medi, e o contraste não passa nas regras de acessibilidade."
+    },
+    {
+      "speaker": "sofia",
+      "text": "Puxa, não tinha visto isso. Então vamos colocar um fundo sólido atrás do texto em todas as telas."
+    },
+    {
+      "speaker": "rafael",
+      "text": "E as traduções para o espanhol? Já temos alguém para revisar os textos?"
+    },
+    {
+      "speaker": "sofia",
+      "text": "Ainda não. O time de marketing ficou de indicar alguém, mas até agora ninguém respondeu."
+    },
+    {
+      "speaker": "rafael",
+      "text": "Ótimo. Eu atualizo o protótipo com essas mudanças até amanhã."
+    },
+    {
+      "speaker": "sofia",
+      "text": "E eu marco uma nova rodada de testes com usuários para a semana que vem."
+    },
+    {
+      "speaker": "rafael",
+      "text": "Fechado. Valeu, Sofia."
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Aumentar o contraste do botão de pular do onboarding",
+      "evidenceTurns": [4, 5]
+    },
+    {
+      "text": "Pedir acesso à câmera só quando a pessoa for usá-la pela primeira vez",
+      "evidenceTurns": [6, 7]
+    },
+    {
+      "text": "Colocar um fundo sólido atrás do texto das ilustrações em todas as telas",
+      "evidenceTurns": [8, 9]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Atualizar o protótipo com as mudanças",
+      "owner": "rafael",
+      "dueDate": "amanhã",
+      "evidenceTurns": [12]
+    },
+    {
+      "text": "Marcar uma nova rodada de testes com usuários",
+      "owner": "sofia",
+      "dueDate": "semana que vem",
+      "evidenceTurns": [13]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "Quem vai revisar as traduções dos textos para o espanhol?",
+      "evidenceTurns": [10, 11]
+    }
+  ]
+}

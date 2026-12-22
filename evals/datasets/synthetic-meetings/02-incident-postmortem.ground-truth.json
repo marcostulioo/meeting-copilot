@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "id": "02-incident-postmortem",
+  "title": "Post-mortem do incidente na API de pagamentos",
+  "language": "pt-BR",
+  "audio": "02-incident-postmortem.m4a",
+  "durationMs": 180214,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "diego": "Rocko (Português (Brasil))",
+      "elisa": "Flo (Português (Brasil))",
+      "fabio": "Eddy (Português (Brasil))",
+      "gabi": "Sandy (Português (Brasil))"
+    }
+  },
+  "participants": [
+    {
+      "id": "diego",
+      "name": "Diego",
+      "voice": "Rocko",
+      "rate": 175
+    },
+    {
+      "id": "elisa",
+      "name": "Elisa",
+      "voice": "Flo",
+      "rate": 185
+    },
+    {
+      "id": "fabio",
+      "name": "Fábio",
+      "voice": "Eddy",
+      "rate": 180
+    },
+    {
+      "id": "gabi",
+      "name": "Gabi",
+      "voice": "Sandy",
+      "rate": 190
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "diego",
+      "text": "Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo?",
+      "startMs": 500,
+      "endMs": 12323
+    },
+    {
+      "speaker": "elisa",
+      "text": "Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto.",
+      "startMs": 12673,
+      "endMs": 28428
+    },
+    {
+      "speaker": "fabio",
+      "text": "A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram.",
+      "startMs": 28978,
+      "endMs": 39359
+    },
+    {
+      "speaker": "gabi",
+      "text": "E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack.",
+      "startMs": 40109,
+      "endMs": 49005
+    },
+    {
+      "speaker": "diego",
+      "text": "Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations?",
+      "startMs": 49455,
+      "endMs": 60175
+    },
+    {
+      "speaker": "fabio",
+      "text": "Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção.",
+      "startMs": 60825,
+      "endMs": 70907
+    },
+    {
+      "speaker": "elisa",
+      "text": "Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês.",
+      "startMs": 71257,
+      "endMs": 79564
+    },
+    {
+      "speaker": "diego",
+      "text": "Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois.",
+      "startMs": 80114,
+      "endMs": 93270
+    },
+    {
+      "speaker": "gabi",
+      "text": "E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter.",
+      "startMs": 94020,
+      "endMs": 100757
+    },
+    {
+      "speaker": "diego",
+      "text": "Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira?",
+      "startMs": 101207,
+      "endMs": 106651
+    },
+    {
+      "speaker": "gabi",
+      "text": "Consigo. Fica comigo, runbook pronto até sexta-feira que vem.",
+      "startMs": 107301,
+      "endMs": 111818
+    },
+    {
+      "speaker": "elisa",
+      "text": "Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes.",
+      "startMs": 112168,
+      "endMs": 124539
+    },
+    {
+      "speaker": "diego",
+      "text": "Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog?",
+      "startMs": 125089,
+      "endMs": 134999
+    },
+    {
+      "speaker": "elisa",
+      "text": "Configuro, sim. Até quarta-feira o alerta está no ar.",
+      "startMs": 135749,
+      "endMs": 139588
+    },
+    {
+      "speaker": "fabio",
+      "text": "Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes.",
+      "startMs": 140038,
+      "endMs": 147806
+    },
+    {
+      "speaker": "gabi",
+      "text": "Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes.",
+      "startMs": 148456,
+      "endMs": 156996
+    },
+    {
+      "speaker": "diego",
+      "text": "É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto.",
+      "startMs": 157346,
+      "endMs": 165636
+    },
+    {
+      "speaker": "fabio",
+      "text": "E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco.",
+      "startMs": 166186,
+      "endMs": 173083
+    },
+    {
+      "speaker": "diego",
+      "text": "Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje.",
+      "startMs": 173833,
+      "endMs": 179414
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Migrations em tabelas com mais de um milhão de linhas precisam de revisão do time de dados",
+      "evidenceTurns": [6, 7, 8]
+    },
+    {
+      "text": "A cópia do volume de produção em staging fica para depois",
+      "evidenceTurns": [7, 8]
+    },
+    {
+      "text": "Criar um alerta de latência no p99 da API de pagamentos",
+      "evidenceTurns": [12, 13]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Escrever um runbook de rollback, incluindo quem tem permissão para reverter",
+      "evidenceTurns": [4, 9, 10, 11],
+      "owner": "gabi",
+      "dueDate": "próxima sexta-feira"
+    },
+    {
+      "text": "Configurar no Datadog o alerta de latência no p99",
+      "evidenceTurns": [13, 14],
+      "owner": "elisa",
+      "dueDate": "quarta-feira"
+    },
+    {
+      "text": "Levar à diretoria a pergunta sobre o reembolso de quem pagou duas vezes",
+      "evidenceTurns": [17],
+      "owner": "diego",
+      "dueDate": null
+    },
+    {
+      "text": "Revisar as migrations que estão na fila para ver se alguma tem o mesmo risco",
+      "evidenceTurns": [18],
+      "owner": "fabio",
+      "dueDate": null
+    },
+    {
+      "text": "Mandar o resumo no canal do incidente",
+      "evidenceTurns": [19],
+      "owner": "diego",
+      "dueDate": "hoje"
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "Os clientes afetados serão avisados por e-mail?",
+      "evidenceTurns": [15]
+    },
+    {
+      "text": "Quem pagou duas vezes será reembolsado automaticamente?",
+      "evidenceTurns": [15, 16, 17]
+    }
+  ]
+}

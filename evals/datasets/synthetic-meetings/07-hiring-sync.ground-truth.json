@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "id": "07-hiring-sync",
+  "title": "Alinhamento da vaga de backend",
+  "language": "pt-BR",
+  "audio": "07-hiring-sync.m4a",
+  "durationMs": 90587,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "tiago": "Grandpa (Português (Brasil))",
+      "vera": "Sandy (Português (Brasil))",
+      "wagner": "Eddy (Português (Brasil))"
+    }
+  },
+  "participants": [
+    {
+      "id": "tiago",
+      "name": "Tiago",
+      "voice": "Grandpa",
+      "rate": 175
+    },
+    {
+      "id": "vera",
+      "name": "Vera",
+      "voice": "Sandy",
+      "rate": 185
+    },
+    {
+      "id": "wagner",
+      "name": "Wagner",
+      "voice": "Eddy",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "vera",
+      "text": "Gente, vamos falar rapidinho da vaga de backend. Já são seis semanas com a vaga aberta e nenhuma contratação.",
+      "startMs": 500,
+      "endMs": 7829
+    },
+    {
+      "speaker": "tiago",
+      "text": "O problema é que a gente está pedindo experiência com Go, Kafka e Kubernetes ao mesmo tempo. Quase ninguém no mercado tem as três coisas.",
+      "startMs": 8179,
+      "endMs": 16877
+    },
+    {
+      "speaker": "wagner",
+      "text": "Concordo. Nas últimas 12 entrevistas, só duas pessoas passaram na etapa técnica, e as duas recusaram a proposta por causa do salário.",
+      "startMs": 17427,
+      "endMs": 26966
+    },
+    {
+      "speaker": "vera",
+      "text": "Então temos dois problemas: o perfil exigente demais e a faixa salarial.",
+      "startMs": 27716,
+      "endMs": 32553
+    },
+    {
+      "speaker": "tiago",
+      "text": "Sobre o perfil, eu tiraria Kafka dos requisitos. Dá para aprender em poucas semanas aqui dentro.",
+      "startMs": 33003,
+      "endMs": 39551
+    },
+    {
+      "speaker": "wagner",
+      "text": "Eu também tiraria. Go e Kubernetes já são suficientes.",
+      "startMs": 40201,
+      "endMs": 44382
+    },
+    {
+      "speaker": "vera",
+      "text": "Combinado, então: Kafka sai dos requisitos obrigatórios e vira um diferencial. Tiago, você atualiza a descrição da vaga?",
+      "startMs": 44732,
+      "endMs": 53458
+    },
+    {
+      "speaker": "tiago",
+      "text": "Atualizo, sim, ainda hoje.",
+      "startMs": 54008,
+      "endMs": 56293
+    },
+    {
+      "speaker": "wagner",
+      "text": "E a faixa salarial? A proposta que fizemos estava uns 20% abaixo do mercado.",
+      "startMs": 57043,
+      "endMs": 62821
+    },
+    {
+      "speaker": "vera",
+      "text": "Isso eu não consigo decidir sozinha. Vou levar para o RH e para o financeiro, e te dou uma resposta até a próxima terça.",
+      "startMs": 63271,
+      "endMs": 71148
+    },
+    {
+      "speaker": "wagner",
+      "text": "Outra coisa: vale a pena abrir a vaga também para pessoas de fora do Brasil, trabalhando remoto?",
+      "startMs": 71798,
+      "endMs": 78322
+    },
+    {
+      "speaker": "tiago",
+      "text": "Boa pergunta. Tem implicações jurídicas e de fuso horário que a gente nunca discutiu.",
+      "startMs": 78672,
+      "endMs": 84570
+    },
+    {
+      "speaker": "vera",
+      "text": "Vamos deixar isso para uma próxima conversa. Por hoje é isso, obrigada.",
+      "startMs": 85120,
+      "endMs": 89787
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Kafka sai dos requisitos obrigatórios da vaga e vira um diferencial",
+      "evidenceTurns": [2, 5, 6, 7]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Atualizar a descrição da vaga de backend",
+      "evidenceTurns": [7, 8],
+      "owner": "tiago",
+      "dueDate": "hoje"
+    },
+    {
+      "text": "Levar a faixa salarial ao RH e ao financeiro e dar uma resposta ao Wagner",
+      "evidenceTurns": [9, 10],
+      "owner": "vera",
+      "dueDate": "próxima terça"
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "A faixa salarial da vaga será revisada?",
+      "evidenceTurns": [9, 10]
+    },
+    {
+      "text": "Vale a pena abrir a vaga para pessoas de fora do Brasil, trabalhando remoto?",
+      "evidenceTurns": [11, 12, 13]
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "id": "04-product-roadmap",
+  "title": "Roadmap do primeiro trimestre",
+  "language": "pt-BR",
+  "audio": "04-product-roadmap.m4a",
+  "durationMs": 133697,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "julia": "Sandy (Português (Brasil))",
+      "lucas": "Eddy (Português (Brasil))",
+      "marina": "Grandma (Português (Brasil))"
+    }
+  },
+  "participants": [
+    {
+      "id": "julia",
+      "name": "Júlia",
+      "voice": "Sandy",
+      "rate": 185
+    },
+    {
+      "id": "lucas",
+      "name": "Lucas",
+      "voice": "Eddy",
+      "rate": 175
+    },
+    {
+      "id": "marina",
+      "name": "Marina",
+      "voice": "Grandma",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "julia",
+      "text": "Pessoal, a ideia de hoje é fechar o roadmap do primeiro trimestre. Temos três candidatos grandes: o modo escuro, a exportação de relatórios em PDF e a API pública.",
+      "startMs": 500,
+      "endMs": 11876
+    },
+    {
+      "speaker": "lucas",
+      "text": "Pelos dados de uso, 30% dos usuários ativos já pediram a exportação em PDF. É de longe o pedido mais frequente no suporte.",
+      "startMs": 12226,
+      "endMs": 21742
+    },
+    {
+      "speaker": "marina",
+      "text": "Mas a API pública tem mais impacto em receita. Dois clientes enterprise disseram que só renovam o contrato se tiverem integração via API até junho.",
+      "startMs": 22292,
+      "endMs": 32097
+    },
+    {
+      "speaker": "julia",
+      "text": "Quanto esses dois clientes representam?",
+      "startMs": 32847,
+      "endMs": 35263
+    },
+    {
+      "speaker": "marina",
+      "text": "Juntos, uns R$ 600 mil por ano. É quase 15% da receita recorrente.",
+      "startMs": 35713,
+      "endMs": 41859
+    },
+    {
+      "speaker": "lucas",
+      "text": "Isso muda tudo. Mas a API pública é grande. Só a parte de autenticação e rate limiting deve levar umas seis semanas.",
+      "startMs": 42509,
+      "endMs": 50690
+    },
+    {
+      "speaker": "julia",
+      "text": "Então proponho o seguinte: a API pública é a prioridade do trimestre, e a exportação em PDF entra logo depois, porque é menor. O modo escuro fica para o segundo trimestre.",
+      "startMs": 51040,
+      "endMs": 62909
+    },
+    {
+      "speaker": "marina",
+      "text": "Concordo. Faz sentido atacar a receita primeiro.",
+      "startMs": 63459,
+      "endMs": 66976
+    },
+    {
+      "speaker": "lucas",
+      "text": "Por mim também. Só peço que a gente não prometa data de entrega da API para os clientes antes de terminar o design técnico.",
+      "startMs": 67726,
+      "endMs": 75652
+    },
+    {
+      "speaker": "julia",
+      "text": "Justo. Lucas, você pode escrever o documento de design da API até o fim do mês?",
+      "startMs": 76102,
+      "endMs": 81649
+    },
+    {
+      "speaker": "lucas",
+      "text": "Posso. Eu entrego o design doc da API até o dia 31.",
+      "startMs": 82299,
+      "endMs": 86401
+    },
+    {
+      "speaker": "marina",
+      "text": "E eu converso com os dois clientes para entender exatamente quais endpoints eles precisam. Faço isso na semana que vem.",
+      "startMs": 86751,
+      "endMs": 94324
+    },
+    {
+      "speaker": "julia",
+      "text": "Ótimo. Uma questão que ainda não resolvemos: vamos cobrar pelo uso da API, ou ela vai estar incluída no plano enterprise?",
+      "startMs": 94874,
+      "endMs": 102690
+    },
+    {
+      "speaker": "marina",
+      "text": "Eu acho que deveria ser cobrada à parte, mas o financeiro precisa opinar.",
+      "startMs": 103440,
+      "endMs": 108046
+    },
+    {
+      "speaker": "lucas",
+      "text": "E tem outra dúvida: a gente versiona a API pela URL ou pelo header? Isso afeta o design.",
+      "startMs": 108496,
+      "endMs": 115109
+    },
+    {
+      "speaker": "julia",
+      "text": "Boa. Essa decisão técnica fica com você, Lucas, dentro do design doc. Já a questão da cobrança fica em aberto até falarmos com o financeiro.",
+      "startMs": 115759,
+      "endMs": 125359
+    },
+    {
+      "speaker": "julia",
+      "text": "Eu atualizo o roadmap no Notion hoje à tarde e compartilho com a empresa.",
+      "startMs": 125709,
+      "endMs": 130032
+    },
+    {
+      "speaker": "marina",
+      "text": "Perfeito. Valeu, gente.",
+      "startMs": 130582,
+      "endMs": 132897
+    }
+  ],
+  "decisions": [
+    {
+      "text": "A API pública é a prioridade do primeiro trimestre",
+      "evidenceTurns": [3, 5, 7, 8, 9]
+    },
+    {
+      "text": "A exportação de relatórios em PDF entra logo depois da API pública",
+      "evidenceTurns": [7]
+    },
+    {
+      "text": "O modo escuro fica para o segundo trimestre",
+      "evidenceTurns": [7]
+    },
+    {
+      "text": "Não prometer aos clientes data de entrega da API antes de terminar o design técnico",
+      "evidenceTurns": [9, 10]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Escrever o documento de design da API, incluindo como versioná-la",
+      "evidenceTurns": [10, 11, 16],
+      "owner": "lucas",
+      "dueDate": "dia 31"
+    },
+    {
+      "text": "Conversar com os dois clientes enterprise sobre os endpoints de que precisam",
+      "evidenceTurns": [12],
+      "owner": "marina",
+      "dueDate": "semana que vem"
+    },
+    {
+      "text": "Atualizar o roadmap no Notion e compartilhar com a empresa",
+      "evidenceTurns": [17],
+      "owner": "julia",
+      "dueDate": "hoje à tarde"
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "O uso da API será cobrado à parte ou incluído no plano enterprise?",
+      "evidenceTurns": [13, 14, 16]
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "03-one-on-one",
+  "title": "Conversa individual entre Helena e Igor",
+  "language": "pt-BR",
+  "audio": "03-one-on-one.m4a",
+  "durationMs": 97254,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "helena": "Luciana",
+      "igor": "Grandpa (Português (Brasil))"
+    }
+  },
+  "participants": [
+    {
+      "id": "helena",
+      "name": "Helena",
+      "voice": "Luciana",
+      "rate": 175
+    },
+    {
+      "id": "igor",
+      "name": "Igor",
+      "voice": "Grandpa",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "helena",
+      "text": "Oi, Igor, tudo bem? Como foram essas últimas duas semanas?",
+      "startMs": 500,
+      "endMs": 5144
+    },
+    {
+      "speaker": "igor",
+      "text": "Tudo certo, Helena. Foram corridas, mas boas. Terminei a migração do serviço de notificações para o Kubernetes, e o deploy agora leva cinco minutos em vez de meia hora.",
+      "startMs": 5494,
+      "endMs": 17469
+    },
+    {
+      "speaker": "helena",
+      "text": "Que ótimo, isso fez diferença para o time inteiro. Aliás, eu queria falar sobre o seu próximo passo. Você comentou que queria mais oportunidades de liderança.",
+      "startMs": 18019,
+      "endMs": 29403
+    },
+    {
+      "speaker": "igor",
+      "text": "Sim, eu gostaria de começar a mentorar alguém, ou liderar algum projeto pequeno.",
+      "startMs": 30153,
+      "endMs": 35175
+    },
+    {
+      "speaker": "helena",
+      "text": "Então tenho uma proposta. Vamos receber três pessoas novas em fevereiro. Que tal você liderar o onboarding delas?",
+      "startMs": 35625,
+      "endMs": 44083
+    },
+    {
+      "speaker": "igor",
+      "text": "Topo, com certeza. Acho que vai ser uma boa experiência.",
+      "startMs": 44733,
+      "endMs": 48865
+    },
+    {
+      "speaker": "helena",
+      "text": "Combinado, então. Você fica responsável pelo onboarding das pessoas novas.",
+      "startMs": 49215,
+      "endMs": 55167
+    },
+    {
+      "speaker": "igor",
+      "text": "Uma coisa que eu queria fazer antes disso é uma tech talk sobre Kubernetes para o time, explicando o que mudou no deploy.",
+      "startMs": 55717,
+      "endMs": 62855
+    },
+    {
+      "speaker": "helena",
+      "text": "Excelente ideia. Consegue apresentar no dia 15, na reunião geral de engenharia?",
+      "startMs": 63605,
+      "endMs": 69506
+    },
+    {
+      "speaker": "igor",
+      "text": "Consigo. Eu preparo a apresentação para o dia 15.",
+      "startMs": 69956,
+      "endMs": 73818
+    },
+    {
+      "speaker": "igor",
+      "text": "Ah, e eu queria perguntar: tem orçamento para eu ir na KubeCon esse ano?",
+      "startMs": 74468,
+      "endMs": 79348
+    },
+    {
+      "speaker": "helena",
+      "text": "Ainda não sei. O orçamento de eventos só sai em março, então não consigo te responder agora. Mas eu te mando o formulário de pedido de treinamento até sexta, para você já deixar preenchido.",
+      "startMs": 79698,
+      "endMs": 93135
+    },
+    {
+      "speaker": "igor",
+      "text": "Obrigado, Helena. Até a próxima.",
+      "startMs": 93685,
+      "endMs": 96454
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Igor vai liderar o onboarding das três pessoas novas que chegam em fevereiro",
+      "evidenceTurns": [5, 6, 7]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Apresentar uma tech talk sobre Kubernetes na reunião geral de engenharia",
+      "evidenceTurns": [8, 9, 10],
+      "owner": "igor",
+      "dueDate": "dia 15"
+    },
+    {
+      "text": "Mandar para o Igor o formulário de pedido de treinamento",
+      "evidenceTurns": [12],
+      "owner": "helena",
+      "dueDate": "sexta"
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "Há orçamento para o Igor ir à KubeCon este ano?",
+      "evidenceTurns": [11, 12]
+    }
+  ]
+}

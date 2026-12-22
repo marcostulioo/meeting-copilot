@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "id": "05-client-kickoff",
+  "title": "Kickoff do aplicativo de agendamento",
+  "language": "pt-BR",
+  "participants": [
+    {
+      "id": "nina",
+      "name": "Nina",
+      "voice": "Shelley",
+      "rate": 180
+    },
+    {
+      "id": "otavio",
+      "name": "Otávio",
+      "voice": "Rocko",
+      "rate": 170
+    },
+    {
+      "id": "paula",
+      "name": "Paula",
+      "voice": "Flo",
+      "rate": 185
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "nina",
+      "text": "Bom dia, Otávio. Obrigada por separar esse tempo. Hoje queremos alinhar o escopo do aplicativo de agendamento e os próximos passos."
+    },
+    {
+      "speaker": "otavio",
+      "text": "Bom dia. Para nós, o essencial é que o paciente consiga marcar e cancelar consultas pelo celular, e que a clínica receba tudo no sistema que já usamos."
+    },
+    {
+      "speaker": "paula",
+      "text": "Que sistema vocês usam hoje? Ele tem uma API que a gente possa integrar?"
+    },
+    {
+      "speaker": "otavio",
+      "text": "Usamos um sistema próprio, feito há uns dez anos. Acho que tem uma API, mas não sei se está documentada."
+    },
+    {
+      "speaker": "paula",
+      "text": "Então esse é o maior risco do projeto. Sem documentação, a integração pode levar o dobro do tempo."
+    },
+    {
+      "speaker": "nina",
+      "text": "Otávio, você consegue pedir para o fornecedor a documentação dessa API?"
+    },
+    {
+      "speaker": "otavio",
+      "text": "Consigo, vou falar com eles ainda essa semana."
+    },
+    {
+      "speaker": "nina",
+      "text": "Ótimo. Sobre as plataformas: a ideia é lançar em iOS e Android ao mesmo tempo?"
+    },
+    {
+      "speaker": "otavio",
+      "text": "Sim. A maioria dos nossos pacientes usa Android, mas não queremos deixar ninguém de fora."
+    },
+    {
+      "speaker": "paula",
+      "text": "Então eu recomendo React Native. Com um código só, a gente atende as duas plataformas e reduz o custo."
+    },
+    {
+      "speaker": "otavio",
+      "text": "Pode ser. Confio na recomendação de vocês."
+    },
+    {
+      "speaker": "nina",
+      "text": "Então fica decidido: o aplicativo será feito em React Native, para iOS e Android."
+    },
+    {
+      "speaker": "nina",
+      "text": "E o lançamento? Vocês têm alguma data em mente?"
+    },
+    {
+      "speaker": "otavio",
+      "text": "A diretoria quer lançar antes de julho, mas eu sei que depende dessa integração."
+    },
+    {
+      "speaker": "paula",
+      "text": "Antes de prometer qualquer data, eu preciso ver a API. Talvez dê para lançar em julho com uma primeira versão sem integração, só com agendamento manual."
+    },
+    {
+      "speaker": "otavio",
+      "text": "Isso eu preciso levar para a diretoria. Não sei se eles aceitam uma versão sem integração."
+    },
+    {
+      "speaker": "nina",
+      "text": "Sem problema. Eu vou montar uma proposta com duas opções de cronograma e mando para você."
+    },
+    {
+      "speaker": "paula",
+      "text": "E eu preparo uma estimativa técnica das duas opções, para entrar na proposta."
+    },
+    {
+      "speaker": "otavio",
+      "text": "Perfeito. Fico no aguardo. Obrigado, pessoal."
+    }
+  ],
+  "decisions": [
+    {
+      "text": "O aplicativo será feito em React Native, para iOS e Android",
+      "evidenceTurns": [9, 10, 11, 12]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Pedir ao fornecedor a documentação da API do sistema da clínica",
+      "owner": "otavio",
+      "dueDate": "essa semana",
+      "evidenceTurns": [6, 7]
+    },
+    {
+      "text": "Montar uma proposta com duas opções de cronograma e mandar para o Otávio",
+      "owner": "nina",
+      "dueDate": null,
+      "evidenceTurns": [17]
+    },
+    {
+      "text": "Preparar uma estimativa técnica das duas opções de cronograma",
+      "owner": "paula",
+      "dueDate": null,
+      "evidenceTurns": [18]
+    },
+    {
+      "text": "Levar à diretoria a opção de lançar uma primeira versão sem integração",
+      "owner": "otavio",
+      "dueDate": null,
+      "evidenceTurns": [16]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "A diretoria aceita lançar em julho uma primeira versão sem integração, só com agendamento manual?",
+      "evidenceTurns": [14, 15, 16]
+    }
+  ]
+}
