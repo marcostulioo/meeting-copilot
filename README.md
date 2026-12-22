@@ -53,6 +53,8 @@ Ask about the support schedule.
 ```
 **Settings…** opens the Settings window. Pick the summary provider: **OpenRouter** (default) with its model and your API key, or **Ollama (offline, on this Mac)** with its base URL (must be on localhost) and model. The key is encrypted with Electron's `safeStorage`, whose key lives in the macOS Keychain, and the window only shows whether one is saved, never the key itself. **Summary language** writes every Summary in the Meeting's main language (default) or in a fixed one, e.g. always Portuguese. Changes apply to the next Summary; each Summary says which provider and model produced it.
 
+![Settings window with OpenRouter selected, the API key saved in the Keychain and Portuguese as the summary language](docs/images/settings-window.png)
+
 More screenshots and GIFs will come with live recording.
 
 ## Stack
