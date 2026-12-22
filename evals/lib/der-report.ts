@@ -18,6 +18,8 @@ export interface MeetingSeparation {
   score: DiarizationScore
   /** Scored with no collar: every millisecond counts. */
   scoreWithoutCollar: DiarizationErrors
+  /** Scored with the collar, forgiving voices the User can merge by naming them alike. */
+  scoreAfterMerges: DiarizationErrors
   /** The transcript's Segments labeled from this separation's turns, as the engine labels them. */
   segmentLabels: SegmentLabelScore
 }
@@ -32,6 +34,8 @@ export interface ThresholdSummary {
   falseAlarm: number
   confusion: number
   derWithoutCollar: number
+  /** DER once split voices are merged: what renaming cannot fix. */
+  derAfterMerges: number
   /** Meetings where the separation found exactly as many voices as there are Speakers. */
   exactSpeakerCount: number
   tooFewSpeakers: number
@@ -67,6 +71,9 @@ export function summarizeThreshold(
     confusion: rate(errors.confusionMs),
     derWithoutCollar: diarizationErrorRate(
       sumDiarizationErrors(meetings.map((m) => m.scoreWithoutCollar))
+    ),
+    derAfterMerges: diarizationErrorRate(
+      sumDiarizationErrors(meetings.map((m) => m.scoreAfterMerges))
     ),
     exactSpeakerCount: meetings.filter((m) => countDifference(m) === 0).length,
     tooFewSpeakers: meetings.filter((m) => countDifference(m) < 0).length,
@@ -133,13 +140,15 @@ export function renderDerMarkdown(report: DerReport): string {
       `DER is scored with a ${report.collarMs} ms collar around each reference turn boundary, ` +
       'with overlapped speech scored (the meetings have none). ' +
       `Segments are transcribed by ${report.whisperModel} and labeled as the engine labels them.`,
+    '"DER after merges" maps each voice found to the Speaker it agrees with longest, even if another voice maps there too: ' +
+      'the error left once the User gives the voices that are one person the same name. Merged Speakers are never forgiven.',
     '',
-    '| Threshold | DER | Missed | False alarm | Confusion | DER without collar | Exact Speaker count | Too few / too many | Segments right | Segments unlabeled | Real-time factor |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| Threshold | DER | Missed | False alarm | Confusion | DER without collar | DER after merges | Exact Speaker count | Too few / too many | Segments right | Segments unlabeled | Real-time factor |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.summaries.map(
       (s) =>
         `| ${notes(s.threshold)} | ${percent(s.der)} | ${percent(s.missed)} | ${percent(s.falseAlarm)} | ` +
-        `${percent(s.confusion)} | ${percent(s.derWithoutCollar)} | ${s.exactSpeakerCount}/${s.meetings} | ` +
+        `${percent(s.confusion)} | ${percent(s.derWithoutCollar)} | ${percent(s.derAfterMerges)} | ${s.exactSpeakerCount}/${s.meetings} | ` +
         `${s.tooFewSpeakers} / ${s.tooManySpeakers} | ${percent(s.labelAccuracy)} | ` +
         `${percent(s.unlabeledShare)} | ${s.realTimeFactor.toFixed(3)} |`
     ),

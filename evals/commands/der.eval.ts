@@ -1,4 +1,4 @@
-// npm run eval:der                              clustering thresholds 0.30 to 0.90, in steps of 0.05
+// npm run eval:der                              clustering thresholds 0.25 to 0.80, in steps of 0.05
 // EVAL_THRESHOLDS=0.5,0.6 npm run eval:der      only the listed thresholds
 //
 // Separates the Speakers of every synthetic meeting at each clustering threshold, with the
@@ -50,7 +50,8 @@ import { startRefusingSummaryProvider } from './refusing-summary-provider'
 
 /** The usual DER collar (NIST RT, DIHARD's first edition, pyannote.metrics' examples). */
 const COLLAR_MS = 250
-const THRESHOLDS = Array.from({ length: 13 }, (_, i) => Math.round((0.3 + i * 0.05) * 100) / 100)
+/** 0.25 to 0.80: below, every meeting is split into too many voices; above, merged into too few. */
+const THRESHOLDS = Array.from({ length: 12 }, (_, i) => Math.round((0.25 + i * 0.05) * 100) / 100)
 const SEGMENTATION_MODEL = join(APP_MODELS_DIR, models.speakerSegmentation.file)
 const EMBEDDING_MODEL = join(APP_MODELS_DIR, models.speakerEmbedding.file)
 const WHISPER_MODEL = join(APP_MODELS_DIR, models.whisper.file)
@@ -156,6 +157,10 @@ async function separate(meeting: PreparedMeeting, threshold: number): Promise<Me
     separationMs,
     score: scoreDiarization(meeting.reference, hypothesis, { collarMs: COLLAR_MS }),
     scoreWithoutCollar: scoreDiarization(meeting.reference, hypothesis, { collarMs: 0 }),
+    scoreAfterMerges: scoreDiarization(meeting.reference, hypothesis, {
+      collarMs: COLLAR_MS,
+      allowMerges: true
+    }),
     segmentLabels: scoreLabelsFromTurns(meeting, turns)
   }
 }
