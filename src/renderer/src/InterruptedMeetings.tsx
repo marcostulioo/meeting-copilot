@@ -55,8 +55,8 @@ function InterruptedMeeting({ meeting }: { meeting: Meeting }): React.JSX.Elemen
         {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} saved
       </span>
       {confirming ? (
-        <div className="interrupted-actions" role="group" aria-label="Discard this recording?">
-          <p>Discard this recording for good?</p>
+        <div className="interrupted-actions" role="group" aria-label="Discard this Meeting?">
+          <p>Discard this Meeting and its audio for good?</p>
           <button type="button" className="danger" onClick={discard}>
             Discard
           </button>

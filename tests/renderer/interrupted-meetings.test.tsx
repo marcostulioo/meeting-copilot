@@ -89,7 +89,7 @@ describe('the interrupted Meetings banner', () => {
     expect(await api.getMeeting(doomed.id)).toBeDefined()
 
     await userEvent.click(within(banner()).getByRole('button', { name: 'Discard…' }))
-    expect(banner()).toHaveTextContent('Discard this recording for good?')
+    expect(banner()).toHaveTextContent('Discard this Meeting and its audio for good?')
     await userEvent.click(within(banner()).getByRole('button', { name: 'Discard' }))
 
     expect(await api.getMeeting(doomed.id)).toBeUndefined()
