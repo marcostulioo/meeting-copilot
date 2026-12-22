@@ -251,6 +251,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
+  /** Aborts a Meeting's Speaker separation when the User deletes it. */
+  const separations = new Map<string, AbortController>()
   const now = options.clock ?? (() => new Date())
   const summaryOptions = options.summary ?? {}
 
@@ -511,15 +513,20 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     diarizer: Diarizer
   ): Promise<void> {
     moveToStage(meetingId, 'separating-speakers')
+    const deleted = new AbortController()
+    separations.set(meetingId, deleted)
     try {
       const turns = await diarizer.diarize(wavPath, {
         timeBudgetMs: options.diarization?.timeBudgetMs ?? defaultTimeBudgetMs(audioDurationMs),
-        signal: closing.signal
+        signal: AbortSignal.any([closing.signal, deleted.signal])
       })
       if (isDeleted(meetingId)) return
       store.setSpeakers(meetingId, labelSegments(store.getFinalTranscript(meetingId), turns))
     } catch (error) {
+      if (isDeleted(meetingId)) return
       console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
+    } finally {
+      separations.delete(meetingId)
     }
   }
 
@@ -663,6 +670,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async deleteMeeting(id) {
       assertOpen()
       if (!store.deleteMeeting(id)) return
+      separations.get(id)?.abort()
       const recording = recordings.get(id)
       recordings.delete(id)
       recording?.finish()

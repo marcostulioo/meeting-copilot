@@ -1,4 +1,5 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -28,6 +29,15 @@ export { missingDiarizationModelsMessage }
 
 export const fakeWhisperServer = join(__dirname, 'fake-whisper-server.mjs')
 
+export const fakeDiarizationWorker = join(__dirname, 'fake-diarization-worker.mjs')
+
+/** How the fake Speaker separation process answers (see fake-diarization-worker.mjs). */
+export type FakeDiarization =
+  | { turns: { startMs: number; endMs: number; speaker: number }[] }
+  | { fail: string }
+  | { exit: number }
+  | { hang: true }
+
 /** whisper-server's verbose JSON: what the fake whisper-server transcribes any audio to. */
 export interface FakeTranscript {
   language: string
@@ -43,6 +53,8 @@ export interface TestEngine {
   ollama: FakeLlmServer
   /** Switches Settings to Ollama with this model, served by the fake Ollama. */
   useOllama(model?: string): void
+  /** The process ID of the last fake Speaker separation process, once one has started. */
+  fakeDiarizationPid(): Promise<number | undefined>
   events: EngineEvent[]
   /** Resolves with the stage event once the Meeting reaches `stage` (or rejects on another final stage). */
   waitForStage(meetingId: string, stage: MeetingStage): Promise<EngineEvent>
@@ -68,6 +80,8 @@ export async function startTestEngine(
      * overrides say otherwise. Off by default, so other tests don't pay for it.
      */
     diarization?: DiarizationOverrides
+    /** Replaces Speaker separation with the fake process behaving like this (no models needed). */
+    fakeDiarization?: FakeDiarization
     dataDir?: string
     /** Encrypts the saved API key, as the app's Keychain-backed safeStorage does. */
     secretEncryptor?: SecretEncryptor
@@ -81,6 +95,17 @@ export async function startTestEngine(
     const modelPath = join(dataDir, 'fake-model.json')
     await writeFile(modelPath, JSON.stringify({ inference: { body: overrides.fakeTranscript } }))
     fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
+  }
+  let diarization = overrides.diarization
+  if (overrides.fakeDiarization) {
+    const behaviorPath = join(dataDir, 'fake-diarization.json')
+    await writeFile(behaviorPath, JSON.stringify(overrides.fakeDiarization))
+    diarization = {
+      segmentationModelPath: behaviorPath,
+      embeddingModelPath: behaviorPath,
+      workerPath: fakeDiarizationWorker,
+      ...diarization
+    }
   }
   const llm = await FakeLlmServer.start()
   const ollama = await FakeLlmServer.start()
@@ -101,11 +126,11 @@ export async function startTestEngine(
     summary,
     clock: overrides.clock,
     secretEncryptor: overrides.secretEncryptor,
-    ...(overrides.diarization && {
+    ...(diarization && {
       diarization: {
         segmentationModelPath: diarizationModels?.segmentationModelPath ?? 'missing-model.onnx',
         embeddingModelPath: diarizationModels?.embeddingModelPath ?? 'missing-model.onnx',
-        ...overrides.diarization
+        ...diarization
       }
     })
   })
@@ -156,6 +181,10 @@ export async function startTestEngine(
         ollamaBaseUrl: ollama.baseUrl,
         ollamaModel: model
       })
+    },
+    async fakeDiarizationPid() {
+      const pidFile = join(dataDir, 'fake-diarization.json.pid')
+      return existsSync(pidFile) ? Number(await readFile(pidFile, 'utf8')) : undefined
     },
     events,
     waitForStage,
