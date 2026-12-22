@@ -39,7 +39,8 @@ import type {
   MeetingStage,
   SearchHit,
   Settings,
-  SettingsState
+  SettingsState,
+  Speaker
 } from './types'
 import { defaultWhisperServerPath } from './whisper-server-path'
 
@@ -227,6 +228,9 @@ const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
   system: { speaker: 'Others', rank: 1 }
 }
 
+/** Speakers known from the Channel, not told apart by voice, so they are not renamed. */
+const channelSpeakers = new Set(Object.values(liveChannels).map((c) => c.speaker))
+
 /** A new Meeting, as stored before any of its work is done. */
 const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
   id: randomUUID(),
@@ -239,6 +243,10 @@ const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date)
   mainLanguage: null,
   summaryFailureReason: null
 })
+/**
+ * Provisional: the middle of the range that worked on the fixtures, until the diarization eval
+ * (ticket 14) tunes it.
+ */
 const DEFAULT_CLUSTERING_THRESHOLD = 0.5
 const defaultTimeBudgetMs = (audioDurationMs: number): number => 30_000 + audioDurationMs / 4
 
@@ -358,13 +366,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     await Promise.all(audioFilesOf(meetingId).map((path) => rm(path, { force: true })))
   }
 
+  /** The voices Speaker separation told apart in the Meeting, with the names the User gave them. */
+  const speakersOf = (id: string): Speaker[] =>
+    store.getSpeakers(id).filter((speaker) => !channelSpeakers.has(speaker.label))
+
   const getMeeting = (id: string): MeetingDetail | undefined => {
     const meeting = store.getMeeting(id)
     return (
       meeting && {
         ...meeting,
         finalTranscript: store.getFinalTranscript(id),
-        speakers: store.getSpeakers(id),
+        speakers: speakersOf(id),
         summary: store.getSummary(id)
       }
     )
@@ -678,7 +690,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     renameSpeaker(meetingId, label, name) {
       assertOpen()
       if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
-      if (!store.getSpeakers(meetingId).some((speaker) => speaker.label === label)) {
+      if (!speakersOf(meetingId).some((speaker) => speaker.label === label)) {
         throw new Error(`This Meeting has no "${label}"`)
       }
       const trimmed = name.trim()

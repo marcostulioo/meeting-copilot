@@ -116,7 +116,7 @@ export interface Speaker {
 
 export interface MeetingDetail extends Meeting {
   finalTranscript: Segment[]
-  /** The Meeting's Speakers, in order of first appearance. */
+  /** The voices told apart in the Meeting (never "Me" or "Others"), in order of first appearance. */
   speakers: Speaker[]
   summary: Summary | null
 }

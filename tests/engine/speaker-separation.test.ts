@@ -12,6 +12,7 @@ import {
   type TestEngine,
   whisperModel
 } from '../support/engine'
+import { appendBothInFrames, tone } from '../support/pcm'
 
 // tests/fixtures/speakers-pt-br.m4a: five turns by three macOS `say` voices, 0.6 s apart.
 //   0.0–5.4 s  Luciana  "Bom dia, pessoal. Vamos revisar o cronograma do lançamento do aplicativo."
@@ -386,5 +387,43 @@ describe('renaming Speakers', () => {
     expect(prompt).toContain(`#${segments[0].id} [00:00:00] Speaker 1: Frase 1.`)
     expect(prompt).toContain(`#${segments[1].id} [00:00:04] Ana: Frase 2.`)
     expect(prompt).not.toContain('Speaker 2')
+  })
+})
+
+describe('live Meetings (their voices are told apart in ticket 19)', () => {
+  test('keep "Me" and "Others" and have no Speakers to rename yet', async () => {
+    t = await startTestEngine({
+      fakeTranscript: { language: 'portuguese', segments: [{ start: 0, end: 1, text: 'Oi.' }] },
+      fakeDiarization: { turns: [turn(0, 2, 1)] }
+    })
+    const meeting = await t.engine.startMeeting()
+    appendBothInFrames(t.engine, meeting.id, { microphone: tone(2_000), system: tone(2_000) })
+    await t.engine.stopMeeting(meeting.id)
+    await t.waitForStage(meeting.id, 'ready')
+
+    const detail = t.engine.getMeeting(meeting.id)!
+    expect(stagesOf(t, meeting.id)).not.toContain('separating-speakers')
+    expect(detail.finalTranscript.map((s) => s.speaker)).toEqual(['Me', 'Others'])
+    expect(detail.speakers).toEqual([])
+    expect(() => t!.engine.renameSpeaker(meeting.id, 'Others', 'Ana')).toThrow(
+      'This Meeting has no "Others"'
+    )
+  })
+})
+
+describe('the export of a Meeting', () => {
+  test('names each Speaker as the User renamed them', async () => {
+    t = await startTestEngine({
+      fakeTranscript: sixSegments,
+      fakeDiarization: { turns: [turn(0, 4, 5), turn(4, 8, 8)] }
+    })
+    const meeting = await importSpeakers(t, 'planning-pt-br.m4a')
+
+    t.engine.renameSpeaker(meeting.id, 'Speaker 2', 'Ana')
+
+    const { markdown } = t.engine.exportMarkdown(meeting.id)
+    expect(markdown).toContain('**Speakers:** Speaker 1, Ana')
+    expect(markdown).toContain('Ana:** Frase 2.')
+    expect(markdown).not.toContain('Speaker 2')
   })
 })
