@@ -24,7 +24,8 @@
     "test:coverage": "vitest run --coverage",
     "eval:generate-meetings": "vitest run --config vitest.evals.config.mts evals/commands/generate-meetings.eval.ts",
     "eval:download-fleurs": "vitest run --config vitest.evals.config.mts evals/commands/download-fleurs.eval.ts",
-    "eval:wer": "vitest run --config vitest.evals.config.mts evals/commands/wer.eval.ts"
+    "eval:wer": "vitest run --config vitest.evals.config.mts evals/commands/wer.eval.ts",
+    "eval:summary": "node scripts/eval-summary.mts"
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^2.0.0",
