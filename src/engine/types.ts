@@ -128,6 +128,11 @@ export type EngineEvent =
   | { type: 'meeting-exported'; meetingId: string; filePath: string }
   /** Auto-export could not write the file; the Meeting is still ready. */
   | { type: 'meeting-export-failed'; meetingId: string; reason: string }
+  /**
+   * A recording Channel delivered only zeros for a few seconds: usually a missing permission
+   * or a broken capture. Raised once per silent stretch; audio with sound re-arms it.
+   */
+  | { type: 'channel-silent'; meetingId: string; channel: Channel }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 

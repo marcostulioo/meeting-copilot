@@ -4,15 +4,22 @@ import { rm, writeFile } from 'node:fs/promises'
 import { extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
+import { LiveRecording, type RecordedChannel } from './live-recording'
 import { Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
   type SummaryProvider,
   type SummaryProviderConfig
 } from './summary-provider'
-import { WhisperServerTranscriber, type Transcriber, type Transcription } from './transcriber'
+import {
+  WhisperServerTranscriber,
+  type TranscribedSegment,
+  type Transcriber,
+  type Transcription
+} from './transcriber'
 import type {
   CopyablePart,
+  Channel,
   EngineEvent,
   EngineEventListener,
   ExportSettings,
@@ -27,7 +34,7 @@ import { defaultWhisperServerPath } from './whisper-server-path'
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
 
 export interface MeetingEngineOptions {
-  /** Folder for the SQLite database and temporary audio. */
+  /** Folder for the SQLite database and audio (live recordings in `audio/`). */
   dataDir: string
   transcription: {
     modelPath: string
@@ -51,6 +58,23 @@ export interface MeetingEngine {
    * its progress through "meeting-stage-changed" events.
    */
   importFile(filePath: string): Promise<Meeting>
+  /**
+   * Starts recording a live Meeting; only one can record at a time. Feed it with
+   * `appendAudio` and end it with `stopMeeting`.
+   */
+  startMeeting(): Promise<Meeting>
+  /**
+   * Appends 16 kHz mono 16-bit PCM samples to a Channel of the recording Meeting. They are on
+   * disk, in a valid WAV file per Channel, when this returns. Emits "channel-silent" when a
+   * Channel delivers only zeros for a few seconds.
+   */
+  appendAudio(meetingId: string, channel: Channel, samples: Int16Array): void
+  /**
+   * Stops recording and, in the background, produces the Final Transcript of each Channel
+   * (Speaker "Me" for the microphone, "Others" for the system audio, merged in time order),
+   * deletes the audio and summarizes. Resolves once the Meeting is transcribing.
+   */
+  stopMeeting(meetingId: string): Promise<void>
   /** Meetings, most recent first. */
   listMeetings(): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
@@ -108,15 +132,30 @@ const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
 const EXPORT_SETTINGS_KEY = 'export'
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
+/** A live Meeting's transcription: every Channel's Segments, merged in time order. */
+interface ChannelTranscription {
+  language: string | null
+  segments: (TranscribedSegment & { channel: Channel })[]
+}
+
+/** Who speaks on each Channel of a live Meeting, until Speaker separation tells voices apart. */
+const speakerOf: Record<Channel, string> = { microphone: 'Me', system: 'Others' }
+/** When two Segments start together, the microphone's comes first. */
+const channelOrder = (channel: Channel): number => (channel === 'microphone' ? 0 : 1)
+
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
   mkdirSync(options.dataDir, { recursive: true })
   const tmpDir = join(options.dataDir, 'tmp')
   mkdirSync(tmpDir, { recursive: true })
+  const audioDir = join(options.dataDir, 'audio')
+  mkdirSync(audioDir, { recursive: true })
 
   const store = new Store(join(options.dataDir, 'meeting-copilot.sqlite'))
   const decoder: AudioDecoder = new AfconvertDecoder()
   const listeners = new Set<EngineEventListener>()
   const inFlight = new Set<Promise<void>>()
+  /** Live Meetings being recorded, by Meeting id. */
+  const recordings = new Map<string, LiveRecording>()
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
@@ -148,8 +187,20 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     emit({ type: 'meeting-stage-changed', meetingId, stage, ...(reason ? { reason } : {}) })
   }
 
-  /** Every audio file the engine may hold for a Meeting. Live capture will add its Channel files. */
-  const audioFilesOf = (meetingId: string): string[] => [join(tmpDir, `${meetingId}.wav`)]
+  /** Where a live Meeting's Channel is recorded: a WAV file that stays valid while it grows. */
+  const channelAudioPath = (meetingId: string, channel: Channel): string =>
+    join(audioDir, `${meetingId}.${channel}.wav`)
+
+  /** Every audio file the engine may hold for a Meeting. */
+  const audioFilesOf = (meetingId: string): string[] => [
+    join(tmpDir, `${meetingId}.wav`),
+    channelAudioPath(meetingId, 'microphone'),
+    channelAudioPath(meetingId, 'system')
+  ]
+
+  const deleteAudioOf = async (meetingId: string): Promise<void> => {
+    await Promise.all(audioFilesOf(meetingId).map((path) => rm(path, { force: true })))
+  }
 
   const getMeeting = (id: string): MeetingDetail | undefined => {
     const meeting = store.getMeeting(id)
@@ -231,6 +282,62 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     }
   }
 
+  /**
+   * Transcribes each Channel that recorded sound (one after the other; whisper-server
+   * serializes requests anyway), labels its Segments by Speaker and merges them by start
+   * time. A Channel of only zeros is skipped, so Whisper cannot hallucinate on silence.
+   */
+  async function transcribeChannels(recorded: RecordedChannel[]): Promise<ChannelTranscription> {
+    const segments: ChannelTranscription['segments'] = []
+    let language: string | null = null
+    let mostSegments = 0
+    for (const { channel, path } of recorded.filter((r) => r.hasSound)) {
+      const transcription = await transcriber.transcribe(path)
+      segments.push(...transcription.segments.map((s) => ({ ...s, channel })))
+      // The Channel with the most speech decides the language until the Summary detects it.
+      if (transcription.segments.length > mostSegments) {
+        mostSegments = transcription.segments.length
+        language = transcription.language
+      }
+    }
+    segments.sort((a, b) => a.startMs - b.startMs || channelOrder(a.channel) - channelOrder(b.channel))
+    return { language, segments }
+  }
+
+  /**
+   * After a live Meeting stops: Final Transcript per Channel, then the audio is deleted and
+   * the Meeting summarized. If transcription fails the audio is kept, so the Meeting can be
+   * finished later from it; deleting the Meeting removes it.
+   */
+  async function finishLiveMeeting(meetingId: string, recorded: RecordedChannel[]): Promise<void> {
+    let transcription: ChannelTranscription
+    try {
+      transcription = await transcribeChannels(recorded)
+      if (isDeleted(meetingId)) return
+      store.saveFinalTranscript(
+        meetingId,
+        transcription.language,
+        transcription.segments.map((s) => ({ ...s, speaker: speakerOf[s.channel] }))
+      )
+    } catch (error) {
+      if (isDeleted(meetingId)) return
+      const reason = closed
+        ? 'Meeting Copilot was closed before the Final Transcript finished'
+        : errorMessage(error)
+      moveToStage(meetingId, 'failed', reason)
+      return
+    }
+    await deleteAudioOf(meetingId)
+    if (transcription.segments.length === 0) moveToStage(meetingId, 'ready')
+    else await summarize(meetingId)
+  }
+
+  const recordingOf = (meetingId: string): LiveRecording => {
+    const recording = recordings.get(meetingId)
+    if (!recording) throw new Error(`No Meeting is recording with id ${meetingId}`)
+    return recording
+  }
+
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
     const [wavPath] = audioFilesOf(meetingId)
     let transcription: Transcription
@@ -294,6 +401,46 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return meeting
     },
 
+    async startMeeting() {
+      assertOpen()
+      if (recordings.size > 0) throw new Error('A Meeting is already being recorded')
+      const meeting: Meeting = {
+        id: randomUUID(),
+        source: 'live',
+        stage: 'recording',
+        failureReason: null,
+        title: null,
+        createdAt: now().toISOString(),
+        durationMs: null,
+        mainLanguage: null,
+        summaryFailureReason: null
+      }
+      store.insertMeeting(meeting)
+      recordings.set(
+        meeting.id,
+        new LiveRecording(
+          (channel) => channelAudioPath(meeting.id, channel),
+          (channel) => emit({ type: 'channel-silent', meetingId: meeting.id, channel })
+        )
+      )
+      emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
+      return meeting
+    },
+
+    appendAudio(meetingId, channel, samples) {
+      assertOpen()
+      recordingOf(meetingId).append(channel, samples)
+    },
+
+    async stopMeeting(meetingId) {
+      assertOpen()
+      const recorded = recordingOf(meetingId).finish()
+      recordings.delete(meetingId)
+      store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
+      moveToStage(meetingId, 'transcribing')
+      track(finishLiveMeeting(meetingId, recorded))
+    },
+
     listMeetings: () => store.listMeetings(),
 
     getMeeting,
@@ -348,7 +495,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async deleteMeeting(id) {
       assertOpen()
       if (!store.deleteMeeting(id)) return
-      await Promise.all(audioFilesOf(id).map((path) => rm(path, { force: true })))
+      recordings.get(id)?.finish()
+      recordings.delete(id)
+      await deleteAudioOf(id)
       emit({ type: 'meeting-deleted', meetingId: id })
     },
 
@@ -361,6 +510,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       if (closed) return
       closed = true
       closing.abort()
+      // A Meeting still recording keeps its audio and stays "recording", so it can be found
+      // as interrupted and finished later.
+      for (const recording of recordings.values()) recording.finish()
+      recordings.clear()
       await transcriber.close()
       await Promise.allSettled([...inFlight])
       listeners.clear()
