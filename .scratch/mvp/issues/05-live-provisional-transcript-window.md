@@ -8,5 +8,6 @@
 
 - [ ] Engine transcribes each Channel in short VAD-bounded chunks during recording and emits Provisional Transcript Segment events (model and chunk size per ticket 01's verdict)
 - [ ] Floating window shows them live, auto-scrolls, is movable, stays on top, and is destroyed when closed without stopping the Meeting
+- [ ] Words split between live chunks are joined with the same rule as ticket 21 (`toSegments`)
 - [ ] Final Transcript replaces provisional Segments after stop
 - [ ] Engine tests assert provisional events per Channel and their replacement by final Segments
