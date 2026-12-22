@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
 import models from '../shared/models.json'
+import { startDiarizationUtilityProcess } from './diarization-process'
 import { registerIpc } from './ipc'
 import { safeStorageEncryptor } from './secret-encryptor'
 import { openHistoryWindow } from './windows'
@@ -24,7 +25,14 @@ function startEngine(): MeetingEngine {
     },
     // Used while no key is saved in Settings (development).
     summary: { environmentApiKey: process.env.OPENROUTER_API_KEY || undefined },
-    secretEncryptor: safeStorageEncryptor
+    secretEncryptor: safeStorageEncryptor,
+    diarization: {
+      segmentationModelPath: join(modelsDir, models.speakerSegmentation.file),
+      embeddingModelPath: join(modelsDir, models.speakerEmbedding.file),
+      // Built next to this file by electron-vite (see electron.vite.config.ts).
+      workerPath: join(__dirname, 'diarization-worker.js'),
+      startProcess: startDiarizationUtilityProcess
+    }
   })
 }
 
