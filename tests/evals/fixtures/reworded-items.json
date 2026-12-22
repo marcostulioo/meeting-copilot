@@ -1,0 +1,105 @@
+{
+  "_comment": "Each expected item of the synthetic meetings reworded the way a model writes a Summary (owner and due date sometimes folded into the text), in the ground truth's order. Calibrates the matching rule in evals/lib/item-matching.ts.",
+  "01-sprint-planning": {
+    "decisions": [
+      "Prioridade máxima da sprint: corrigir o bug de login com o Google",
+      "Não haverá deploy na sexta-feira; deploys apenas de segunda a quinta"
+    ],
+    "actionItems": [
+      "Bruno corrige o bug do login e abre um pull request para revisão da Carla",
+      "Carla vai escrever testes de integração para o checkout e aumentar a cobertura para 80%",
+      "Bruno vai perguntar ao time de infraestrutura qual o prazo da migração do Postgres 17"
+    ],
+    "openQuestions": ["A migração para o Postgres 17 acontece nesta sprint ou fica para a próxima?"]
+  },
+  "02-incident-postmortem": {
+    "decisions": [
+      "Toda migration em tabela com mais de 1 milhão de linhas passa por revisão do time de dados",
+      "Adiada a ideia de copiar o volume de produção para staging",
+      "Será criado um alerta para a latência p99 da API de pagamentos"
+    ],
+    "actionItems": [
+      "Gabi vai escrever o runbook de rollback, definindo quem pode reverter, até a próxima sexta",
+      "Elisa configura o alerta de latência p99 no Datadog até quarta-feira",
+      "Diego leva para a diretoria a questão do reembolso dos clientes cobrados em duplicidade",
+      "Fábio vai revisar as migrations na fila para checar se alguma tem o mesmo risco",
+      "Diego envia hoje o resumo do incidente no canal"
+    ],
+    "openQuestions": [
+      "Os clientes afetados vão receber um aviso por e-mail?",
+      "O reembolso de quem foi cobrado duas vezes será automático?"
+    ]
+  },
+  "03-one-on-one": {
+    "decisions": ["Igor será responsável pelo onboarding das três pessoas que entram em fevereiro"],
+    "actionItems": [
+      "Igor vai apresentar uma tech talk de Kubernetes na reunião geral de engenharia no dia 15",
+      "Helena manda ao Igor o formulário de pedido de treinamento até sexta"
+    ],
+    "openQuestions": ["Existe orçamento para o Igor participar da KubeCon este ano?"]
+  },
+  "04-product-roadmap": {
+    "decisions": [
+      "A API pública será a prioridade do primeiro trimestre",
+      "Exportação de relatórios em PDF vem logo depois da API pública",
+      "O modo escuro foi adiado para o segundo trimestre",
+      "Nenhuma data de entrega da API será prometida aos clientes antes do design técnico ficar pronto"
+    ],
+    "actionItems": [
+      "Lucas escreve o documento de design da API, incluindo a estratégia de versionamento, até o dia 31",
+      "Marina vai conversar com os dois clientes enterprise sobre os endpoints que eles precisam",
+      "Júlia atualiza o roadmap no Notion e compartilha com a empresa hoje à tarde"
+    ],
+    "openQuestions": ["O uso da API será cobrado separadamente ou fará parte do plano enterprise?"]
+  },
+  "05-client-kickoff": {
+    "decisions": ["O app será desenvolvido em React Native para iOS e Android"],
+    "actionItems": [
+      "Otávio vai pedir ao fornecedor a documentação da API do sistema da clínica ainda esta semana",
+      "Nina monta uma proposta com duas opções de cronograma e envia ao Otávio",
+      "Paula prepara a estimativa técnica para as duas opções de cronograma",
+      "Otávio leva à diretoria a possibilidade de lançar uma primeira versão sem a integração"
+    ],
+    "openQuestions": [
+      "A diretoria aceitaria lançar em julho uma primeira versão sem integração, apenas com agendamento manual?"
+    ]
+  },
+  "06-design-review": {
+    "decisions": [
+      "Aumentar o contraste do botão 'Pular' no onboarding",
+      "Solicitar acesso à câmera apenas no primeiro uso dela",
+      "Adicionar fundo sólido atrás do texto das ilustrações em todas as telas"
+    ],
+    "actionItems": [
+      "Rafael atualiza o protótipo com as mudanças até amanhã",
+      "Sofia vai marcar uma nova rodada de testes com usuários na semana que vem"
+    ],
+    "openQuestions": ["Quem fará a revisão das traduções para o espanhol?"]
+  },
+  "07-hiring-sync": {
+    "decisions": ["Kafka deixa de ser requisito obrigatório da vaga e passa a ser diferencial"],
+    "actionItems": [
+      "Tiago atualiza hoje a descrição da vaga de backend",
+      "Vera vai levar a faixa salarial ao RH e ao financeiro e responder ao Wagner até a próxima terça"
+    ],
+    "openQuestions": [
+      "A faixa salarial da vaga vai ser revisada?",
+      "Vale abrir a vaga para candidatos fora do Brasil em regime remoto?"
+    ]
+  },
+  "08-architecture-discussion": {
+    "decisions": [
+      "A migração para microservices não será feita agora",
+      "Evoluir o sistema para um monolito modular, começando pelo módulo de billing"
+    ],
+    "actionItems": [
+      "Bia vai levantar os testes flaky e trazer a lista na próxima segunda",
+      "Zeca escreve um RFC definindo as fronteiras dos módulos e envia para revisão até o fim da sprint",
+      "Yara vai configurar o cache de dependências no GitHub Actions"
+    ],
+    "openQuestions": [
+      "No monolito modular, os módulos compartilham um único banco ou cada um terá seu próprio schema?",
+      "Migrar o Redis da versão 6 para a 7 quebra alguma coisa?"
+    ]
+  }
+}
