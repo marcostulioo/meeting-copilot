@@ -1,4 +1,4 @@
-import type { EngineEvent, Meeting, MeetingDetail } from '../../src/engine/types'
+import type { EngineEvent, Meeting, MeetingDetail, SearchHit } from '../../src/engine/types'
 import type { ImportResult, MeetingCopilotApi } from '../../src/shared/ipc'
 
 /**
@@ -8,6 +8,15 @@ import type { ImportResult, MeetingCopilotApi } from '../../src/shared/ipc'
 export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private readonly meetings = new Map<string, MeetingDetail>()
   private readonly listeners = new Set<(event: EngineEvent) => void>()
+  private readonly searchAnswers = new Map<string, SearchHit[]>()
+  private nextDelete: (id: string) => Promise<void> = async (id) => {
+    this.meetings.delete(id)
+    this.emit({ type: 'meeting-deleted', meetingId: id })
+  }
+  /** Every query the window searched for, in order. */
+  readonly searches: string[] = []
+  /** When set, searchMeetings waits for the test to release each answer. */
+  private heldSearches: Map<string, () => void> | undefined
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
   /** When set, getMeeting waits for the test to release each answer. */
   private heldAnswers: Map<string, () => void> | undefined
@@ -24,6 +33,15 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       for (const meeting of result.imported ?? []) this.save({ ...meeting, finalTranscript: [] })
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
     }
+  }
+
+  /** What searching for exactly `query` returns; any other query finds nothing. */
+  searchFinds(query: string, hits: SearchHit[]): void {
+    this.searchAnswers.set(query, hits)
+  }
+
+  deleteWillThrow(error: unknown): void {
+    this.nextDelete = () => Promise.reject(error)
   }
 
   importWillThrow(error: unknown): void {
@@ -63,6 +81,30 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     return this.meetings.get(id)
   }
 
+  /** Makes search answers wait until `release(query)` is called, to simulate a slow main process. */
+  holdSearchAnswers(): { release(query: string): void } {
+    const held = new Map<string, () => void>()
+    this.heldSearches = held
+    return {
+      release: (query) => {
+        held.get(query)?.()
+        held.delete(query)
+      }
+    }
+  }
+
+  async searchMeetings(query: string): Promise<SearchHit[]> {
+    this.searches.push(query)
+    const held = this.heldSearches
+    if (held) await new Promise<void>((resolve) => held.set(query, resolve))
+    return this.searchAnswers.get(query) ?? []
+  }
+
+  /** Like the engine: forgets the Meeting and announces "meeting-deleted". */
+  deleteMeeting(id: string): Promise<void> {
+    return this.nextDelete(id)
+  }
+
   importAudioFiles(): Promise<ImportResult> {
     return this.nextImport()
   }
@@ -89,5 +131,21 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     mainLanguage: 'portuguese',
     finalTranscript: [],
     ...overrides
+  }
+}
+
+/** A search hit on one of the Meeting's Segments. */
+export function aSegmentHit(
+  meeting: MeetingDetail,
+  segmentId: number,
+  excerpt: SearchHit['excerpt']
+): SearchHit {
+  const segment = meeting.finalTranscript.find((s) => s.id === segmentId)
+  return {
+    meetingId: meeting.id,
+    meetingTitle: meeting.title,
+    meetingCreatedAt: meeting.createdAt,
+    match: { source: 'segment', segmentId, startMs: segment?.startMs ?? 0 },
+    excerpt
   }
 }

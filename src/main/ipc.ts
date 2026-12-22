@@ -6,6 +6,8 @@ import { IpcChannel, type ImportResult } from '../shared/ipc'
 export function registerIpc(engine: MeetingEngine): void {
   ipcMain.handle(IpcChannel.listMeetings, () => engine.listMeetings())
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
+  ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string) => engine.searchMeetings(query))
+  ipcMain.handle(IpcChannel.deleteMeeting, (_event, id: string) => engine.deleteMeeting(id))
   ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<ImportResult> => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     const options: Electron.OpenDialogOptions = {

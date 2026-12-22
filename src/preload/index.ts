@@ -5,6 +5,8 @@ import { IpcChannel, type MeetingCopilotApi } from '../shared/ipc'
 const api: MeetingCopilotApi = {
   listMeetings: () => ipcRenderer.invoke(IpcChannel.listMeetings),
   getMeeting: (id) => ipcRenderer.invoke(IpcChannel.getMeeting, id),
+  searchMeetings: (query) => ipcRenderer.invoke(IpcChannel.searchMeetings, query),
+  deleteMeeting: (id) => ipcRenderer.invoke(IpcChannel.deleteMeeting, id),
   importAudioFiles: () => ipcRenderer.invoke(IpcChannel.importAudioFiles),
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void => listener(engineEvent)
