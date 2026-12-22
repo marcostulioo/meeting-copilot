@@ -26,6 +26,7 @@ import type {
   Meeting,
   MeetingDetail,
   MeetingMarkdown,
+  MeetingSource,
   MeetingStage,
   SearchHit
 } from './types'
@@ -132,16 +133,33 @@ const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
 const EXPORT_SETTINGS_KEY = 'export'
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
-/** A live Meeting's transcription: every Channel's Segments, merged in time order. */
-interface ChannelTranscription {
+/** A live Meeting's transcription: the Segments of all its Channels, merged in time order. */
+interface LiveTranscription {
   language: string | null
   segments: (TranscribedSegment & { channel: Channel })[]
 }
 
-/** Who speaks on each Channel of a live Meeting, until Speaker separation tells voices apart. */
-const speakerOf: Record<Channel, string> = { microphone: 'Me', system: 'Others' }
-/** When two Segments start together, the microphone's comes first. */
-const channelOrder = (channel: Channel): number => (channel === 'microphone' ? 0 : 1)
+/**
+ * Per Channel of a live Meeting: who speaks on it (until Speaker separation tells voices
+ * apart), and its rank when two Segments start together (the microphone's first).
+ */
+const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
+  microphone: { speaker: 'Me', rank: 0 },
+  system: { speaker: 'Others', rank: 1 }
+}
+
+/** A new Meeting, as stored before any of its work is done. */
+const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
+  id: randomUUID(),
+  source,
+  stage,
+  failureReason: null,
+  title: null,
+  createdAt: createdAt.toISOString(),
+  durationMs: null,
+  mainLanguage: null,
+  summaryFailureReason: null
+})
 
 export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngine {
   mkdirSync(options.dataDir, { recursive: true })
@@ -287,49 +305,63 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * serializes requests anyway), labels its Segments by Speaker and merges them by start
    * time. A Channel of only zeros is skipped, so Whisper cannot hallucinate on silence.
    */
-  async function transcribeChannels(recorded: RecordedChannel[]): Promise<ChannelTranscription> {
-    const segments: ChannelTranscription['segments'] = []
+  async function transcribeChannels(recorded: RecordedChannel[]): Promise<LiveTranscription> {
+    const segments: LiveTranscription['segments'] = []
     let language: string | null = null
     let mostSegments = 0
     for (const { channel, path } of recorded.filter((r) => r.hasSound)) {
       const transcription = await transcriber.transcribe(path)
       segments.push(...transcription.segments.map((s) => ({ ...s, channel })))
-      // The Channel with the most speech decides the language until the Summary detects it.
+      // The Channel with the most Segments decides the language until the Summary detects it.
       if (transcription.segments.length > mostSegments) {
         mostSegments = transcription.segments.length
         language = transcription.language
       }
     }
-    segments.sort((a, b) => a.startMs - b.startMs || channelOrder(a.channel) - channelOrder(b.channel))
+    const rank = (channel: Channel): number => liveChannels[channel].rank
+    segments.sort((a, b) => a.startMs - b.startMs || rank(a.channel) - rank(b.channel))
     return { language, segments }
+  }
+
+  /** Fails the Meeting whose Final Transcript could not be produced, unless it was deleted. */
+  function failFinalTranscript(meetingId: string, error: unknown): void {
+    if (isDeleted(meetingId)) return
+    const reason = closed
+      ? 'Meeting Copilot was closed before the Final Transcript finished'
+      : errorMessage(error)
+    moveToStage(meetingId, 'failed', reason)
+  }
+
+  /** After the Final Transcript: summarize it, or be ready at once when no speech was found. */
+  async function summarizeOrFinish(meetingId: string, segmentCount: number): Promise<void> {
+    if (segmentCount === 0) moveToStage(meetingId, 'ready')
+    else await summarize(meetingId)
   }
 
   /**
    * After a live Meeting stops: Final Transcript per Channel, then the audio is deleted and
-   * the Meeting summarized. If transcription fails the audio is kept, so the Meeting can be
-   * finished later from it; deleting the Meeting removes it.
+   * the Meeting summarized. If transcription fails the audio is kept, so a later retry (see
+   * ticket 07) has something to work from; deleting the Meeting removes it.
    */
   async function finishLiveMeeting(meetingId: string, recorded: RecordedChannel[]): Promise<void> {
-    let transcription: ChannelTranscription
+    let transcription: LiveTranscription
     try {
       transcription = await transcribeChannels(recorded)
       if (isDeleted(meetingId)) return
       store.saveFinalTranscript(
         meetingId,
         transcription.language,
-        transcription.segments.map((s) => ({ ...s, speaker: speakerOf[s.channel] }))
+        transcription.segments.map((s) => ({ ...s, speaker: liveChannels[s.channel].speaker }))
       )
     } catch (error) {
-      if (isDeleted(meetingId)) return
-      const reason = closed
-        ? 'Meeting Copilot was closed before the Final Transcript finished'
-        : errorMessage(error)
-      moveToStage(meetingId, 'failed', reason)
+      failFinalTranscript(meetingId, error)
       return
     }
-    await deleteAudioOf(meetingId)
-    if (transcription.segments.length === 0) moveToStage(meetingId, 'ready')
-    else await summarize(meetingId)
+    // The Final Transcript is stored: audio that could not be deleted must not stop the Meeting.
+    await deleteAudioOf(meetingId).catch((error: unknown) =>
+      console.error('Could not delete the audio of Meeting', meetingId, error)
+    )
+    await summarizeOrFinish(meetingId, transcription.segments.length)
   }
 
   const recordingOf = (meetingId: string): LiveRecording => {
@@ -353,18 +385,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         transcription.segments.map((s) => ({ ...s, channel: null, speaker: null }))
       )
     } catch (error) {
-      if (isDeleted(meetingId)) return
-      const reason = closed
-        ? 'Meeting Copilot was closed before the Final Transcript finished'
-        : errorMessage(error)
-      moveToStage(meetingId, 'failed', reason)
+      failFinalTranscript(meetingId, error)
       return
     } finally {
       await rm(wavPath, { force: true })
     }
-    // Nothing to summarize when no speech was found.
-    if (transcription.segments.length === 0) moveToStage(meetingId, 'ready')
-    else await summarize(meetingId)
+    await summarizeOrFinish(meetingId, transcription.segments.length)
   }
 
   const requireMeeting = (id: string): MeetingDetail => {
@@ -383,17 +409,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       }
       if (!existsSync(filePath)) throw new Error(`Audio file not found: ${filePath}`)
 
-      const meeting: Meeting = {
-        id: randomUUID(),
-        source: 'imported',
-        stage: 'transcribing',
-        failureReason: null,
-        title: null,
-        createdAt: now().toISOString(),
-        durationMs: null,
-        mainLanguage: null,
-        summaryFailureReason: null
-      }
+      const meeting = newMeeting('imported', 'transcribing', now())
       store.insertMeeting(meeting)
       emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
 
@@ -404,17 +420,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async startMeeting() {
       assertOpen()
       if (recordings.size > 0) throw new Error('A Meeting is already being recorded')
-      const meeting: Meeting = {
-        id: randomUUID(),
-        source: 'live',
-        stage: 'recording',
-        failureReason: null,
-        title: null,
-        createdAt: now().toISOString(),
-        durationMs: null,
-        mainLanguage: null,
-        summaryFailureReason: null
-      }
+      const meeting = newMeeting('live', 'recording', now())
       store.insertMeeting(meeting)
       recordings.set(
         meeting.id,
@@ -434,8 +440,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     async stopMeeting(meetingId) {
       assertOpen()
-      const recorded = recordingOf(meetingId).finish()
+      const recording = recordingOf(meetingId)
       recordings.delete(meetingId)
+      const recorded = recording.finish()
       store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
       moveToStage(meetingId, 'transcribing')
       track(finishLiveMeeting(meetingId, recorded))
@@ -495,8 +502,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async deleteMeeting(id) {
       assertOpen()
       if (!store.deleteMeeting(id)) return
-      recordings.get(id)?.finish()
+      const recording = recordings.get(id)
       recordings.delete(id)
+      recording?.finish()
       await deleteAudioOf(id)
       emit({ type: 'meeting-deleted', meetingId: id })
     },
