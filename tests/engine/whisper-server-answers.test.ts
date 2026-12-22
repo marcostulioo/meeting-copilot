@@ -1,35 +1,18 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { fixturePath, startTestEngine, type TestEngine } from '../support/engine'
-
-// These tests run the engine against a fake whisper-server (tests/support/fake-whisper-server.mjs)
-// to get answers a real model never gives, so they need no Whisper model.
-const fakeWhisperServer = join(__dirname, '..', 'support', 'fake-whisper-server.mjs')
+import { fixturePath, type TestEngine } from '../support/engine'
+import { startWithFakeWhisperServer as startEngine } from '../support/fake-whisper'
 
 let t: TestEngine | undefined
-let dataDir: string | undefined
 afterEach(async () => {
   await t?.dispose()
-  if (dataDir) await rm(dataDir, { recursive: true, force: true })
-  t = dataDir = undefined
+  t = undefined
 })
 
-/** How the fake whisper-server behaves; it reads this from the file passed as `--model`. */
-type FakeWhisperBehavior =
-  | { exitOnStart: { code: number; output: string } }
-  | { inference: { status?: number; body: string | object } }
-
 /** Starts an engine whose whisper-server behaves as `behavior` says. */
-async function startWithFakeWhisperServer(behavior: FakeWhisperBehavior): Promise<TestEngine> {
-  dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
-  const modelPath = join(dataDir, 'fake-model.json')
-  await writeFile(modelPath, JSON.stringify(behavior))
-  t = await startTestEngine({
-    dataDir,
-    transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
-  })
+async function startWithFakeWhisperServer(
+  behavior: Parameters<typeof startEngine>[0]
+): Promise<TestEngine> {
+  t = await startEngine(behavior)
   return t
 }
 

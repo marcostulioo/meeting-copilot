@@ -29,7 +29,12 @@ export interface TestEngine {
 type TranscriptionOverrides = Partial<MeetingEngineOptions['transcription']>
 
 export async function startTestEngine(
-  overrides: { transcription?: TranscriptionOverrides; dataDir?: string } = {}
+  overrides: {
+    transcription?: TranscriptionOverrides
+    dataDir?: string
+    /** Remove the given data folder on dispose too (a folder made without one always is). */
+    ownsDataDir?: boolean
+  } = {}
 ): Promise<TestEngine> {
   const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
   const engine = createMeetingEngine({
@@ -86,7 +91,7 @@ export async function startTestEngine(
     async dispose() {
       unsubscribe()
       await engine.close()
-      if (!overrides.dataDir) await rm(dataDir, { recursive: true, force: true })
+      if (!overrides.dataDir || overrides.ownsDataDir) await rm(dataDir, { recursive: true, force: true })
     }
   }
 }

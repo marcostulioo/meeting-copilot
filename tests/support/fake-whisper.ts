@@ -1,0 +1,60 @@
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Meeting } from '../../src/engine'
+import { fixturePath, startTestEngine, type TestEngine } from './engine'
+
+// Engine tests that use these helpers run against a fake whisper-server
+// (tests/support/fake-whisper-server.mjs), so they need no Whisper model.
+const fakeWhisperServer = join(__dirname, 'fake-whisper-server.mjs')
+
+/** One answer of the fake whisper-server to POST /inference. */
+export interface FakeInferenceAnswer {
+  status?: number
+  body: string | object
+  /** Waits this long before answering, to keep a Meeting in the transcribing stage. */
+  delayMs?: number
+}
+
+/** How the fake whisper-server behaves; it reads this from the file passed as `--model`. */
+export type FakeWhisperBehavior =
+  | { exitOnStart: { code: number; output: string } }
+  | { inference: FakeInferenceAnswer | FakeInferenceAnswer[] }
+
+/** Starts an engine, in a data folder the test owns, whose whisper-server behaves as `behavior` says. */
+export async function startWithFakeWhisperServer(behavior: FakeWhisperBehavior): Promise<TestEngine> {
+  const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+  const modelPath = join(dataDir, 'fake-model.json')
+  await writeFile(modelPath, JSON.stringify(behavior))
+  return startTestEngine({
+    dataDir,
+    ownsDataDir: true,
+    transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
+  })
+}
+
+/** A transcript as whisper-server's verbose_json gives it: times in seconds. */
+export interface FakeSegment {
+  start: number
+  end: number
+  text: string
+}
+
+export const transcriptAnswer = (segments: FakeSegment[], language = 'portuguese'): FakeInferenceAnswer => ({
+  body: { language, segments }
+})
+
+/**
+ * Starts an engine whose whisper-server transcribes the nth import as the nth transcript,
+ * so tests can choose what each Meeting says.
+ */
+export function startWithTranscripts(...transcripts: FakeSegment[][]): Promise<TestEngine> {
+  return startWithFakeWhisperServer({ inference: transcripts.map((s) => transcriptAnswer(s)) })
+}
+
+/** Imports the fixture and waits for its Final Transcript. Import one at a time to keep the order. */
+export async function importReady(t: TestEngine): Promise<Meeting> {
+  const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+  await t.waitForStage(meeting.id, 'ready')
+  return meeting
+}
