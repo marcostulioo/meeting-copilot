@@ -106,9 +106,9 @@ describe.skipIf(!diarizationModels)(
           'Speaker 3'
         ])
         // ADR 0004: no audio and no voice data left behind, only the database.
-        expect(await readdir(join(t.dataDir, 'tmp'))).toEqual([])
-        const files = await readdir(t.dataDir)
-        expect(files.filter((f) => !f.startsWith('meeting-copilot.sqlite'))).toEqual(['tmp'])
+        const entries = await readdir(t.dataDir, { recursive: true, withFileTypes: true })
+        const files = entries.filter((e) => e.isFile()).map((e) => e.name)
+        expect(files.filter((f) => !f.startsWith('meeting-copilot.sqlite'))).toEqual([])
       }
     )
   }
