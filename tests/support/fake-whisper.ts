@@ -19,11 +19,13 @@ export interface FakeInferenceAnswer {
 /** How the fake whisper-server behaves; it reads this from the file passed as `--model`. */
 export type FakeWhisperBehavior =
   | { exitOnStart: { code: number; output: string } }
-  | {
-      inference?: FakeInferenceAnswer | FakeInferenceAnswer[]
-      /** Answers chosen by the uploaded WAV's duration in ms, e.g. one per live Channel. */
-      inferenceByDurationMs?: Record<number, FakeInferenceAnswer>
-    }
+  | { inference: InferenceAnswers; inferenceByDurationMs?: AnswersByDuration }
+  | { inference?: InferenceAnswers; inferenceByDurationMs: AnswersByDuration }
+
+/** The nth request gets the nth answer (the last one repeats). */
+type InferenceAnswers = FakeInferenceAnswer | FakeInferenceAnswer[]
+/** Answers chosen by the uploaded WAV's duration in ms, e.g. one per live Channel. */
+type AnswersByDuration = Record<number, FakeInferenceAnswer>
 
 /** Starts an engine, in a data folder the test owns, whose whisper-server behaves as `behavior` says. */
 export async function startWithFakeWhisperServer(behavior: FakeWhisperBehavior): Promise<TestEngine> {
