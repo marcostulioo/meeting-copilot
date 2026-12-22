@@ -46,6 +46,8 @@ export interface MeetingEngine {
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
   searchMeetings(query: string): SearchHit[]
+  /** Sets the Meeting's title; search follows the new title. Throws for an unknown Meeting. */
+  renameMeeting(id: string, title: string): void
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -150,6 +152,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     },
 
     searchMeetings: (query) => store.search(query),
+
+    renameMeeting(id, title) {
+      if (!store.setTitle(id, title)) throw new Error(`Meeting not found: ${id}`)
+    },
 
     subscribe(listener) {
       listeners.add(listener)

@@ -36,9 +36,12 @@ const migrations: string[] = [
   );
   CREATE INDEX segments_by_meeting ON segments(meeting_id, kind, start_ms);
   `,
-  // Full-text search (FTS5). Final Segments are indexed through an external-content table
-  // (the text stays only in "segments"), kept in sync by triggers, so every write path
-  // through the store updates the index without extra code.
+  // Full-text search (FTS5), kept in sync by triggers so every write through the store
+  // updates the index with no extra code. Accents and case are folded by the tokenizer.
+  // - segments_fts: Final Segments, as an external-content table (text stays in "segments";
+  //   rowid = segment id, so updates and deletes touch one row).
+  // - meeting_text_fts: text that belongs to the Meeting as a whole, one row per field.
+  //   Today only the title; User Notes will add field 'user-notes' with their own triggers.
   `
   CREATE VIRTUAL TABLE segments_fts USING fts5(
     text,
@@ -60,6 +63,27 @@ const migrations: string[] = [
     INSERT INTO segments_fts (rowid, text) VALUES (new.id, new.text);
   END;
   INSERT INTO segments_fts (rowid, text) SELECT id, text FROM segments WHERE kind = 'final';
+
+  CREATE VIRTUAL TABLE meeting_text_fts USING fts5(
+    meeting_id UNINDEXED,
+    field UNINDEXED,
+    text,
+    tokenize = 'unicode61 remove_diacritics 2',
+    prefix = '2 3'
+  );
+  CREATE TRIGGER meeting_title_fts_insert AFTER INSERT ON meetings WHEN new.title IS NOT NULL BEGIN
+    INSERT INTO meeting_text_fts (meeting_id, field, text) VALUES (new.id, 'title', new.title);
+  END;
+  CREATE TRIGGER meeting_title_fts_update AFTER UPDATE OF title ON meetings BEGIN
+    DELETE FROM meeting_text_fts WHERE meeting_id = old.id AND field = 'title';
+    INSERT INTO meeting_text_fts (meeting_id, field, text)
+      SELECT new.id, 'title', new.title WHERE new.title IS NOT NULL;
+  END;
+  CREATE TRIGGER meeting_text_fts_delete AFTER DELETE ON meetings BEGIN
+    DELETE FROM meeting_text_fts WHERE meeting_id = old.id;
+  END;
+  INSERT INTO meeting_text_fts (meeting_id, field, text)
+    SELECT id, 'title', title FROM meetings WHERE title IS NOT NULL;
   `
 ]
 
@@ -87,12 +111,13 @@ interface SegmentRow {
   text: string
 }
 
-interface SegmentHitRow {
+interface HitRow {
   meeting_id: string
   title: string | null
   created_at: string
-  segment_id: number
-  start_ms: number
+  /** null for a title match. */
+  segment_id: number | null
+  start_ms: number | null
   excerpt: string
 }
 
@@ -212,27 +237,53 @@ export class Store {
     return (rows as unknown as SegmentRow[]).map(toSegment)
   }
 
-  /** Meetings whose Final Transcript matches the User's query, best matches first. */
+  setTitle(id: string, title: string): boolean {
+    return this.db.prepare('UPDATE meetings SET title = ? WHERE id = ?').run(title, id).changes > 0
+  }
+
+  /**
+   * Meetings whose title or Final Transcript matches the User's query. Title matches come
+   * first, then Segments, each ranked by FTS5's bm25 (best first).
+   */
   search(query: string): SearchHit[] {
     const match = toMatchQuery(query)
     if (!match) return []
     const rows = this.db
       .prepare(
-        `SELECT m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id, s.start_ms,
-                snippet(segments_fts, 0, ?, ?, '…', ?) AS excerpt
-         FROM segments_fts
-         JOIN segments s ON s.id = segments_fts.rowid
-         JOIN meetings m ON m.id = s.meeting_id
-         WHERE segments_fts MATCH ?
-         ORDER BY rank, s.start_ms
-         LIMIT ?`
+        `SELECT * FROM (
+           SELECT m.id AS meeting_id, m.title, m.created_at, NULL AS segment_id, NULL AS start_ms,
+                  highlight(meeting_text_fts, 2, :start, :end) AS excerpt,
+                  0 AS source_order, rank AS score
+           FROM meeting_text_fts
+           JOIN meetings m ON m.id = meeting_text_fts.meeting_id
+           WHERE meeting_text_fts MATCH :match
+           UNION ALL
+           SELECT m.id, m.title, m.created_at, s.id, s.start_ms,
+                  snippet(segments_fts, 0, :start, :end, '…', :tokens),
+                  1, rank
+           FROM segments_fts
+           JOIN segments s ON s.id = segments_fts.rowid
+           JOIN meetings m ON m.id = s.meeting_id
+           WHERE segments_fts MATCH :match
+         )
+         ORDER BY source_order, score, start_ms
+         LIMIT :limit`
       )
-      .all(MATCH_START, MATCH_END, EXCERPT_TOKENS, match, SEARCH_LIMIT) as unknown as SegmentHitRow[]
+      .all({
+        start: MATCH_START,
+        end: MATCH_END,
+        tokens: EXCERPT_TOKENS,
+        match,
+        limit: SEARCH_LIMIT
+      }) as unknown as HitRow[]
     return rows.map((row) => ({
       meetingId: row.meeting_id,
       meetingTitle: row.title,
       meetingCreatedAt: row.created_at,
-      match: { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms },
+      match:
+        row.segment_id === null
+          ? { source: 'title' }
+          : { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms! },
       excerpt: toExcerpt(row.excerpt)
     }))
   }

@@ -138,4 +138,63 @@ describe('searching Meetings', () => {
       { text: '.', matched: false }
     ])
   })
+
+  describe('titles', () => {
+    test('finds a Meeting by its title', async () => {
+      t = await startWithTranscripts([{ start: 0, end: 3, text: 'Bom dia a todos.' }])
+      const meeting = await importReady(t)
+
+      t.engine.renameMeeting(meeting.id, 'Planejamento do trimestre')
+      const hits = t.engine.searchMeetings('trimestre')
+
+      expect(hits).toEqual([
+        {
+          meetingId: meeting.id,
+          meetingTitle: 'Planejamento do trimestre',
+          meetingCreatedAt: meeting.createdAt,
+          match: { source: 'title' },
+          excerpt: [
+            { text: 'Planejamento do ', matched: false },
+            { text: 'trimestre', matched: true }
+          ]
+        }
+      ])
+      expect(t.engine.getMeeting(meeting.id)?.title).toBe('Planejamento do trimestre')
+    })
+
+    test('keeps the index in step when the title changes', async () => {
+      t = await startWithTranscripts([{ start: 0, end: 3, text: 'Bom dia a todos.' }])
+      const meeting = await importReady(t)
+
+      t.engine.renameMeeting(meeting.id, 'Planejamento do trimestre')
+      t.engine.renameMeeting(meeting.id, 'Retrospectiva')
+
+      expect(t.engine.searchMeetings('planejamento')).toEqual([])
+      expect(t.engine.searchMeetings('retrospectiva')).toHaveLength(1)
+    })
+
+    test('lists title matches before transcript matches', async () => {
+      t = await startWithTranscripts(
+        [{ start: 0, end: 3, text: 'Orçamento, orçamento e mais orçamento.' }],
+        [{ start: 0, end: 3, text: 'Bom dia a todos.' }]
+      )
+      const saidIt = await importReady(t)
+      const titled = await importReady(t)
+      t.engine.renameMeeting(titled.id, 'Revisão do orçamento anual de marketing e vendas')
+
+      const hits = t.engine.searchMeetings('orçamento')
+
+      expect(hits.map((hit) => [hit.meetingId, hit.match.source])).toEqual([
+        [titled.id, 'title'],
+        [saidIt.id, 'segment']
+      ])
+      expect(hits[1].meetingTitle).toBeNull()
+    })
+
+    test('refuses to rename a Meeting that does not exist', async () => {
+      t = await startWithTranscripts([])
+
+      expect(() => t!.engine.renameMeeting('no-such-meeting', 'Planning')).toThrow(/not found/)
+    })
+  })
 })
