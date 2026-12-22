@@ -1,0 +1,87 @@
+{
+  "mode": "capture",
+  "withVideo": "frame",
+  "electron": "45.8.2",
+  "macos": "26.6.2",
+  "permissions": {
+    "microphone": "granted",
+    "screen": "denied"
+  },
+  "channels": {
+    "microphone": {
+      "track": {
+        "channel": "microphone",
+        "kind": "audio",
+        "label": "Default - Microfone (MacBook Pro) (Built-in)",
+        "readyState": "live",
+        "muted": false,
+        "enabled": true,
+        "sampleRate": 48000,
+        "channelCount": 1,
+        "why": "initial"
+      },
+      "framesToMain": 116,
+      "secondsOfPcm16k": 11.6,
+      "nonZeroRatio": 0.983,
+      "overallRms": 0.02194,
+      "peakRmsPerSecond": 0.02945,
+      "result": "REAL_AUDIO"
+    },
+    "system": {
+      "track": {
+        "channel": "system",
+        "kind": "audio",
+        "label": "System audio",
+        "readyState": "ended",
+        "muted": false,
+        "enabled": true,
+        "sampleRate": 48000,
+        "channelCount": 1,
+        "why": "initial"
+      },
+      "framesToMain": 111,
+      "secondsOfPcm16k": 11.1,
+      "nonZeroRatio": 0,
+      "overallRms": 0,
+      "peakRmsPerSecond": 0,
+      "result": "ENDED_TRACK (permission missing?)"
+    }
+  },
+  "memory": {
+    "peakTotalMB": 412.4,
+    "lastTotalMB": 412.4,
+    "last": [
+      {
+        "pid": 33404,
+        "type": "Browser",
+        "name": "",
+        "rssMB": 147.6
+      },
+      {
+        "pid": 33405,
+        "type": "GPU",
+        "name": "GPU",
+        "rssMB": 79.9
+      },
+      {
+        "pid": 33406,
+        "type": "Utility",
+        "name": "Network Service",
+        "rssMB": 41.9
+      },
+      {
+        "pid": 33408,
+        "type": "Tab",
+        "name": "",
+        "rssMB": 101.3
+      },
+      {
+        "pid": 33409,
+        "type": "Utility",
+        "name": "Audio Service",
+        "rssMB": 41.7
+      }
+    ]
+  },
+  "errors": []
+}

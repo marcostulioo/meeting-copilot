@@ -1,0 +1,25 @@
+{"t":0.2,"event":"start","mode":"capture","durationS":15,"electron":"45.8.2","macos":"26.6.2","permissions":{"microphone":"not-determined","screen":"denied"}}
+{"t":0.6,"event":"renderer-console","message":"Electron Security Warning (Insecure Content-Security-Policy) This renderer process has either no Content Security\n  Policy set or a policy with \"unsafe-eval\" enabled. This exposes users of\n  this app to unnecessary security risks.\n\nFor more information and help, consult\nhttps://electronjs.org/docs/tutorial/security.\nThis warning will not show up\nonce the app is packaged."}
+{"t":0.6,"event":"renderer-console","message":"AudioContext sampleRate=48000 state=running"}
+{"t":1.3,"event":"channels"}
+{"t":2.3,"event":"memory","label":"capture","totalMB":381.1,"perProcess":"Browser:140.5 GPU(GPU):61 Utility(Network Service):41.9 Tab:94.9 Utility(Audio Service):42.8"}
+{"t":2.3,"event":"channels"}
+{"t":3.3,"event":"channels"}
+{"t":4.3,"event":"memory","label":"capture","totalMB":380.5,"perProcess":"Browser:140.9 GPU(GPU):61 Utility(Network Service):41.9 Tab:94.1 Utility(Audio Service):42.6"}
+{"t":4.3,"event":"channels"}
+{"t":5.3,"event":"channels"}
+{"t":6.3,"event":"memory","label":"capture","totalMB":381.1,"perProcess":"Browser:141 GPU(GPU):61.2 Utility(Network Service):42 Tab:94.3 Utility(Audio Service):42.6"}
+{"t":6.3,"event":"channels"}
+{"t":7.3,"event":"channels"}
+{"t":8.3,"event":"memory","label":"capture","totalMB":381.1,"perProcess":"Browser:141 GPU(GPU):61.2 Utility(Network Service):42 Tab:94.3 Utility(Audio Service):42.6"}
+{"t":8.3,"event":"channels"}
+{"t":9.3,"event":"channels"}
+{"t":10.3,"event":"memory","label":"capture","totalMB":381.2,"perProcess":"Browser:141.1 GPU(GPU):61.2 Utility(Network Service):42 Tab:94.3 Utility(Audio Service):42.6"}
+{"t":10.3,"event":"channels"}
+{"t":11.3,"event":"channels"}
+{"t":12.3,"event":"memory","label":"capture","totalMB":381.6,"perProcess":"Browser:141.2 GPU(GPU):61.2 Utility(Network Service):42 Tab:94.6 Utility(Audio Service):42.6"}
+{"t":12.3,"event":"channels"}
+{"t":13.3,"event":"channels"}
+{"t":14.3,"event":"memory","label":"capture","totalMB":381.6,"perProcess":"Browser:141.2 GPU(GPU):61.2 Utility(Network Service):42 Tab:94.6 Utility(Audio Service):42.6"}
+{"t":14.3,"event":"channels"}
+{"t":15.2,"event":"report","mode":"capture","withVideo":"frame","electron":"45.8.2","macos":"26.6.2","permissions":{"microphone":"not-determined","screen":"denied"},"channels":{},"memory":{"peakTotalMB":381.6,"lastTotalMB":381.6,"last":[{"pid":35048,"type":"Browser","name":"","rssMB":141.2},{"pid":35049,"type":"GPU","name":"GPU","rssMB":61.2},{"pid":35050,"type":"Utility","name":"Network Service","rssMB":42},{"pid":35054,"type":"Tab","name":"","rssMB":94.6},{"pid":35057,"type":"Utility","name":"Audio Service","rssMB":42.6}]},"errors":[]}
