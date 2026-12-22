@@ -108,9 +108,9 @@ async function transcribe(
   const ready = new Promise<void>((resolve, reject) => {
     const unsubscribe = engine.subscribe((event) => {
       if (event.type !== 'meeting-stage-changed' || event.meetingId !== meetingId) return
-      // The Final Transcript is stored when summarizing starts (or the Meeting is ready, if silent).
-      if (event.stage === 'summarizing' || event.stage === 'ready')
-        transcribedAt ??= performance.now()
+      // The Final Transcript is stored once the Meeting leaves "transcribing" (for Speaker
+      // separation, summarizing, or ready when no speech was found).
+      if (event.stage !== 'transcribing') transcribedAt ??= performance.now()
       if (event.stage === 'ready' || event.stage === 'failed') {
         unsubscribe()
         if (event.stage === 'ready') resolve()
@@ -156,7 +156,9 @@ async function evaluateModel(
   const engine = createMeetingEngine({
     dataDir,
     transcription: { modelPath, vadModelPath: existsSync(vadModelPath) ? vadModelPath : undefined },
-    summary: { provider: 'ollama', baseUrl: summaryBaseUrl, model: 'none', timeoutMs: 5_000 }
+    // A fresh data folder has default Settings (OpenRouter) and no API key; any request that
+    // would reach OpenRouter goes to the local stub instead.
+    summary: { openRouterBaseUrl: summaryBaseUrl, timeoutMs: 5_000 }
   })
   try {
     // Untimed warm-up, so whisper-server's start and model load are not charged to the first clip.
