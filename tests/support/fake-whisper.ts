@@ -29,12 +29,19 @@ type InferenceAnswers = FakeInferenceAnswer | FakeInferenceAnswer[]
 /** Answers chosen by the uploaded WAV's duration in ms, e.g. one per live Channel. */
 type AnswersByDuration = Record<number, FakeInferenceAnswer>
 
-/** Starts an engine, in a data folder the test owns, whose whisper-server behaves as `behavior` says. */
-export async function startWithFakeWhisperServer(behavior: FakeWhisperBehavior): Promise<TestEngine> {
+/**
+ * Starts an engine, in a data folder the test owns, whose whisper-server behaves as `behavior`
+ * says; `overrides` sets up the rest of it (e.g. Speaker separation).
+ */
+export async function startWithFakeWhisperServer(
+  behavior: FakeWhisperBehavior,
+  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'dataDir' | 'transcription'> = {}
+): Promise<TestEngine> {
   const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
   const modelPath = join(dataDir, 'fake-model.json')
   await writeFile(modelPath, JSON.stringify(behavior))
   return startTestEngine({
+    ...overrides,
     dataDir,
     ownsDataDir: true,
     transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }

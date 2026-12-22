@@ -514,9 +514,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * After a live Meeting stops: Final Transcript per Channel, then the audio is deleted and
-   * the Meeting summarized. If transcription fails the audio is kept, so a later retry (see
-   * ticket 07) has something to work from; deleting the Meeting removes it.
+   * After a live Meeting stops: Final Transcript per Channel, then the voices on the system audio
+   * are told apart, the audio is deleted and the Meeting summarized. If transcription fails the
+   * audio is kept, so a later retry (see ticket 07) has something to work from; deleting the
+   * Meeting removes it.
    */
   async function finishLiveMeeting(meetingId: string, recorded: RecordedChannel[]): Promise<void> {
     let transcription: LiveTranscription
@@ -532,10 +533,19 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       failFinalTranscript(meetingId, error)
       return
     }
-    // The Final Transcript is stored: audio that could not be deleted must not stop the Meeting.
-    await deleteAudioOf(meetingId).catch((error: unknown) =>
-      console.error('Could not delete the audio of Meeting', meetingId, error)
-    )
+    try {
+      // "Me" is known from its Channel: only the system audio's voices need telling apart.
+      const system = recorded.find((r) => r.channel === 'system')
+      if (diarizer && system && transcription.segments.some((s) => s.channel === 'system')) {
+        await separateSpeakers(meetingId, system.path, system.durationMs, diarizer, 'system')
+        if (isDeleted(meetingId)) return
+      }
+    } finally {
+      // The Final Transcript is stored: audio that could not be deleted must not stop the Meeting.
+      await deleteAudioOf(meetingId).catch((error: unknown) =>
+        console.error('Could not delete the audio of Meeting', meetingId, error)
+      )
+    }
     await summarizeOrFinish(meetingId, transcription.segments.length)
   }
 
@@ -546,14 +556,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * Labels the Final Transcript's Segments with the voices told apart in the audio. On
-   * failure or after the time budget, the Segments keep no label: the Meeting goes on.
+   * Labels the Final Transcript's Segments from `channel` (null for an imported Meeting, which
+   * has none) with the voices told apart in its audio. On failure or after the time budget, the
+   * Segments keep the Speaker they had (none, or "Others"): the Meeting goes on.
    */
   async function separateSpeakers(
     meetingId: string,
     wavPath: string,
     audioDurationMs: number,
-    diarizer: Diarizer
+    diarizer: Diarizer,
+    channel: Channel | null
   ): Promise<void> {
     moveToStage(meetingId, 'separating-speakers')
     const deleted = new AbortController()
@@ -564,7 +576,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         signal: AbortSignal.any([closing.signal, deleted.signal])
       })
       if (isDeleted(meetingId)) return
-      store.setSpeakers(meetingId, labelSegments(store.getFinalTranscript(meetingId), turns))
+      const segments = store.getFinalTranscript(meetingId).filter((s) => s.channel === channel)
+      store.setSpeakers(meetingId, labelSegments(segments, turns))
     } catch (error) {
       if (isDeleted(meetingId)) return
       console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
@@ -595,7 +608,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       }
       // Nothing to tell apart when no speech was found.
       if (diarizer && transcription.segments.length > 0) {
-        await separateSpeakers(meetingId, wavPath, audioDurationMs, diarizer)
+        await separateSpeakers(meetingId, wavPath, audioDurationMs, diarizer, null)
         if (isDeleted(meetingId)) return
       }
     } finally {
