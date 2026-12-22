@@ -19,14 +19,16 @@ describe('searching Meetings', () => {
       { start: 3, end: 7.5, text: 'Precisamos fechar o orçamento do trimestre.' }
     ])
     const meeting = await importReady(t)
-    const segment = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    const { finalTranscript, title } = t.engine.getMeeting(meeting.id)!
+    const segment = finalTranscript[1]
 
     const hits = t.engine.searchMeetings('orçamento')
 
     expect(hits).toHaveLength(1)
     expect(hits[0]).toMatchObject({
       meetingId: meeting.id,
-      meetingTitle: null,
+      // The title generated with the Summary (the fake provider's).
+      meetingTitle: title,
       meetingCreatedAt: meeting.createdAt,
       match: { source: 'segment', segmentId: segment.id, startMs: 3_000 }
     })
@@ -192,7 +194,7 @@ describe('searching Meetings', () => {
         [titled.id, 'title'],
         [saidIt.id, 'segment']
       ])
-      expect(hits[1].meetingTitle).toBeNull()
+      expect(hits[1].meetingTitle).toBe(t.engine.getMeeting(saidIt.id)!.title)
     })
 
     test('trims the title and refuses a blank one', async () => {

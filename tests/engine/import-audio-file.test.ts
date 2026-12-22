@@ -27,12 +27,16 @@ describe.skipIf(!whisperModel)(`importing an audio file (${missingModelMessage})
     const stages = t.events
       .filter((e) => e.type === 'meeting-stage-changed' && e.meetingId === meeting.id)
       .map((e) => (e.type === 'meeting-stage-changed' ? e.stage : undefined))
-    expect(stages).toEqual(['transcribing', 'ready'])
+    expect(stages).toEqual(['transcribing', 'summarizing', 'ready'])
 
     const detail = t.engine.getMeeting(meeting.id)
     expect(detail?.stage).toBe('ready')
     expect(detail?.durationMs).toBeGreaterThan(7_500)
     expect(detail?.durationMs).toBeLessThan(8_500)
+
+    // The fake provider's Summary (see tests/support/fake-llm-server.ts) was stored.
+    expect(detail?.summary).not.toBeNull()
+    expect(detail?.title).toBe('Weekly sync')
 
     const segments = detail?.finalTranscript ?? []
     expect(segments.length).toBeGreaterThan(0)

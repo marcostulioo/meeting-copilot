@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
-import type { Channel, Meeting, MeetingSource, MeetingStage, SearchHit, Segment } from './types'
+import type { Channel, Meeting, MeetingSource, MeetingStage, SearchHit, Segment, Summary } from './types'
 
 /** A Segment as produced by transcription, before it is stored. */
 export interface NewSegment {
@@ -84,6 +84,18 @@ const migrations: string[] = [
   END;
   INSERT INTO meeting_text_fts (meeting_id, field, text)
     SELECT id, 'title', title FROM meetings WHERE title IS NOT NULL;
+  `,
+  // Summaries (ticket 03). One per Meeting; its items, with their evidence Segment IDs, as JSON.
+  `
+  ALTER TABLE meetings ADD COLUMN summary_failure_reason TEXT;
+  ALTER TABLE meetings ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE summaries (
+    meeting_id TEXT PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    items TEXT NOT NULL
+  );
   `
 ]
 
@@ -100,7 +112,18 @@ interface MeetingRow {
   created_at: string
   duration_ms: number | null
   main_language: string | null
+  summary_failure_reason: string | null
 }
+
+interface SummaryRow {
+  provider: Summary['provider']
+  model: string
+  created_at: string
+  items: string
+}
+
+/** The part of a Summary stored as JSON. */
+type SummaryItems = Pick<Summary, 'decisions' | 'actionItems' | 'openQuestions'>
 
 interface SegmentRow {
   id: number
@@ -129,7 +152,8 @@ const toMeeting = (row: MeetingRow): Meeting => ({
   title: row.title,
   createdAt: row.created_at,
   durationMs: row.duration_ms,
-  mainLanguage: row.main_language
+  mainLanguage: row.main_language,
+  summaryFailureReason: row.summary_failure_reason
 })
 
 const toSegment = (row: SegmentRow): Segment => ({
@@ -225,6 +249,51 @@ export class Store {
       }
       this.db.prepare('UPDATE meetings SET main_language = ? WHERE id = ?').run(mainLanguage, id)
     })
+  }
+
+  /**
+   * Stores the Meeting's Summary (replacing any earlier one), its main language and, unless
+   * the User has edited the title, the generated title. Clears any earlier failure.
+   */
+  saveSummary(id: string, summary: Summary, title: string, mainLanguage: string): void {
+    const items: SummaryItems = {
+      decisions: summary.decisions,
+      actionItems: summary.actionItems,
+      openQuestions: summary.openQuestions
+    }
+    this.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT OR REPLACE INTO summaries (meeting_id, provider, model, created_at, items)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .run(id, summary.provider, summary.model, summary.createdAt, JSON.stringify(items))
+      this.db
+        .prepare(
+          `UPDATE meetings SET summary_failure_reason = NULL, main_language = ?,
+             title = CASE WHEN title_edited THEN title ELSE ? END
+           WHERE id = ?`
+        )
+        .run(mainLanguage, title, id)
+    })
+  }
+
+  getSummary(id: string): Summary | null {
+    const row = this.db
+      .prepare('SELECT provider, model, created_at, items FROM summaries WHERE meeting_id = ?')
+      .get(id) as unknown as SummaryRow | undefined
+    if (!row) return null
+    const items = JSON.parse(row.items) as SummaryItems
+    return { ...items, provider: row.provider, model: row.model, createdAt: row.created_at }
+  }
+
+  setSummaryFailure(id: string, reason: string | null): void {
+    this.db.prepare('UPDATE meetings SET summary_failure_reason = ? WHERE id = ?').run(reason, id)
+  }
+
+  /** Sets the title the User chose; later Summaries no longer replace it. */
+  setTitleByUser(id: string, title: string): void {
+    this.db.prepare('UPDATE meetings SET title = ?, title_edited = 1 WHERE id = ?').run(title, id)
   }
 
   getFinalTranscript(id: string): Segment[] {

@@ -4,7 +4,12 @@ import { rm } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { Store } from './store'
-import { WhisperServerTranscriber, type Transcriber } from './transcriber'
+import {
+  ChatCompletionsSummaryProvider,
+  type SummaryProvider,
+  type SummaryProviderConfig
+} from './summary-provider'
+import { WhisperServerTranscriber, type Transcriber, type Transcription } from './transcriber'
 import type {
   EngineEvent,
   EngineEventListener,
@@ -28,6 +33,8 @@ export interface MeetingEngineOptions {
     /** How long whisper-server stays up with no work. Default: 3 minutes. */
     idleTimeoutMs?: number
   }
+  /** Where Summaries are generated; see `summaryConfigFromEnv`. */
+  summary: SummaryProviderConfig
 }
 
 /** The Meeting engine's public interface: commands in, events and queries out. */
@@ -54,6 +61,13 @@ export interface MeetingEngine {
    * Emits "meeting-deleted"; does nothing for an unknown Meeting.
    */
   deleteMeeting(id: string): Promise<void>
+  /**
+   * Generates the Summary of a ready Meeting again (e.g. after "Summary failed"). Resolves
+   * once summarizing has started; follow it through "meeting-stage-changed" events.
+   */
+  regenerateSummary(id: string): Promise<void>
+  /** Sets the title the User chose. Later Summaries keep it instead of the generated one. */
+  editTitle(id: string, title: string): Meeting
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -71,7 +85,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const decoder: AudioDecoder = new AfconvertDecoder()
   const listeners = new Set<EngineEventListener>()
   const inFlight = new Set<Promise<void>>()
+  /** Aborted by close(), so a slow summary provider cannot hold the app open. */
+  const closing = new AbortController()
   let closed = false
+  const summaryProvider: SummaryProvider = new ChatCompletionsSummaryProvider(options.summary)
 
   const emit = (event: EngineEvent): void => {
     for (const listener of listeners) {
@@ -108,12 +125,50 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     if (closed) throw new Error('The Meeting engine has been closed')
   }
 
+  const track = (work: Promise<void>): void => {
+    const job = work.finally(() => inFlight.delete(job))
+    inFlight.add(job)
+  }
+
+  const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+  /**
+   * Generates and stores the Summary. Whatever happens, the Meeting ends up ready with its
+   * Final Transcript; a failure is recorded so the User can retry.
+   */
+  async function summarize(meetingId: string): Promise<void> {
+    moveToStage(meetingId, 'summarizing')
+    try {
+      const result = await summaryProvider.summarize(store.getFinalTranscript(meetingId), closing.signal)
+      store.saveSummary(
+        meetingId,
+        {
+          decisions: result.decisions,
+          actionItems: result.actionItems,
+          openQuestions: result.openQuestions,
+          provider: summaryProvider.name,
+          model: result.model,
+          createdAt: new Date().toISOString()
+        },
+        result.title,
+        result.mainLanguage
+      )
+    } catch (error) {
+      store.setSummaryFailure(
+        meetingId,
+        closed ? 'Meeting Copilot was closed before the Summary finished' : errorMessage(error)
+      )
+    }
+    moveToStage(meetingId, 'ready')
+  }
+
   async function produceFinalTranscript(meetingId: string, filePath: string): Promise<void> {
     const [wavPath] = audioFilesOf(meetingId)
+    let transcription: Transcription
     try {
       const { durationMs } = await decoder.toWhisperWav(filePath, wavPath)
       store.setDuration(meetingId, durationMs)
-      const transcription = await transcriber.transcribe(wavPath)
+      transcription = await transcriber.transcribe(wavPath)
       if (isDeleted(meetingId)) return
       store.saveFinalTranscript(
         meetingId,
@@ -121,18 +176,19 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         // Imported audio has no Channel, and Speakers are not told apart yet.
         transcription.segments.map((s) => ({ ...s, channel: null, speaker: null }))
       )
-      moveToStage(meetingId, 'ready')
     } catch (error) {
       if (isDeleted(meetingId)) return
       const reason = closed
         ? 'Meeting Copilot was closed before the Final Transcript finished'
-        : error instanceof Error
-          ? error.message
-          : String(error)
+        : errorMessage(error)
       moveToStage(meetingId, 'failed', reason)
+      return
     } finally {
       await rm(wavPath, { force: true })
     }
+    // Nothing to summarize when no speech was found.
+    if (transcription.segments.length === 0) moveToStage(meetingId, 'ready')
+    else await summarize(meetingId)
   }
 
   return {
@@ -152,13 +208,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         title: null,
         createdAt: new Date().toISOString(),
         durationMs: null,
-        mainLanguage: null
+        mainLanguage: null,
+        summaryFailureReason: null
       }
       store.insertMeeting(meeting)
       emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
 
-      const job = produceFinalTranscript(meeting.id, filePath).finally(() => inFlight.delete(job))
-      inFlight.add(job)
+      track(produceFinalTranscript(meeting.id, filePath))
       return meeting
     },
 
@@ -166,7 +222,30 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     getMeeting(id) {
       const meeting = store.getMeeting(id)
-      return meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id) }
+      return (
+        meeting && { ...meeting, finalTranscript: store.getFinalTranscript(id), summary: store.getSummary(id) }
+      )
+    },
+
+    async regenerateSummary(id) {
+      if (closed) throw new Error('The Meeting engine has been closed')
+      const meeting = store.getMeeting(id)
+      if (!meeting) throw new Error(`No Meeting with id ${id}`)
+      if (meeting.stage !== 'ready') {
+        throw new Error(`Only a ready Meeting can be summarized (this one is ${meeting.stage})`)
+      }
+      if (store.getFinalTranscript(id).length === 0) {
+        throw new Error('This Meeting has no Final Transcript to summarize')
+      }
+      track(summarize(id))
+    },
+
+    editTitle(id, title) {
+      const trimmed = title.trim()
+      if (!trimmed) throw new Error('A Meeting title cannot be empty')
+      if (!store.getMeeting(id)) throw new Error(`No Meeting with id ${id}`)
+      store.setTitleByUser(id, trimmed)
+      return store.getMeeting(id)!
     },
 
     searchMeetings(query) {
@@ -196,6 +275,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async close() {
       if (closed) return
       closed = true
+      closing.abort()
       await transcriber.close()
       await Promise.allSettled([...inFlight])
       listeners.clear()

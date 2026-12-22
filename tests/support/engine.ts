@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -8,6 +8,7 @@ import {
   type EngineEvent,
   type MeetingStage
 } from '../../src/engine'
+import { FakeLlmServer } from './fake-llm-server'
 import { findTestWhisperModel, findVadModel, missingModelMessage } from './models'
 
 export const fixturePath = (name: string): string => join(__dirname, '..', 'fixtures', name)
@@ -15,9 +16,19 @@ export const fixturePath = (name: string): string => join(__dirname, '..', 'fixt
 export const whisperModel = findTestWhisperModel()
 export { missingModelMessage }
 
+export const fakeWhisperServer = join(__dirname, 'fake-whisper-server.mjs')
+
+/** whisper-server's verbose JSON: what the fake whisper-server transcribes any audio to. */
+export interface FakeTranscript {
+  language: string
+  segments: { start: number; end: number; text: string }[]
+}
+
 export interface TestEngine {
   engine: MeetingEngine
   dataDir: string
+  /** The fake OpenAI-compatible provider the engine summarizes with (unless the test overrode it). */
+  llm: FakeLlmServer
   events: EngineEvent[]
   /** Resolves with the stage event once the Meeting reaches `stage` (or rejects on another final stage). */
   waitForStage(meetingId: string, stage: MeetingStage): Promise<EngineEvent>
@@ -27,23 +38,42 @@ export interface TestEngine {
 }
 
 type TranscriptionOverrides = Partial<MeetingEngineOptions['transcription']>
+type SummaryOverrides = Partial<MeetingEngineOptions['summary']>
 
 export async function startTestEngine(
   overrides: {
     transcription?: TranscriptionOverrides
+    /** Replaces Whisper with the fake whisper-server answering this transcript (no model needed). */
+    fakeTranscript?: FakeTranscript
+    summary?: SummaryOverrides
     dataDir?: string
     /** Remove the given data folder on dispose too (a folder made without one always is). */
     ownsDataDir?: boolean
   } = {}
 ): Promise<TestEngine> {
   const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
+  let fakeTranscription: TranscriptionOverrides = {}
+  if (overrides.fakeTranscript) {
+    const modelPath = join(dataDir, 'fake-model.json')
+    await writeFile(modelPath, JSON.stringify({ inference: { body: overrides.fakeTranscript } }))
+    fakeTranscription = { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
+  }
+  const llm = await FakeLlmServer.start()
   const engine = createMeetingEngine({
     dataDir,
     transcription: {
       modelPath: whisperModel ?? 'missing-model.bin',
       vadModelPath: findVadModel(),
       idleTimeoutMs: 60_000,
+      ...fakeTranscription,
       ...overrides.transcription
+    },
+    summary: {
+      provider: 'openrouter',
+      baseUrl: llm.baseUrl,
+      model: 'fake/model-1',
+      apiKey: 'test-key',
+      ...overrides.summary
     }
   })
 
@@ -85,12 +115,14 @@ export async function startTestEngine(
   return {
     engine,
     dataDir,
+    llm,
     events,
     waitForStage,
     waitForEvent,
     async dispose() {
       unsubscribe()
       await engine.close()
+      await llm.close()
       if (!overrides.dataDir || overrides.ownsDataDir) await rm(dataDir, { recursive: true, force: true })
     }
   }

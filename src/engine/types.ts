@@ -20,13 +20,18 @@ export interface Meeting {
   stage: MeetingStage
   /** Why the Meeting failed, when stage is "failed". */
   failureReason: string | null
-  /** Generated later with the Summary; null until then. */
+  /** Generated with the Summary (null until then) and editable by the User. */
   title: string | null
   /** ISO 8601 timestamp of when the Meeting was created. */
   createdAt: string
   durationMs: number | null
-  /** Main language detected by transcription, e.g. "portuguese". */
+  /**
+   * Main language, e.g. "portuguese": detected by transcription, then replaced by the
+   * language the Summary detected over the whole Final Transcript.
+   */
   mainLanguage: string | null
+  /** Why the last Summary attempt failed; null when it worked or was never tried. */
+  summaryFailureReason: string | null
 }
 
 export interface Segment {
@@ -39,8 +44,37 @@ export interface Segment {
   text: string
 }
 
+/** Where Summaries are generated: OpenRouter (default) or a local Ollama (offline mode). */
+export type SummaryProviderName = 'openrouter' | 'ollama'
+
+/** A Decision or Open Question, linked to the Segments that serve as its evidence. */
+export interface SummaryItem {
+  text: string
+  /** IDs of Segments of the same Meeting's Final Transcript. */
+  evidenceSegmentIds: number[]
+}
+
+export interface ActionItem extends SummaryItem {
+  /** Who took it on, when it was said. */
+  owner: string | null
+  /** When it is due, as said in the Meeting (e.g. "next Friday"), when it was said. */
+  dueDate: string | null
+}
+
+export interface Summary {
+  decisions: SummaryItem[]
+  actionItems: ActionItem[]
+  openQuestions: SummaryItem[]
+  provider: SummaryProviderName
+  /** The model that produced it, as the provider reported it. */
+  model: string
+  /** ISO 8601 timestamp of when it was generated. */
+  createdAt: string
+}
+
 export interface MeetingDetail extends Meeting {
   finalTranscript: Segment[]
+  summary: Summary | null
 }
 
 /** A piece of a search excerpt; `matched` pieces are the words that matched the query. */

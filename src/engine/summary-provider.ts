@@ -1,0 +1,177 @@
+import { parseSummary, summaryJsonSchema, type GeneratedSummary } from './summary-schema'
+import type { Segment, SummaryProviderName } from './types'
+
+export interface SummaryProviderConfig {
+  provider: SummaryProviderName
+  /** Base URL of the OpenAI-compatible API, e.g. "https://openrouter.ai/api/v1". */
+  baseUrl: string
+  model: string
+  /** Required by OpenRouter; Ollama needs none. */
+  apiKey?: string
+  /** How long to wait for the provider's answer. Default: 2 minutes. */
+  timeoutMs?: number
+}
+
+export interface SummaryResult extends GeneratedSummary {
+  /** The model that answered, as the provider reported it. */
+  model: string
+}
+
+/** Generates a Meeting's Summary from its Final Transcript. */
+export interface SummaryProvider {
+  readonly name: SummaryProviderName
+  summarize(segments: Segment[], signal: AbortSignal): Promise<SummaryResult>
+}
+
+/**
+ * OpenRouter routing preferences sent with every request: only endpoints that neither
+ * collect data nor retain it, and only providers that honor every parameter (so the JSON
+ * Schema is never silently ignored). Enforced here and not configurable (ADR 0003).
+ */
+export const OPENROUTER_PRIVACY = {
+  data_collection: 'deny',
+  zdr: true,
+  require_parameters: true
+} as const
+
+const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000
+
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
+
+/**
+ * Provisional default until the summary eval picks one (ticket 13): an open-weight model
+ * (weights on Hugging Face) served by many zero-data-retention endpoints with structured outputs.
+ */
+export const DEFAULT_SUMMARY_MODEL = 'deepseek/deepseek-v4.1-flash'
+
+const SYSTEM_PROMPT = `You summarize meetings from their transcript. Each transcript line is one Segment:
+"#<id> [<start time>] <Speaker>: <text>".
+
+Extract only what the transcript supports:
+- decisions: things that were settled.
+- actionItems: tasks someone took on, with owner and dueDate only when they were said (otherwise null).
+- openQuestions: questions raised and left unanswered.
+Every item lists in evidenceSegmentIds the ids of the Segments that support it (at least one; only ids that appear in the transcript).
+Return empty lists when there were no decisions, action items or open questions; never invent them.
+Also give a short title for the meeting and its main language as a lowercase English name (e.g. "portuguese").
+Write the title and every item in the meeting's main language.`
+
+const timestamp = (ms: number): string => {
+  const total = Math.floor(ms / 1000)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
+}
+
+const transcriptForPrompt = (segments: Segment[]): string =>
+  segments
+    .map((s) => `#${s.id} [${timestamp(s.startMs)}] ${s.speaker ?? 'Unknown speaker'}: ${s.text}`)
+    .join('\n')
+
+interface ChatCompletion {
+  model?: string
+  choices?: { message?: { content?: string | null } }[]
+  error?: { message?: string }
+}
+
+const isOpenRouterUrl = (baseUrl: string): boolean => {
+  try {
+    const { hostname } = new URL(baseUrl)
+    return hostname === 'openrouter.ai' || hostname.endsWith('.openrouter.ai')
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Reads the summary provider from environment variables (development; Settings and the
+ * Keychain come later): MEETING_COPILOT_SUMMARY_BASE_URL (default OpenRouter; any other URL
+ * means an OpenAI-compatible local server such as Ollama), MEETING_COPILOT_SUMMARY_MODEL and
+ * OPENROUTER_API_KEY (sent to OpenRouter only).
+ */
+export function summaryConfigFromEnv(
+  env: Record<string, string | undefined>
+): SummaryProviderConfig {
+  const baseUrl = env.MEETING_COPILOT_SUMMARY_BASE_URL || OPENROUTER_BASE_URL
+  const model = env.MEETING_COPILOT_SUMMARY_MODEL || DEFAULT_SUMMARY_MODEL
+  if (!isOpenRouterUrl(baseUrl)) return { provider: 'ollama', baseUrl, model }
+  const apiKey = env.OPENROUTER_API_KEY || undefined
+  return { provider: 'openrouter', baseUrl, model, ...(apiKey ? { apiKey } : {}) }
+}
+
+/** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter or Ollama). */
+export class ChatCompletionsSummaryProvider implements SummaryProvider {
+  readonly name: SummaryProviderName
+
+  constructor(private readonly config: SummaryProviderConfig) {
+    // Whatever the configured name, text sent to openrouter.ai always carries the privacy routing.
+    this.name = isOpenRouterUrl(config.baseUrl) ? 'openrouter' : config.provider
+  }
+
+  async summarize(segments: Segment[], signal: AbortSignal): Promise<SummaryResult> {
+    const { baseUrl, model, apiKey } = this.config
+    const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    if (this.name === 'openrouter' && !apiKey) {
+      throw new Error(
+        'No OpenRouter API key: set OPENROUTER_API_KEY and generate the Summary again'
+      )
+    }
+
+    const body = {
+      model,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: `Transcript:\n${transcriptForPrompt(segments)}` }
+      ],
+      temperature: 0,
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'meeting_summary', strict: true, schema: summaryJsonSchema }
+      },
+      ...(this.name === 'openrouter' ? { provider: OPENROUTER_PRIVACY } : {})
+    }
+
+    const timeout = AbortSignal.timeout(timeoutMs)
+    let response: Response
+    let text: string
+    try {
+      response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.any([signal, timeout])
+      })
+      text = await response.text()
+    } catch (error) {
+      if (signal.aborted) throw error
+      if (timeout.aborted) {
+        throw new Error(
+          `The summary provider did not answer within ${Number((timeoutMs / 1000).toFixed(1))} s`
+        )
+      }
+      const cause =
+        error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error)
+      throw new Error(`Could not reach the summary provider: ${cause}`)
+    }
+
+    let completion: ChatCompletion | undefined
+    try {
+      completion = JSON.parse(text) as ChatCompletion
+    } catch {
+      completion = undefined
+    }
+    if (!response.ok) {
+      const detail = completion?.error?.message ?? text.slice(0, 200)
+      throw new Error(`The summary provider answered HTTP ${response.status}: ${detail}`)
+    }
+    const content = completion?.choices?.[0]?.message?.content
+    if (typeof content !== 'string') {
+      throw new Error(`The summary provider returned no message: ${text.slice(0, 200)}`)
+    }
+
+    const summary = parseSummary(content, new Set(segments.map((s) => s.id)))
+    return { ...summary, model: completion?.model || model }
+  }
+}
