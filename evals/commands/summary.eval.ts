@@ -11,14 +11,14 @@
 // routing included), through a local relay that records usage, cost and latency. Scores go to
 // evals/results/summary.json and summary.md.
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 import { createMeetingEngine, type Segment } from '../../src/engine'
 import { OPENROUTER_BASE_URL, summaryRequestBody } from '../../src/engine/summary-provider'
 import models from '../../src/shared/models.json'
-import { parseGroundTruth, type MeetingGroundTruth } from '../lib/ground-truth'
+import type { MeetingGroundTruth } from '../lib/ground-truth'
 import { MATCH_THRESHOLD } from '../lib/item-matching'
 import {
   estimateCost,
@@ -37,6 +37,7 @@ import {
 import { summarizeMeetings, transcribeMeetings } from '../lib/summary-run'
 import {
   APP_MODELS_DIR,
+  loadSyntheticMeetings,
   machineDescription,
   macOSVersion,
   REPO_DIR,
@@ -66,17 +67,6 @@ const ZDR_ENDPOINTS_URL = 'https://openrouter.ai/api/v1/endpoints/zdr'
 const ASSUMED_COMPLETION_TOKENS = 3_000
 
 const WHISPER_MODEL = { name: 'large-v3-turbo-q5_0', file: models.whisper.file }
-
-async function loadMeetings(): Promise<MeetingGroundTruth[]> {
-  const files = (await readdir(SYNTHETIC_MEETINGS_DIR))
-    .filter((f) => f.endsWith('.ground-truth.json'))
-    .sort()
-  return Promise.all(
-    files.map(async (file) =>
-      parseGroundTruth(JSON.parse(await readFile(join(SYNTHETIC_MEETINGS_DIR, file), 'utf8')))
-    )
-  )
-}
 
 /** The meeting's script as the Segments of a perfect transcript, to size its prompt. */
 function scriptSegments(truth: MeetingGroundTruth): Segment[] {
@@ -122,7 +112,7 @@ test('Summary quality, latency and cost per model', async () => {
   const runs = Number(process.env.EVAL_RUNS ?? 3)
   if (!Number.isInteger(runs) || runs < 1) throw new Error('EVAL_RUNS must be a whole number ≥ 1')
 
-  const meetings = await loadMeetings()
+  const meetings = await loadSyntheticMeetings()
   const response = await fetch(ZDR_ENDPOINTS_URL)
   if (!response.ok) throw new Error(`${ZDR_ENDPOINTS_URL} answered HTTP ${response.status}`)
   const listing: unknown = await response.json()

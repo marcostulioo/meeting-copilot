@@ -24,7 +24,7 @@ export interface TranscribedMeeting {
  * Runs `start`, which resolves with a Meeting id, and resolves once that Meeting is ready
  * (rejects if it failed). Events that arrive before the id is known are kept, not lost.
  */
-function untilReady(engine: MeetingEngine, start: () => Promise<string>): Promise<string> {
+export function untilReady(engine: MeetingEngine, start: () => Promise<string>): Promise<string> {
   return new Promise((resolve, reject) => {
     const finished = new Map<string, string | null>()
     let meetingId: string | undefined

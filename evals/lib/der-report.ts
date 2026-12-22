@@ -90,6 +90,7 @@ export function summarizeThreshold(
  * equals, the one that misjudges the Speaker count least, then the first.
  */
 export function lowestDerThreshold(summaries: ThresholdSummary[]): number {
+  if (summaries.length === 0) throw new Error('The sweep has no threshold to choose from')
   const shown = (s: ThresholdSummary): number => Math.round(s.der * 1000)
   const [best] = [...summaries].sort(
     (a, b) => shown(a) - shown(b) || a.speakerCountError - b.speakerCountError
@@ -109,6 +110,8 @@ export interface DerReport {
   /** The engine's default clustering threshold when the eval ran. */
   engineDefault: number
   lowestDer: number
+  /** What the dataset cannot show, printed above the table. */
+  caveat: string
   meetings: { id: string; durationMs: number; speakers: number; voices: string[] }[]
   /** The Segments' labels as the app stored them, importing through the engine. */
   endToEnd: SegmentLabelScore & { threshold: number }
@@ -143,13 +146,15 @@ export function renderDerMarkdown(report: DerReport): string {
     '"DER after merges" maps each voice found to the Speaker it agrees with longest, even if another voice maps there too: ' +
       'the error left once the User gives the voices that are one person the same name. Merged Speakers are never forgiven.',
     '',
-    '| Threshold | DER | Missed | False alarm | Confusion | DER without collar | DER after merges | Exact Speaker count | Too few / too many | Segments right | Segments unlabeled | Real-time factor |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    `Caveat: ${report.caveat}`,
+    '',
+    '| Threshold | DER | Missed | False alarm | Confusion | DER without collar | DER after merges | Exact Speaker count | Too few / too many | Speaker count error | Segments right | Segments unlabeled | Real-time factor |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.summaries.map(
       (s) =>
         `| ${notes(s.threshold)} | ${percent(s.der)} | ${percent(s.missed)} | ${percent(s.falseAlarm)} | ` +
         `${percent(s.confusion)} | ${percent(s.derWithoutCollar)} | ${percent(s.derAfterMerges)} | ${s.exactSpeakerCount}/${s.meetings} | ` +
-        `${s.tooFewSpeakers} / ${s.tooManySpeakers} | ${percent(s.labelAccuracy)} | ` +
+        `${s.tooFewSpeakers} / ${s.tooManySpeakers} | ${s.speakerCountError.toFixed(2)} | ${percent(s.labelAccuracy)} | ` +
         `${percent(s.unlabeledShare)} | ${s.realTimeFactor.toFixed(3)} |`
     ),
     '',

@@ -8,16 +8,11 @@
 // seam as the tests) at the engine's default threshold, for its Final Transcript and an
 // end-to-end check. Writes evals/results/der.json and der.md.
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
-import {
-  createMeetingEngine,
-  DEFAULT_CLUSTERING_THRESHOLD,
-  type MeetingEngine,
-  type Segment
-} from '../../src/engine'
+import { createMeetingEngine, DEFAULT_CLUSTERING_THRESHOLD, type Segment } from '../../src/engine'
 import { AfconvertDecoder } from '../../src/engine/audio-decoder'
 import {
   defaultDiarizationWorkerPath,
@@ -33,12 +28,15 @@ import {
   renderDerMarkdown,
   summarizeThreshold,
   type DerReport,
-  type MeetingSeparation
+  type MeetingSeparation,
+  type ThresholdSummary
 } from '../lib/der-report'
-import { parseGroundTruth, type MeetingGroundTruth } from '../lib/ground-truth'
+import type { MeetingGroundTruth } from '../lib/ground-truth'
 import { scoreSegmentLabels, type SegmentLabelScore } from '../lib/segment-labels'
+import { untilReady } from '../lib/summary-run'
 import {
   APP_MODELS_DIR,
+  loadSyntheticMeetings,
   machineDescription,
   macOSVersion,
   REPO_DIR,
@@ -66,37 +64,6 @@ interface PreparedMeeting {
   segments: Segment[]
 }
 
-async function groundTruths(): Promise<MeetingGroundTruth[]> {
-  const files = (await readdir(SYNTHETIC_MEETINGS_DIR))
-    .filter((f) => f.endsWith('.ground-truth.json'))
-    .sort()
-  return Promise.all(
-    files.map(async (file) =>
-      parseGroundTruth(JSON.parse(await readFile(join(SYNTHETIC_MEETINGS_DIR, file), 'utf8')))
-    )
-  )
-}
-
-/** Imports a file through the engine and resolves with its Meeting once it is ready. */
-async function importMeeting(engine: MeetingEngine, path: string): Promise<Segment[]> {
-  let meetingId: string | undefined
-  const ready = new Promise<void>((resolve, reject) => {
-    const unsubscribe = engine.subscribe((event) => {
-      if (event.type !== 'meeting-stage-changed' || event.meetingId !== meetingId) return
-      if (event.stage === 'ready') {
-        unsubscribe()
-        resolve()
-      } else if (event.stage === 'failed') {
-        unsubscribe()
-        reject(new Error(`Importing ${path} failed: ${event.reason}`))
-      }
-    })
-  })
-  meetingId = (await engine.importFile(path)).id
-  await ready
-  return engine.getMeeting(meetingId)!.finalTranscript
-}
-
 /**
  * Transcribes every meeting through the engine with Speaker separation at its default
  * threshold: the Segments the sweep relabels, and the labels the app itself would show.
@@ -116,7 +83,12 @@ async function transcribeWithEngine(truths: MeetingGroundTruth[]): Promise<Segme
   try {
     const transcripts: Segment[][] = []
     for (const truth of truths) {
-      transcripts.push(await importMeeting(engine, join(SYNTHETIC_MEETINGS_DIR, truth.audio)))
+      const audioPath = join(SYNTHETIC_MEETINGS_DIR, truth.audio)
+      const meetingId = await untilReady(
+        engine,
+        async () => (await engine.importFile(audioPath)).id
+      )
+      transcripts.push(engine.getMeeting(meetingId)!.finalTranscript)
       console.log(`  transcribed ${truth.id}`)
     }
     return transcripts
@@ -168,9 +140,9 @@ async function separate(meeting: PreparedMeeting, threshold: number): Promise<Me
 function selectedThresholds(): number[] {
   const listed = process.env.EVAL_THRESHOLDS?.split(',').map((t) => Number(t.trim()))
   if (!listed) return THRESHOLDS
-  if (listed.some((t) => !(t > 0 && t < 2))) {
+  if (listed.some((t) => !(t > 0))) {
     throw new Error(
-      `EVAL_THRESHOLDS must be numbers such as 0.5,0.6; got ${process.env.EVAL_THRESHOLDS}`
+      `EVAL_THRESHOLDS must be positive numbers such as 0.5,0.6; got ${process.env.EVAL_THRESHOLDS}`
     )
   }
   return listed
@@ -182,7 +154,7 @@ test('Diarization error rate per clustering threshold', async () => {
     if (!existsSync(model)) throw new Error(`${model} is missing: run \`npm run setup:models\``)
   }
 
-  const truths = await groundTruths()
+  const truths = await loadSyntheticMeetings()
   console.log(`Transcribing ${truths.length} meetings (Speakers at the default threshold)`)
   const transcripts = await transcribeWithEngine(truths)
 
@@ -206,6 +178,7 @@ test('Diarization error rate per clustering threshold', async () => {
     }
 
     const runs: DerReport['runs'] = []
+    const summaries: ThresholdSummary[] = []
     for (const threshold of thresholds) {
       const separations: MeetingSeparation[] = []
       for (const meeting of meetings) separations.push(await separate(meeting, threshold))
@@ -215,16 +188,19 @@ test('Diarization error rate per clustering threshold', async () => {
           `${summary.exactSpeakerCount}/${summary.meetings} exact Speaker counts`
       )
       runs.push({ threshold, meetings: separations })
+      summaries.push(summary)
     }
 
-    const summaries = runs.map((r) => summarizeThreshold(r.threshold, r.meetings))
     const endToEnd = meetings
       .map((m) => scoreSegmentLabels(m.segments, m.reference))
-      .reduce((total, s) => ({
-        segments: total.segments + s.segments,
-        correct: total.correct + s.correct,
-        unlabeled: total.unlabeled + s.unlabeled
-      }))
+      .reduce(
+        (total, s) => ({
+          segments: total.segments + s.segments,
+          correct: total.correct + s.correct,
+          unlabeled: total.unlabeled + s.unlabeled
+        }),
+        { segments: 0, correct: 0, unlabeled: 0 }
+      )
     const report: DerReport = {
       generatedAt: new Date().toISOString(),
       commit: (await run('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO_DIR })).stdout.trim(),
@@ -234,6 +210,10 @@ test('Diarization error rate per clustering threshold', async () => {
       whisperModel: models.whisper.file,
       engineDefault: DEFAULT_CLUSTERING_THRESHOLD,
       lowestDer: lowestDerThreshold(summaries),
+      caveat:
+        '8 of the 9 voices come from one synthesizer (Eloquence), so they differ mostly in pitch ' +
+        'and timbre, and the meetings have no overlap, noise or call-app compression: a threshold ' +
+        'tuned here may not be the best one for real voices.',
       meetings: meetings.map((m) => ({
         id: m.truth.id,
         durationMs: m.durationMs,
