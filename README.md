@@ -4,13 +4,15 @@ A local-first, bot-free meeting assistant for macOS. It captures your meetings o
 
 Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
 
-> **Status: early MVP.** You can import an audio file (mp3, m4a, wav) and get its Final Transcript, with timestamps, in a history window. Live recording, the floating transcript window, Speaker separation and Summaries (Decisions, Action Items and Open Questions with evidence) are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
+> **Status: early MVP.** You can import an audio file (mp3, m4a, wav) and get its Final Transcript, with timestamps, in a history window, search every Meeting's title and transcript, and delete a Meeting with everything produced from it. Live recording, the floating transcript window, Speaker separation and Summaries (Decisions, Action Items and Open Questions with evidence) are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
 
 ## Demo
 
 Open the history window, click **Import audio…** and pick a file. Its Meeting moves from _Transcribing_ to _Ready_ and shows the Final Transcript as timestamped Segments (below: the synthetic test clip).
 
 ![History window showing an imported Meeting and its Final Transcript](docs/images/history-window.png)
+
+Type in the search box to find Meetings by title or by what was said: accents and case don't matter and results show while you type, with the matched words highlighted. Clicking a result opens the Meeting scrolled to the matching Segment, highlighted. **Delete…** in a Meeting asks for confirmation, then removes the Meeting, its transcript, its search entries and any audio still on disk.
 
 More screenshots and GIFs will come with live recording.
 
@@ -23,6 +25,7 @@ More screenshots and GIFs will come with live recording.
 | **whisper.cpp (`whisper-server`)** | Local transcription with Metal on Apple Silicon. Runs as a sidecar process that only lives while there is work, so the model (~0.8 GB loaded) is not held in memory all day ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md), [ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
 | **Whisper large-v3-turbo (q5_0) + Silero VAD** | Multilingual (Portuguese with English mixed in) and fast on the M-series GPU. The 5-bit quantized build was picked over the f16 one by measurement (see [Decisions](#decisions-and-learnings)); VAD skips silence. |
 | **SQLite via `node:sqlite`** | Built into Node and Electron, so no native addon to rebuild per Electron version (see [Decisions](#decisions-and-learnings)). |
+| **SQLite FTS5** | Full-text search inside the same database, with no search server or extra dependency. The `unicode61 remove_diacritics 2` tokenizer folds accents and case, which matters for Portuguese ("orcamento" finds "orçamento"). |
 | **`afconvert`** | Ships with macOS and decodes mp3/m4a/wav to the 16 kHz mono WAV Whisper wants, so there is no ffmpeg dependency. |
 | **Vitest** | Fast TypeScript tests in plain Node, driving the engine without Electron. Two projects: engine tests in Node, renderer tests in jsdom. |
 | **Testing Library + jsdom** | Renderer tests check what the User sees and does, against a fake preload API. jsdom over happy-dom because it follows the DOM spec more closely and is what Testing Library is built and documented against; the speed difference does not matter at this size. |
@@ -49,7 +52,7 @@ flowchart LR
   end
   WS[[whisper-server<br/>child process]]
 
-  HW -- "preload: list / get / import" --> IPC
+  HW -- "preload: list / get / search / delete / import" --> IPC
   IPC -- commands & queries --> ME
   ME -- events --> IPC -- "engine:event" --> HW
   ME --> DEC
@@ -61,7 +64,10 @@ flowchart LR
 
 - `importFile(path)` creates an imported Meeting and produces its Final Transcript in the background.
 - `listMeetings()`, `getMeeting(id)` (with the Final Transcript Segments).
-- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `ready`, `failed` with a reason), plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
+- `searchMeetings(query)` returns hits on titles and Final Transcript Segments, best first: the Meeting, where it matched (the title, or a Segment with its id and start time) and an excerpt split into plain and matched parts.
+- `renameMeeting(id, title)` sets a Meeting's title; search follows it.
+- `deleteMeeting(id)` deletes the Meeting and everything produced from it, including its audio files, and emits `meeting-deleted`.
+- `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `ready`, `failed` with a reason), `meeting-deleted`, plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
 - `close()` stops the sidecar, lets in-flight work settle and closes the database.
 
 **whisper-server lifecycle**: started on demand on a free localhost port (with a 60 s readiness timeout, since the very first start on a Mac compiles Metal shaders for several seconds), reused while there is work, stopped after an idle timeout (3 minutes by default). If it crashes, the Meeting fails with a reason and the app keeps running.
@@ -134,8 +140,8 @@ npm run test:coverage  # run once with coverage; fails below the thresholds
 
 The suite is split into two [Vitest projects](https://vitest.dev/guide/projects):
 
-- **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. These failure cases, like the undecodable file and the missing model, need no model and always run.
-- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback and live stage updates pushed by the engine.
+- **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, blank Segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search and deletion tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run.
+- **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, and deletion with confirmation.
 
 **Coverage gate.** `npm run test:coverage` fails when coverage drops below these thresholds (set in `vitest.config.mts`, never lowered to land a change):
 
@@ -159,9 +165,12 @@ The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `s
 - **Imported Meetings have no Channel and no Speaker.** Speaker separation comes later; until then the labels stay honest about what is known.
 - **One test seam.** Tests never reach into the store or the sidecar; they import files and observe events and queries, so the internals can be refactored freely.
 - **A fake whisper-server process instead of mocking the transcriber.** The engine's own seam stays the only one; the double sits at the process boundary, and the file passed as `--model` tells it how to answer, so each test sets up its own behavior without environment variables.
+- **Search with FTS5, kept in sync by triggers.** Final Segments are indexed in an external-content FTS5 table (`segments_fts`, the text stays only in `segments`, rowid = segment id); text that belongs to the whole Meeting goes in `meeting_text_fts`, one row per field (today the title). SQL triggers on `segments` and `meetings` update both, so every write path (a new Final Transcript, a rename, a delete) keeps the index right without code remembering to. User Notes will be one more field in `meeting_text_fts` with their own triggers, with no change to the search query. Title matches are listed before Segment matches; each group is ordered by FTS5's bm25 rank.
+- **User input never reaches FTS5 as syntax.** The query is cut into words (letters, digits and marks, like the tokenizer), and each becomes a quoted prefix term (`"orça"*`), all required. `AND`, `NEAR(`, quotes or `title:` are just words, so a typed query can't raise an FTS5 syntax error, and prefixes make results appear while typing. The trade-off: no phrase or OR search, and all words must be in the same Segment (or the title).
+- **Deletion cascades through foreign keys.** Everything attached to a Meeting references `meetings(id)` with `ON DELETE CASCADE` (Segments today; Summary, User Notes and Speaker renames must follow the same pattern), and the search triggers clean the index, so deleting a Meeting is one `DELETE`. Audio files are removed by the engine, and a Meeting deleted while it is still being transcribed is dropped quietly when its job ends.
 - **Coverage gate per area, not global.** A global number would let well-covered engine code hide an untested window. Some engine branches stay uncovered on purpose because the public interface cannot reach them (for example, WAV header checks that only fail if `afconvert` writes a broken file).
 
-**Next:** live recording from the menu bar, the Provisional Transcript window, Summaries via OpenRouter, search, export and Speaker separation (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
+**Next:** live recording from the menu bar, the Provisional Transcript window, Summaries via OpenRouter, User Notes (searchable), export and Speaker separation (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)). A Meeting interrupted by a hard crash during transcription currently stays in _Transcribing_. Recovering interrupted Meetings is a planned ticket.
 
 ## Privacy
 
