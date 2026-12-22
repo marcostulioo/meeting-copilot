@@ -1,0 +1,67 @@
+# Meeting Copilot
+
+A personal, local-first, bot-free assistant that captures the User's meetings on any platform, transcribes them and extracts what matters.
+
+## Language
+
+### Capture
+
+**User**:
+The person who owns the Mac the app runs on; the only person who operates the app.
+_Avoid_: owner, host
+
+**Meeting**:
+A single recorded conversation, captured live or imported from an audio file, together with everything produced from it.
+_Avoid_: call, session, note, recording (as a synonym for Meeting)
+
+**Channel**:
+The source of a piece of audio: the User's microphone or the system audio.
+_Avoid_: track, stream (as a synonym)
+
+**Speaker**:
+Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting.
+_Avoid_: participant, attendee, voice
+
+**Others**:
+The fallback Speaker for system-audio speech whose voice could not be told apart.
+_Avoid_: them, remote side
+
+**User Notes**:
+Text the User types during or after a Meeting, used as extra context for its Summary.
+_Avoid_: annotations, comments
+
+**Vocabulary**:
+Names and terms the User registers so transcription spells them correctly.
+_Avoid_: dictionary, glossary (as a synonym)
+
+### Transcription
+
+**Provisional Transcript**:
+The text produced live during a Meeting, which may later be corrected.
+_Avoid_: draft, live transcript
+
+**Final Transcript**:
+The definitive text of a Meeting, produced by a higher-quality pass after it ends.
+_Avoid_: full transcript
+
+**Segment**:
+A continuous stretch of a transcript with one Speaker and a time range.
+_Avoid_: line, sentence, chunk
+
+### Summary
+
+**Summary**:
+What is extracted from a Meeting's Final Transcript: Decisions, Action Items and Open Questions.
+_Avoid_: minutes, notes, recap
+
+**Decision**:
+Something settled in the Meeting, linked to the Segments that serve as its evidence.
+_Avoid_: conclusion, agreement
+
+**Action Item**:
+A task someone took on in the Meeting, with owner and due date when they were stated, linked to its evidence Segments.
+_Avoid_: task, to-do
+
+**Open Question**:
+A question raised in the Meeting that was left unanswered.
+_Avoid_: pending item, issue
