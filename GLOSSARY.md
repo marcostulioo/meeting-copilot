@@ -31,7 +31,7 @@ Who said a Segment: "Me" (the microphone Channel) or one of the other voices, la
 _Avoid_: participant, attendee, voice
 
 **Others**:
-The fallback Speaker for system-audio speech whose voice could not be told apart.
+The fallback Speaker for system-audio speech whose voice could not be told apart. The User can rename it in a Meeting, like any Speaker but "Me".
 _Avoid_: them, remote side
 
 **User Notes**:
