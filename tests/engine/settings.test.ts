@@ -289,3 +289,16 @@ describe('the OpenRouter API key', () => {
     expect(t.ollama.requests[0].headers.authorization).toBeUndefined()
   })
 })
+
+describe('after the engine is closed', () => {
+  test('Settings can no longer be read or changed', async () => {
+    t = await startTestEngine({ secretEncryptor: new FakeKeychain() })
+    await t.engine.close()
+
+    const closed = 'The Meeting engine has been closed'
+    expect(() => t!.engine.getSettings()).toThrow(closed)
+    expect(() => t!.engine.updateSettings({ ollamaModel: 'x' })).toThrow(closed)
+    expect(() => t!.engine.removeOpenRouterApiKey()).toThrow(closed)
+    await expect(t.engine.saveOpenRouterApiKey('sk-or-v1-late')).rejects.toThrow(closed)
+  })
+})

@@ -190,12 +190,37 @@ describe('the OpenRouter API key in Settings', () => {
     expect(api.settings.openRouterApiKey).toBe('missing')
   })
 
+  test('Enter saves the key without saving the rest of the form', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    await user.type(await screen.findByLabelText('OpenRouter API key'), 'sk-or-v1-secret{Enter}')
+
+    expect(await screen.findByText('Saved in the macOS Keychain.')).toBeInTheDocument()
+    expect(api.settingsChanges).toEqual([])
+    expect(screen.queryByText('Settings saved')).not.toBeInTheDocument()
+  })
+
+  test('Enter in an empty key field does nothing', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    await user.type(await screen.findByLabelText('OpenRouter API key'), '{Enter}')
+
+    expect(screen.getByText(/No API key/)).toBeInTheDocument()
+    expect(api.settingsChanges).toEqual([])
+  })
+
   test('is only asked for while OpenRouter is the provider', async () => {
     api.settings = { ...api.settings, summaryProvider: 'ollama' }
     render(<SettingsWindow />)
 
     await screen.findByRole('textbox', { name: 'Base URL' })
     expect(screen.queryByLabelText('OpenRouter API key')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'OpenRouter' }))
+    expect(screen.getByLabelText('OpenRouter API key')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Base URL' })).not.toBeInTheDocument()
   })
 })
 
