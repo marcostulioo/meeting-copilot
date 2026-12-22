@@ -37,14 +37,17 @@ export function itemTokens(text: string): Set<string> {
   )
 }
 
-/** Dice coefficient of the two items' content words: 1 when they share all, 0 when none. */
-export function textSimilarity(a: string, b: string): number {
-  const left = itemTokens(a)
-  const right = itemTokens(b)
+/** Dice coefficient of two word sets: 2 × shared ÷ (size A + size B); 0 when both are empty. */
+export function dice(left: ReadonlySet<string>, right: ReadonlySet<string>): number {
   if (left.size + right.size === 0) return 0
   let shared = 0
   for (const token of left) if (right.has(token)) shared++
   return (2 * shared) / (left.size + right.size)
+}
+
+/** Dice coefficient of the two items' content words: 1 when they share all, 0 when none. */
+export function textSimilarity(a: string, b: string): number {
+  return dice(itemTokens(a), itemTokens(b))
 }
 
 /**

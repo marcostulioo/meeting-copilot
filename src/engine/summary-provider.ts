@@ -30,7 +30,7 @@ export interface SummaryProvider {
  * collect data nor retain it, and only providers that honor every parameter (so the JSON
  * Schema is never silently ignored). Enforced here and not configurable (ADR 0003).
  */
-const OPENROUTER_PRIVACY = {
+export const OPENROUTER_PRIVACY = {
   data_collection: 'deny',
   zdr: true,
   require_parameters: true

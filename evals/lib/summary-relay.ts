@@ -4,7 +4,7 @@
 // usage and cost OpenRouter reports, the provider that served it, and the latency.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { hostnameOf, isLocalUrl } from '../../src/engine/summary-provider'
+import { hostnameOf, isLocalUrl, OPENROUTER_PRIVACY } from '../../src/engine/summary-provider'
 import type { Usage } from './summary-cost'
 
 /** One Summary request passed on to the upstream. */
@@ -22,12 +22,12 @@ export interface RelayedCall {
   error?: string
 }
 
-/** The routing the engine adds to every OpenRouter request (ADR 0003). */
-const PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true }
-
 const hasPrivacyRouting = (body: Record<string, unknown>): boolean => {
   const provider = body.provider as Record<string, unknown> | undefined
-  return !!provider && Object.entries(PRIVACY).every(([key, value]) => provider[key] === value)
+  return (
+    !!provider &&
+    Object.entries(OPENROUTER_PRIVACY).every(([key, value]) => provider[key] === value)
+  )
 }
 
 const readBody = (request: IncomingMessage): Promise<string> =>

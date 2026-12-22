@@ -4,7 +4,7 @@
 // evidence Segments are where the meeting actually said it. Documented in evals/README.md.
 import type { ActionItem, Segment, SummaryItem } from '../../src/engine/types'
 import type { ExpectedItem, MeetingGroundTruth } from './ground-truth'
-import { itemTokens, matchItems } from './item-matching'
+import { dice, itemTokens, matchItems } from './item-matching'
 import { normalizeForWer } from './normalize'
 
 /** The items of a generated Summary. */
@@ -132,11 +132,7 @@ const dueDateTokens = (text: string): Set<string> =>
  */
 export function dueDateCorrect(expected: string | null, generated: string | null): boolean {
   if (expected === null || generated === null) return expected === generated
-  const left = dueDateTokens(expected)
-  const right = dueDateTokens(generated)
-  let shared = 0
-  for (const token of left) if (right.has(token)) shared++
-  return left.size + right.size > 0 && (2 * shared) / (left.size + right.size) >= 0.5
+  return dice(dueDateTokens(expected), dueDateTokens(generated)) >= 0.5
 }
 
 const counts = (expected: number, generated: number, matched: number): CategoryCounts => ({

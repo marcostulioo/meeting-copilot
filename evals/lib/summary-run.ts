@@ -6,7 +6,7 @@ import type { MeetingGroundTruth } from './ground-truth'
 import { summaryCost, type ModelPricing } from './summary-cost'
 import type { SummaryRelay } from './summary-relay'
 import type { SummaryAttempt } from './summary-report'
-import { scoreSummary, type SummaryOutcome } from './summary-scoring'
+import { CATEGORIES, scoreSummary, type SummaryOutcome } from './summary-scoring'
 
 export interface EvalMeeting {
   truth: MeetingGroundTruth
@@ -122,9 +122,7 @@ export async function summarizeMeetings(
           ...(call?.usage ? { usage: call.usage } : {}),
           cost: summaryCost(call?.usage, pricing)
         })
-        const found = (['decisions', 'actionItems', 'openQuestions'] as const)
-          .map((c) => `${score[c].matched}/${score[c].expected}`)
-          .join(' ')
+        const found = CATEGORIES.map((c) => `${score[c].matched}/${score[c].expected}`).join(' ')
         log(
           `  ${pricing.model} run ${run} ${meeting.truth.id}: ` +
             (score.failure ? `failed (${score.failure.reason.slice(0, 120)})` : `found ${found}`) +

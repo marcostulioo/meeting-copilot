@@ -1,7 +1,7 @@
 // The summary eval's results: per-model metrics pooled over every meeting and run, the rule that
 // picks the default summary model (written down before the first real run), and the Markdown
 // committed next to the JSON in evals/results/.
-import type { CostEstimate, Usage } from './summary-cost'
+import type { CostEstimate, SummaryCost, Usage } from './summary-cost'
 import type { RelayedCall } from './summary-relay'
 import type { CategoryCounts, MeetingScore, Tally } from './summary-scoring'
 
@@ -15,7 +15,7 @@ export interface SummaryAttempt {
   /** The request the relay passed on; null when the engine failed before sending one. */
   call: RelayedCall | null
   usage?: Usage
-  cost: { usd: number; charged: boolean } | null
+  cost: SummaryCost | null
 }
 
 export interface CategoryResult extends CategoryCounts {
@@ -161,7 +161,7 @@ export const WINNER_RULE_TEXT =
   `median latency at most ${WINNER_RULE.maxMedianLatencyMs / 1000} s and at most ` +
   `$${WINNER_RULE.maxCostPerSummaryUsd} per Summary. Among eligible models, the best score ` +
   `(mean of the Decision F1 and the Action Item F1) wins; when others score within ` +
-  `${WINNER_RULE.nearTie} of it (within the noise of an 8-meeting dataset), the fastest of ` +
+  `${WINNER_RULE.nearTie} of it (within the noise of a dataset this small), the fastest of ` +
   `them (median latency) wins instead. No eligible model: the provisional default stays.`
 
 const percent = (value: number | null): string =>

@@ -8,6 +8,7 @@ import {
   type GeneratedItems
 } from '../../evals/lib/summary-scoring'
 import type { Segment } from '../../src/engine'
+import { parseSummary } from '../../src/engine/summary-schema'
 
 const truth: MeetingGroundTruth = {
   schemaVersion: 1,
@@ -158,6 +159,32 @@ describe('classifyFailure', () => {
     ['The summary provider returned no message: {}', 'provider']
   ])('%s → %s', (reason, kind) => {
     expect(classifyFailure(reason)).toBe(kind)
+  })
+
+  // Ties the classification to the engine's own messages, so rewording one cannot silently
+  // turn schema failures into provider failures.
+  it.each([
+    ['not JSON', 'not json'],
+    ['a wrong shape', JSON.stringify({ title: 'x' })],
+    [
+      'evidence citing unknown Segments',
+      JSON.stringify({
+        title: 'x',
+        mainLanguage: 'portuguese',
+        decisions: [{ text: 'y', evidenceSegmentIds: [99] }],
+        actionItems: [],
+        openQuestions: []
+      })
+    ]
+  ])('classifies the engine’s rejection of %s as a schema failure', (_, content) => {
+    expect(() => parseSummary(content, new Set([1]))).toThrow()
+    let reason = ''
+    try {
+      parseSummary(content, new Set([1]))
+    } catch (error) {
+      reason = (error as Error).message
+    }
+    expect(classifyFailure(reason)).toBe('schema')
   })
 })
 

@@ -106,14 +106,17 @@ export interface Usage {
   completion_tokens_details?: { reasoning_tokens?: number }
 }
 
+/** What one Summary cost; `charged`: what OpenRouter says it charged, not priced from tokens. */
+export interface SummaryCost {
+  usd: number
+  charged: boolean
+}
+
 /**
- * What one Summary cost: what OpenRouter says it charged (`charged`), or else its tokens at
- * the dearest endpoint's prices. null when the answer reported no usage.
+ * What one Summary cost: what OpenRouter says it charged, or else its tokens at the dearest
+ * endpoint's prices. null when the answer reported no usage.
  */
-export function summaryCost(
-  usage: Usage | undefined,
-  pricing: ModelPricing
-): { usd: number; charged: boolean } | null {
+export function summaryCost(usage: Usage | undefined, pricing: ModelPricing): SummaryCost | null {
   if (!usage) return null
   if (typeof usage.cost === 'number') return { usd: usage.cost, charged: true }
   return {
