@@ -7,8 +7,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -35,6 +33,7 @@ import {
   run,
   SYNTHETIC_MEETINGS_DIR
 } from './environment'
+import { startRefusingSummaryProvider } from './refusing-summary-provider'
 
 /** The Whisper models compared, by the name used in results and EVAL_MODELS. */
 const KNOWN_MODELS = [
@@ -126,23 +125,6 @@ async function transcribe(
     durationMs: meeting.durationMs,
     processingMs: Math.round(transcribedAt! - started),
     hypothesis: meeting.finalTranscript.map((segment) => segment.text).join(' ')
-  }
-}
-
-/** A summary provider on this Mac that refuses at once: the eval measures transcription only. */
-async function startRefusingSummaryProvider(): Promise<{
-  baseUrl: string
-  close: () => Promise<void>
-}> {
-  const server = createServer((_, response) => {
-    response.statusCode = 503
-    response.end('{"error":{"message":"summaries are not part of the WER eval"}}')
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address() as AddressInfo
-  return {
-    baseUrl: `http://127.0.0.1:${port}/v1`,
-    close: () => new Promise((resolve) => server.close(() => resolve()))
   }
 }
 
