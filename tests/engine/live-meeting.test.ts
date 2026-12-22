@@ -1,14 +1,25 @@
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { EngineEvent } from '../../src/engine'
 import type { TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
-import { appendInFrames, tone } from '../support/pcm'
+import { appendInFrames, concat, decodeToPcm, tone, zeros } from '../support/pcm'
 
 let t: TestEngine | undefined
 afterEach(async () => {
   await t?.dispose()
   t = undefined
 })
+
+/**
+ * The audio files on disk for a Meeting. Live audio lives in `<data folder>/audio/` as
+ * `<meeting id>.<channel>.wav`: the format recovering interrupted Meetings relies on.
+ */
+async function audioFilesOf(t: TestEngine, meetingId: string): Promise<string[]> {
+  const files = await readdir(join(t.dataDir, 'audio'))
+  return files.filter((file) => file.startsWith(meetingId)).sort()
+}
 
 const stagesOf = (events: EngineEvent[], meetingId: string): string[] =>
   events.flatMap((e) => (e.type === 'meeting-stage-changed' && e.meetingId === meetingId ? [e.stage] : []))
@@ -54,5 +65,57 @@ describe('a live Meeting', () => {
       [2_000, 'microphone', 'Me', 'Pode começar.'],
       [3_000, 'system', 'Others', 'Vamos ao orçamento.']
     ])
+  })
+
+  describe('audio on disk', () => {
+    test('keeps each Channel in a WAV file that holds every frame appended so far, as a crash would leave it', async () => {
+      t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+      const meeting = await t.engine.startMeeting()
+      const microphone = concat(tone(1_000), zeros(500))
+      const system = tone(2_000)
+
+      appendInFrames(t.engine, meeting.id, 'microphone', microphone)
+      appendInFrames(t.engine, meeting.id, 'system', system)
+
+      // Still recording: nothing was closed or finalized, yet any audio tool can read both files.
+      expect(await audioFilesOf(t, meeting.id)).toEqual([
+        `${meeting.id}.microphone.wav`,
+        `${meeting.id}.system.wav`
+      ])
+      const audioDir = join(t.dataDir, 'audio')
+      expect(await decodeToPcm(join(audioDir, `${meeting.id}.microphone.wav`))).toEqual(microphone)
+      expect(await decodeToPcm(join(audioDir, `${meeting.id}.system.wav`))).toEqual(system)
+    })
+
+    test('is deleted once the Final Transcript is stored', async () => {
+      t = await startWithFakeWhisperServer({
+        inference: transcriptAnswer([{ start: 0, end: 1, text: 'Oi.' }])
+      })
+      const meeting = await t.engine.startMeeting()
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
+      appendInFrames(t.engine, meeting.id, 'system', tone(1_000))
+
+      await t.engine.stopMeeting(meeting.id)
+      await t.waitForStage(meeting.id, 'summarizing')
+
+      expect(await audioFilesOf(t, meeting.id)).toEqual([])
+      await t.waitForStage(meeting.id, 'ready')
+      expect(t.engine.getMeeting(meeting.id)?.finalTranscript).toHaveLength(2)
+    })
+
+    test('is kept when the Final Transcript fails, and deleted with the Meeting', async () => {
+      t = await startWithFakeWhisperServer({ inference: { status: 500, body: 'model crashed' } })
+      const meeting = await t.engine.startMeeting()
+      appendInFrames(t.engine, meeting.id, 'microphone', tone(1_000))
+
+      await t.engine.stopMeeting(meeting.id)
+      const failed = await t.waitForStage(meeting.id, 'failed')
+
+      expect(failed).toMatchObject({ reason: expect.stringMatching(/HTTP 500/) })
+      expect(await audioFilesOf(t, meeting.id)).toEqual([`${meeting.id}.microphone.wav`])
+
+      await t.engine.deleteMeeting(meeting.id)
+      expect(await audioFilesOf(t, meeting.id)).toEqual([])
+    })
   })
 })
