@@ -58,6 +58,16 @@ describe('importing an audio file that cannot be transcribed', () => {
 
     expect(failed).toMatchObject({ reason: expect.stringMatching(/brew install whisper\.cpp/) })
   })
+
+  test('fails the Meeting with a reason when the engine closes before the Final Transcript is done', async () => {
+    t = await startTestEngine()
+
+    const meeting = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.engine.close()
+
+    const failed = await t.waitForStage(meeting.id, 'failed')
+    expect(failed).toMatchObject({ reason: expect.stringMatching(/closed before the Final Transcript finished/) })
+  })
 })
 
 describe.skipIf(!whisperModel)(`whisper-server crashing (${missingModelMessage})`, () => {

@@ -1,8 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
-
-export type SidecarStopReason = 'idle' | 'crashed' | 'closed'
+import type { TranscriberStopReason } from './types'
 
 export interface WhisperSidecarOptions {
   serverPath: string
@@ -12,9 +11,8 @@ export interface WhisperSidecarOptions {
   language: string
   /** How long the server stays up with no work before it is stopped. */
   idleTimeoutMs: number
-  startupTimeoutMs?: number
   onStarted?: (url: string) => void
-  onStopped?: (reason: SidecarStopReason) => void
+  onStopped?: (reason: TranscriberStopReason) => void
 }
 
 interface RunningServer {
@@ -22,7 +20,7 @@ interface RunningServer {
   url: string
   ready: boolean
   /** Set when we asked the process to stop; absent means an exit is a crash. */
-  stopReason?: SidecarStopReason
+  stopReason?: TranscriberStopReason
   /** Rejects with `exitError` when the process exits; every piece of work races against it. */
   lost: Promise<never>
   exitError?: Error
@@ -32,10 +30,10 @@ interface RunningServer {
 const OUTPUT_LINES_KEPT = 20
 const STOP_GRACE_MS = 5_000
 // Generous: the first whisper-server start on a Mac compiles Metal shaders for several seconds.
-const DEFAULT_STARTUP_TIMEOUT_MS = 60_000
+const STARTUP_TIMEOUT_MS = 60_000
 const EXIT_REPORT_GRACE_MS = 1_000
 
-const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms).unref())
 
 /**
  * Owns the whisper-server child process (ADR 0002): starts it on demand on a free
@@ -43,7 +41,10 @@ const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
  * turns an unexpected exit into a rejected piece of work instead of a crash.
  */
 export class WhisperSidecar {
+  /** The server new work goes to. */
   private server: RunningServer | undefined
+  /** Every process not yet exited, including ones being stopped. */
+  private readonly live = new Set<RunningServer>()
   private starting: Promise<RunningServer> | undefined
   private busy = 0
   private idleTimer: NodeJS.Timeout | undefined
@@ -75,8 +76,8 @@ export class WhisperSidecar {
   async close(): Promise<void> {
     this.closed = true
     this.clearIdleTimer()
-    const server = this.server ?? (await this.starting?.catch(() => undefined))
-    if (server) await this.stop(server, 'closed')
+    await this.starting?.catch(() => undefined)
+    await Promise.all([...this.live].map((server) => this.stop(server, 'closed')))
   }
 
   private clearIdleTimer(): void {
@@ -133,7 +134,11 @@ export class WhisperSidecar {
     server.lost.catch(() => {}) // only matters to work racing against it
     const startupFailed = new Promise<never>((_, reject) => (failStartup = reject))
 
+    this.live.add(server)
     child.once('error', (error: NodeJS.ErrnoException) => {
+      // Spawning failed (e.g. ENOENT), so no "exit" event will follow.
+      this.live.delete(server)
+      markExited()
       failStartup(
         error.code === 'ENOENT'
           ? new Error(`whisper-server not found at "${serverPath}". Install it with \`brew install whisper.cpp\`.`)
@@ -141,6 +146,7 @@ export class WhisperSidecar {
       )
     })
     child.once('exit', (code, signal) => {
+      this.live.delete(server)
       markExited()
       if (this.server === server) this.server = undefined
       const how = signal ? `signal ${signal}` : `exit code ${code}`
@@ -158,7 +164,7 @@ export class WhisperSidecar {
     const stopPolling = new AbortController()
     try {
       await Promise.race([
-        waitUntilReady(url, this.options.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS, stopPolling.signal),
+        waitUntilReady(url, STARTUP_TIMEOUT_MS, stopPolling.signal),
         startupFailed
       ])
     } catch (error) {
@@ -174,7 +180,7 @@ export class WhisperSidecar {
     return server
   }
 
-  private async stop(server: RunningServer, reason: SidecarStopReason): Promise<void> {
+  private async stop(server: RunningServer, reason: TranscriberStopReason): Promise<void> {
     if (!server.stopReason) {
       server.stopReason = reason
       if (this.server === server) this.server = undefined

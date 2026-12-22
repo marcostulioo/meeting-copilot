@@ -18,8 +18,6 @@ export interface MeetingEngineOptions {
     vadModelPath?: string
     /** Defaults to WHISPER_SERVER_PATH, then Homebrew's install location, then PATH. */
     whisperServerPath?: string
-    /** Spoken language, or "auto" (default) to detect it. */
-    language?: string
     /** How long whisper-server stays up with no work. Default: 3 minutes. */
     idleTimeoutMs?: number
   }
@@ -69,7 +67,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     serverPath: options.transcription.whisperServerPath ?? defaultWhisperServerPath(),
     modelPath: options.transcription.modelPath,
     vadModelPath: options.transcription.vadModelPath,
-    language: options.transcription.language ?? 'auto',
+    language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
     onStarted: (url) => emit({ type: 'transcriber-started', url }),
     onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
@@ -94,7 +92,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       )
       moveToStage(meetingId, 'ready')
     } catch (error) {
-      moveToStage(meetingId, 'failed', error instanceof Error ? error.message : String(error))
+      const reason = closed
+        ? 'Meeting Copilot was closed before the Final Transcript finished'
+        : error instanceof Error
+          ? error.message
+          : String(error)
+      moveToStage(meetingId, 'failed', reason)
     } finally {
       await rm(wavPath, { force: true })
     }

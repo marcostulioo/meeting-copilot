@@ -43,6 +43,9 @@ export interface MeetingDetail extends Meeting {
   finalTranscript: Segment[]
 }
 
+/** Why whisper-server stopped: after the idle timeout, unexpectedly, or because the engine closed. */
+export type TranscriberStopReason = 'idle' | 'crashed' | 'closed'
+
 export type EngineEvent =
   | {
       type: 'meeting-stage-changed'
@@ -51,6 +54,6 @@ export type EngineEvent =
       reason?: string
     }
   | { type: 'transcriber-started'; url: string }
-  | { type: 'transcriber-stopped'; reason: 'idle' | 'crashed' | 'closed' }
+  | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 
 export type EngineEventListener = (event: EngineEvent) => void

@@ -138,7 +138,7 @@ export class Store {
     return (rows as unknown as MeetingRow[]).map(toMeeting)
   }
 
-  setStage(id: string, stage: MeetingStage, failureReason: string | null = null): void {
+  setStage(id: string, stage: MeetingStage, failureReason: string | null): void {
     this.db
       .prepare('UPDATE meetings SET stage = ?, failure_reason = ? WHERE id = ?')
       .run(stage, failureReason, id)
