@@ -94,6 +94,9 @@ export function MeetingView({
       {meeting.stage === 'failed' && (
         <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
       )}
+      {meeting.stage === 'recording' && (
+        <p className="empty">Recording… The Final Transcript comes after the Meeting stops.</p>
+      )}
       {meeting.stage === 'transcribing' && <p className="empty">Producing the Final Transcript…</p>}
       {meeting.stage === 'summarizing' && <p className="empty">Generating the Summary…</p>}
 

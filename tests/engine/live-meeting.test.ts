@@ -24,7 +24,9 @@ async function audioFilesOf(t: TestEngine, meetingId: string): Promise<string[]>
 }
 
 const stagesOf = (events: EngineEvent[], meetingId: string): string[] =>
-  events.flatMap((e) => (e.type === 'meeting-stage-changed' && e.meetingId === meetingId ? [e.stage] : []))
+  events.flatMap((e) =>
+    e.type === 'meeting-stage-changed' && e.meetingId === meetingId ? [e.stage] : []
+  )
 
 describe('a live Meeting', () => {
   test('starts recording as a live Meeting', async () => {
@@ -32,7 +34,12 @@ describe('a live Meeting', () => {
 
     const meeting = await t.engine.startMeeting()
 
-    expect(meeting).toMatchObject({ source: 'live', stage: 'recording', title: null, durationMs: null })
+    expect(meeting).toMatchObject({
+      source: 'live',
+      stage: 'recording',
+      title: null,
+      durationMs: null
+    })
     expect(t.engine.listMeetings()).toEqual([meeting])
     expect(stagesOf(t.events, meeting.id)).toEqual(['recording'])
   })
@@ -58,7 +65,12 @@ describe('a live Meeting', () => {
     await t.engine.stopMeeting(meeting.id)
     await t.waitForStage(meeting.id, 'ready')
 
-    expect(stagesOf(t.events, meeting.id)).toEqual(['recording', 'transcribing', 'summarizing', 'ready'])
+    expect(stagesOf(t.events, meeting.id)).toEqual([
+      'recording',
+      'transcribing',
+      'summarizing',
+      'ready'
+    ])
     const detail = t.engine.getMeeting(meeting.id)
     expect(detail).toMatchObject({ source: 'live', durationMs: 4_000, title: 'Weekly sync' })
     expect(detail?.finalTranscript.map((s) => [s.startMs, s.channel, s.speaker, s.text])).toEqual([
@@ -182,7 +194,9 @@ describe('a live Meeting', () => {
 
       const detail = t.engine.getMeeting(meeting.id)
       expect(detail?.durationMs).toBe(3_000)
-      expect(detail?.finalTranscript.map((s) => [s.speaker, s.text])).toEqual([['Me', 'Alguém me ouve?']])
+      expect(detail?.finalTranscript.map((s) => [s.speaker, s.text])).toEqual([
+        ['Me', 'Alguém me ouve?']
+      ])
     })
   })
 
@@ -194,7 +208,11 @@ describe('a live Meeting', () => {
     await t.waitForStage(meeting.id, 'ready')
 
     expect(stagesOf(t.events, meeting.id)).toEqual(['recording', 'transcribing', 'ready'])
-    expect(t.engine.getMeeting(meeting.id)).toMatchObject({ durationMs: 0, finalTranscript: [], summary: null })
+    expect(t.engine.getMeeting(meeting.id)).toMatchObject({
+      durationMs: 0,
+      finalTranscript: [],
+      summary: null
+    })
   })
 
   describe('commands that do not fit the Meeting', () => {
@@ -214,8 +232,12 @@ describe('a live Meeting', () => {
       const meeting = await t.engine.startMeeting()
       await t.engine.stopMeeting(meeting.id)
 
-      expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(/No Meeting is recording/)
-      expect(() => t!.engine.appendAudio('unknown', 'system', tone(100))).toThrow(/No Meeting is recording/)
+      expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(
+        /No Meeting is recording/
+      )
+      expect(() => t!.engine.appendAudio('unknown', 'system', tone(100))).toThrow(
+        /No Meeting is recording/
+      )
       await expect(t.engine.stopMeeting(meeting.id)).rejects.toThrow(/No Meeting is recording/)
     })
 
@@ -224,7 +246,9 @@ describe('a live Meeting', () => {
       await t.engine.close()
 
       await expect(t.engine.startMeeting()).rejects.toThrow(/engine has been closed/)
-      expect(() => t!.engine.appendAudio('any', 'microphone', tone(100))).toThrow(/engine has been closed/)
+      expect(() => t!.engine.appendAudio('any', 'microphone', tone(100))).toThrow(
+        /engine has been closed/
+      )
       await expect(t.engine.stopMeeting('any')).rejects.toThrow(/engine has been closed/)
     })
   })
@@ -238,7 +262,9 @@ describe('a live Meeting', () => {
 
     expect(t.engine.listMeetings()).toEqual([])
     expect(await audioFilesOf(t, meeting.id)).toEqual([])
-    expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(/No Meeting is recording/)
+    expect(() => t!.engine.appendAudio(meeting.id, 'microphone', tone(100))).toThrow(
+      /No Meeting is recording/
+    )
     // The recording slot is free again.
     await expect(t.engine.startMeeting()).resolves.toMatchObject({ stage: 'recording' })
   })

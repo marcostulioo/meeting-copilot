@@ -109,7 +109,12 @@ export class LiveRecording {
   append(channel: Channel, samples: Int16Array): void {
     let state = this.channels.get(channel)
     if (!state) {
-      state = { file: new WavFileWriter(this.pathOf(channel)), hasSound: false, trailingZeros: 0, warned: false }
+      state = {
+        file: new WavFileWriter(this.pathOf(channel)),
+        hasSound: false,
+        trailingZeros: 0,
+        warned: false
+      }
       this.channels.set(channel, state)
     }
     state.file.append(samples)
@@ -132,7 +137,12 @@ export class LiveRecording {
   finish(): RecordedChannel[] {
     return [...this.channels].map(([channel, state]) => {
       state.file.close()
-      return { channel, path: state.file.path, durationMs: state.file.durationMs, hasSound: state.hasSound }
+      return {
+        channel,
+        path: state.file.path,
+        durationMs: state.file.durationMs,
+        hasSound: state.hasSound
+      }
     })
   }
 }

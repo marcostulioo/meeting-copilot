@@ -52,7 +52,16 @@ export async function decodeToPcm(audioPath: string): Promise<Int16Array> {
   const dir = await mkdtemp(join(tmpdir(), 'meeting-copilot-pcm-'))
   try {
     const wavPath = join(dir, 'audio.wav')
-    await execFileAsync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', audioPath, wavPath])
+    await execFileAsync('afconvert', [
+      '-f',
+      'WAVE',
+      '-d',
+      'LEI16@16000',
+      '-c',
+      '1',
+      audioPath,
+      wavPath
+    ])
     return readWavSamples(await readFile(wavPath))
   } finally {
     await rm(dir, { recursive: true, force: true })
