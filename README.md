@@ -65,7 +65,7 @@ flowchart LR
 - `importFile(path)` creates an imported Meeting and produces its Final Transcript in the background.
 - `listMeetings()`, `getMeeting(id)` (with the Final Transcript Segments).
 - `searchMeetings(query)` returns hits on titles and Final Transcript Segments, best first: the Meeting, where it matched (the title, or a Segment with its id and start time) and an excerpt split into plain and matched parts.
-- `renameMeeting(id, title)` sets a Meeting's title; search follows it.
+- `renameMeeting(id, title)` sets a Meeting's title (trimmed, never blank); search follows it.
 - `deleteMeeting(id)` deletes the Meeting and everything produced from it, including its audio files, and emits `meeting-deleted`.
 - `subscribe(listener)` emits `meeting-stage-changed` (`transcribing`, `ready`, `failed` with a reason), `meeting-deleted`, plus `transcriber-started` / `transcriber-stopped` (`idle`, `crashed`, `closed`).
 - `close()` stops the sidecar, lets in-flight work settle and closes the database.
