@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Meeting, MeetingDetail } from '../../engine/types'
 import { formatDate, formatDuration, formatTimestamp, stageLabel, UNTITLED } from './format'
 
-const api = window.meetingCopilot
-
 export function HistoryWindow(): React.JSX.Element {
+  // Read on render rather than at import time, so tests can install a fake preload API.
+  const api = window.meetingCopilot
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
   const [importError, setImportError] = useState<string | null>(null)
 
-  const refreshList = useCallback(async () => setMeetings(await api.listMeetings()), [])
+  const refreshList = useCallback(async () => setMeetings(await api.listMeetings()), [api])
 
   useEffect(() => {
     void refreshList()
@@ -26,7 +26,7 @@ export function HistoryWindow(): React.JSX.Element {
     return () => {
       current = false
     }
-  }, [selectedId])
+  }, [api, selectedId])
 
   useEffect(
     () =>
@@ -35,7 +35,7 @@ export function HistoryWindow(): React.JSX.Element {
         void refreshList()
         if (event.meetingId === selectedId) void api.getMeeting(selectedId).then(setDetail)
       }),
-    [refreshList, selectedId]
+    [api, refreshList, selectedId]
   )
 
   async function importAudio(): Promise<void> {
