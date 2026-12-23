@@ -13,11 +13,23 @@ const editableSettings = ({
   ...settings
 }: SettingsState): Settings => settings
 
+/** Audio retention choices, in days; null keeps audio until the Meeting is deleted. */
+const RETENTION_DAYS: (number | null)[] = [0, 7, 30, null]
+/** A <select> value for a retention: the number of days, or "forever" for null. */
+const FOREVER = 'forever'
+
+const retentionLabel = (days: number | null): string =>
+  days === null
+    ? 'Keep until I delete the Meeting'
+    : days === 0
+      ? 'Delete right away'
+      : `Keep for ${days} day${days === 1 ? '' : 's'}`
+
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
  * The Settings window: summary provider and model, OpenRouter API key, summary language,
- * Vocabulary and auto-export.
+ * Vocabulary, audio retention and auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -67,6 +79,10 @@ function SummarySettings({
       setStatus({ saved: false, error: errorText(error) })
     }
   }
+
+  const retentionChoices = RETENTION_DAYS.includes(draft.audioRetentionDays)
+    ? RETENTION_DAYS
+    : [...RETENTION_DAYS, draft.audioRetentionDays]
 
   const languages =
     draft.summaryLanguage && !LANGUAGES.includes(draft.summaryLanguage)
@@ -167,6 +183,28 @@ function SummarySettings({
           Names and terms (people, products, jargon) transcription should spell as written here.
         </p>
         <VocabularyLimit settings={settings} />
+        <label className="field">
+          Audio after the transcript
+          <select
+            value={draft.audioRetentionDays ?? FOREVER}
+            onChange={(event) =>
+              change({
+                audioRetentionDays:
+                  event.target.value === FOREVER ? null : Number(event.target.value)
+              })
+            }
+          >
+            {retentionChoices.map((days) => (
+              <option key={days ?? FOREVER} value={days ?? FOREVER}>
+                {retentionLabel(days)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">
+          What happens to a recorded Meeting&apos;s audio once its Final Transcript is done. It
+          never leaves this Mac. Choosing a shorter time deletes audio already kept longer.
+        </p>
       </fieldset>
 
       <fieldset>

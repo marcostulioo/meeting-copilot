@@ -97,6 +97,10 @@ export function HistoryWindow(): React.JSX.Element {
           forgetMeeting(event.meetingId)
           return
         }
+        if (event.type === 'meeting-audio-deleted') {
+          if (event.meetingId === selectedId) void api.getMeeting(selectedId).then(setDetail)
+          return
+        }
         if (event.type !== 'meeting-stage-changed') return
         void refreshList()
         void runSearch(currentQuery.current)

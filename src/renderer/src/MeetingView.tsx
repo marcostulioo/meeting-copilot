@@ -120,6 +120,7 @@ export function MeetingView({
         <p className="meeting-meta">
           {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} ·{' '}
           {meeting.source === 'imported' ? 'Imported' : 'Recorded'} <StageBadge meeting={meeting} />
+          {meeting.audioKeptAt && <span className="audio-kept">Audio kept on this Mac</span>}
         </p>
         {meeting.stage === 'ready' && <ExportActions meeting={meeting} />}
       </header>
