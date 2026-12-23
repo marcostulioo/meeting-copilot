@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Metric decision (2026-12-23):** the budget is measured in phys_footprint (what Activity Monitor shows; RSS double-counts the shared Electron framework in every process), with targets idle < ~150 MB and recording total < ~2.5 GB. RSS is published alongside it in the README for transparency.
+
 - [ ] Benchmark script with per-process peak memory for each phase
 - [ ] Windows destroyed on close, sidecars stopped when idle, verified by the numbers
 - [ ] Budget met or the gap and its reason documented

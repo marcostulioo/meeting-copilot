@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A minimal Electron app captures system audio and microphone at the same time and reports, per Channel, whether real (non-zero) samples arrive; a silent or `ended` track is detected and reported
-- [ ] Provisional latency measured: time from end of a chunk to its text, for a few chunk sizes, with large-v3-turbo (and a smaller model for comparison)
-- [ ] Memory measured: idle Electron (menu bar only), Electron capturing, and `whisper-server` with the model loaded
-- [ ] Verdict written in this ticket under `## Answer`: capture approach confirmed or fallback needed, provisional model and chunk size, memory targets confirmed or adjusted; any change that affects tickets 04, 05 or 15 is noted there
-- [ ] Prototype committed to its branch and the branch named in the answer
+- [x] A minimal Electron app captures system audio and microphone at the same time and reports, per Channel, whether real (non-zero) samples arrive; a silent or `ended` track is detected and reported
+- [x] Provisional latency measured: time from end of a chunk to its text, for a few chunk sizes, with large-v3-turbo (and a smaller model for comparison)
+- [x] Memory measured: idle Electron (menu bar only), Electron capturing, and `whisper-server` with the model loaded
+- [x] Verdict written in this ticket under `## Answer`: capture approach confirmed or fallback needed, provisional model and chunk size, memory targets confirmed or adjusted; any change that affects tickets 04, 05 or 15 is noted there
+- [x] Prototype committed to its branch and the branch named in the answer
 
 ## Answer
 
@@ -27,3 +27,7 @@ Prototype on branch `prototype/capture-latency-memory` (raw numbers and how to r
 - 05: turbo q5_0, ~5 s VAD-bounded chunks; one sidecar for both Channels.
 - 15: memory metric decision (phys_footprint vs. RSS).
 - Setup script: download `ggml-large-v3-turbo-q5_0.bin` instead of the f16 model.
+
+### Update 2026-12-23: system audio confirmed
+
+`LAUNCH=open npm run capture` (Electron as its own responsible process) after the User granted Microphone and System Audio Recording to Electron: both Channels `live` and `REAL_AUDIO` (system: 63.6% non-zero samples, RMS 0.13; microphone: 97.8%, RMS 0.057). The captured `system.wav` transcribes to the clip `afplay` was playing. The Electron loopback approach (Core Audio Tap) is confirmed; no native helper needed. When running from source, the process that launches Electron must hold the permission (VS Code's terminal can; Ghostty and Terminal.app can't) or Electron must be launched through LaunchServices.
