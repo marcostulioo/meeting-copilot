@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
 import { AutoExportSetting } from './AutoExportSetting'
+import { ShortcutSetting } from './ShortcutSetting'
 import { errorText } from './format'
 
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
@@ -29,7 +30,7 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 
 /**
  * The Settings window: summary provider and model, OpenRouter API key, summary language,
- * Vocabulary, audio retention and auto-export.
+ * Vocabulary, audio retention, global shortcut and auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -205,6 +206,12 @@ function SummarySettings({
           What happens to a recorded Meeting&apos;s audio once its Final Transcript is done. It
           never leaves this Mac. Choosing a shorter time deletes audio already kept longer.
         </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Global shortcut</legend>
+        <ShortcutSetting />
+        <p className="hint">Saved as soon as you change it.</p>
       </fieldset>
 
       <fieldset>

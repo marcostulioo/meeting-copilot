@@ -1,0 +1,96 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, test } from 'vitest'
+import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
+import { FakeMeetingCopilotApi } from './fake-api'
+
+let api: FakeMeetingCopilotApi
+beforeEach(() => {
+  api = new FakeMeetingCopilotApi()
+  window.meetingCopilot = api
+})
+
+async function startChanging() {
+  const user = userEvent.setup()
+  render(<SettingsWindow />)
+  await user.click(await screen.findByRole('button', { name: 'Change shortcut' }))
+  return user
+}
+
+describe('the global shortcut in Settings', () => {
+  test('shows the shortcut and that it works from any app', async () => {
+    render(<SettingsWindow />)
+
+    expect(await screen.findByText('⌥⌘R')).toBeInTheDocument()
+    expect(screen.getByText(/Starts and stops a Meeting from any app/)).toBeInTheDocument()
+  })
+
+  test('says when another app holds it, so pressing it does nothing', async () => {
+    api.shortcut = { accelerator: 'Alt+Command+R', label: '⌥⌘R', registered: false }
+    render(<SettingsWindow />)
+
+    expect(await screen.findByText(/used by another app or by macOS/)).toHaveTextContent(
+      'pressing it does nothing'
+    )
+  })
+
+  test('the next keys pressed with a modifier become the shortcut', async () => {
+    api.shortcutWillBecome({ accelerator: 'Shift+Command+K', label: '⇧⌘K', registered: true })
+    const user = await startChanging()
+
+    expect(screen.getByRole('button', { name: /Press the new shortcut/ })).toHaveFocus()
+    await user.keyboard('{Meta>}{Shift>}k{/Shift}{/Meta}')
+
+    expect(api.shortcutChanges).toEqual(['Shift+Command+K'])
+    expect(await screen.findByText('⇧⌘K')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change shortcut' })).toBeInTheDocument()
+  })
+
+  test.each([
+    ['{Control>}{Alt>}m{/Alt}{/Control}', 'Control+Alt+M'],
+    ['{Alt>}{Meta>}[F5]{/Meta}{/Alt}', 'Alt+Command+F5'],
+    ['{Meta>}{ArrowUp}{/Meta}', 'Command+Up'],
+    ['{Control>}[Slash]{/Control}', 'Control+/'],
+    ['{Meta>}1{/Meta}', 'Command+1'],
+    ['{Control>} {/Control}', 'Control+Space']
+  ])('%s is sent as %s', async (keys, accelerator) => {
+    const user = await startChanging()
+
+    await user.keyboard(keys)
+
+    expect(api.shortcutChanges).toEqual([accelerator])
+  })
+
+  test('modifiers alone wait for a key', async () => {
+    const user = await startChanging()
+
+    await user.keyboard('{Meta>}{Shift>}{/Shift}{/Meta}')
+
+    expect(api.shortcutChanges).toEqual([])
+    expect(screen.getByRole('button', { name: /Press the new shortcut/ })).toBeInTheDocument()
+  })
+
+  test('Escape cancels and keeps the shortcut', async () => {
+    const user = await startChanging()
+
+    await user.keyboard('{Escape}')
+
+    expect(api.shortcutChanges).toEqual([])
+    expect(screen.getByRole('button', { name: 'Change shortcut' })).toBeInTheDocument()
+    expect(screen.getByText('⌥⌘R')).toBeInTheDocument()
+  })
+
+  test('shows why a shortcut was refused and keeps the old one', async () => {
+    api.shortcutWillThrow(
+      new Error('⌃⌥M is already used by another app or by macOS. ⌥⌘R is still the shortcut.')
+    )
+    const user = await startChanging()
+
+    await user.keyboard('{Control>}{Alt>}m{/Alt}{/Control}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '⌃⌥M is already used by another app or by macOS. ⌥⌘R is still the shortcut.'
+    )
+    expect(screen.getByText('⌥⌘R')).toBeInTheDocument()
+  })
+})

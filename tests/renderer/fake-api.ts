@@ -9,7 +9,7 @@ import type {
   Settings,
   SettingsState
 } from '../../src/engine/types'
-import type { ImportResult, MeetingCopilotApi } from '../../src/shared/ipc'
+import type { ImportResult, MeetingCopilotApi, ShortcutStatus } from '../../src/shared/ipc'
 
 /**
  * In-memory stand-in for the preload API (`window.meetingCopilot`). Tests seed Meetings,
@@ -108,6 +108,28 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       count: () => held.length,
       succeed: (n) => held[n].settle(),
       fail: (n, error) => held[n].settle(error)
+    }
+  }
+
+  /** The global shortcut as the main process holds it; tests may set it before rendering. */
+  shortcut: ShortcutStatus = { accelerator: 'Alt+Command+R', label: '⌥⌘R', registered: true }
+  /** Every shortcut the window asked for, in order. */
+  readonly shortcutChanges: string[] = []
+  private shortcutAnswer: (accelerator: string) => ShortcutStatus = (accelerator) => ({
+    accelerator,
+    label: accelerator,
+    registered: true
+  })
+
+  /** What the next shortcut changes answer, e.g. the label the main process would give. */
+  shortcutWillBecome(status: ShortcutStatus): void {
+    this.shortcutAnswer = () => status
+  }
+
+  /** Makes the next shortcut changes fail, as when another app holds it. */
+  shortcutWillThrow(error: unknown): void {
+    this.shortcutAnswer = () => {
+      throw error
     }
   }
 
@@ -330,6 +352,16 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   async removeOpenRouterApiKey(): Promise<SettingsState> {
     this.settings = { ...this.settings, openRouterApiKey: 'missing' }
     return { ...this.settings }
+  }
+
+  async getShortcut(): Promise<ShortcutStatus> {
+    return this.shortcut
+  }
+
+  async changeShortcut(accelerator: string): Promise<ShortcutStatus> {
+    this.shortcutChanges.push(accelerator)
+    this.shortcut = this.shortcutAnswer(accelerator)
+    return this.shortcut
   }
 
   async openSettings(): Promise<void> {
