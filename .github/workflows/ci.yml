@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch or PR cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck and coverage
+    # Apple Silicon: the engine tests run a real whisper-server and decode audio with afconvert.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # --ignore-scripts skips the postinstall that downloads the Electron binary: no test
+      # launches Electron, and its type definitions ship in the npm package.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install whisper.cpp
+        run: brew install whisper.cpp
+
+      # Only the models the tests use (small Whisper, VAD, Speaker separation), not the app's
+      # large model. Keyed on the models manifest, so changing a model refreshes the cache.
+      # Saved right after the download, so a failing test run does not download them again.
+      - name: Restore models
+        id: models
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/Library/Application Support/Meeting Copilot/models
+          key: models-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/shared/models.json') }}
+
+      - name: Download models
+        if: steps.models.outputs.cache-hit != 'true'
+        run: npm run setup:models -- --test-models-only
+
+      - name: Save models
+        if: steps.models.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/Library/Application Support/Meeting Copilot/models
+          key: ${{ steps.models.outputs.cache-primary-key }}
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test with coverage
+        run: npm run test:coverage
