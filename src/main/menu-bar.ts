@@ -1,19 +1,21 @@
 import { app, globalShortcut, Notification, systemPreferences } from 'electron'
 import type { MeetingEngine } from '../engine'
+import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { captureWindow } from './capture-window'
 import { createTray } from './tray'
 import { openHistoryWindow, openSettingsWindow, showProvisionalTranscriptWindow } from './windows'
 
-/** Starts and stops a Meeting from anywhere. Making it configurable is ticket 11. */
-const SHORTCUT = 'Alt+Command+R'
-
 /**
  * The menu bar: the tray icon and its menu, the global shortcut and the notifications, all
- * wired to one recorder. Thin glue: the recorder and the tray view hold the decisions.
+ * wired to one recorder. Thin glue: the recorder, the global shortcut and the tray view hold
+ * the decisions.
  */
-export function startMenuBar(engine: MeetingEngine): Recorder {
+export function startMenuBar(engine: MeetingEngine): {
+  recorder: Recorder
+  shortcut: GlobalShortcut
+} {
   const recorder = createRecorder({
     engine,
     capture: captureWindow({
@@ -41,10 +43,15 @@ export function startMenuBar(engine: MeetingEngine): Recorder {
     quit: () => app.quit()
   }
   const tray = createTray((action) => actions[action]())
-  const shortcut = { accelerator: SHORTCUT, registered: globalShortcut.register(SHORTCUT, toggle) }
-  if (!shortcut.registered) console.warn(`[menu bar] ${SHORTCUT} is in use by another app`)
+  // Starts and stops a Meeting from any app; the User changes it in Settings.
+  const shortcut = createGlobalShortcut({ engine, registry: globalShortcut, onPress: toggle })
+  if (!shortcut.status.registered) {
+    console.warn(`[menu bar] ${shortcut.status.accelerator} is in use by another app`)
+  }
 
-  const render = (): void => tray.show(trayView(recorder.state, { now: Date.now(), shortcut }))
+  const render = (): void =>
+    tray.show(trayView(recorder.state, { now: Date.now(), shortcut: shortcut.status }))
+  shortcut.subscribe(render)
   let lastStatus = recorder.state.status
   recorder.subscribe((state) => {
     if (state.status !== lastStatus) {
@@ -67,5 +74,5 @@ export function startMenuBar(engine: MeetingEngine): Recorder {
   app.on('will-quit', () => globalShortcut.unregisterAll())
   // scripts/check-capture.sh waits for this line before sending SIGUSR2.
   console.info('[menu bar] ready')
-  return recorder
+  return { recorder, shortcut }
 }

@@ -35,8 +35,20 @@ export const IpcChannel = {
   setUserNotes: 'meetings:set-user-notes',
   stopMeeting: 'meetings:stop',
   getProvisionalTranscript: 'meetings:get-provisional-transcript',
+  getShortcut: 'settings:get-shortcut',
+  changeShortcut: 'settings:change-shortcut',
   engineEvent: 'engine:event'
 } as const
+
+/** The global shortcut that starts and stops a Meeting, and whether it works. */
+export interface ShortcutStatus {
+  /** As Electron writes it, e.g. "Alt+Command+R". */
+  accelerator: string
+  /** As macOS menus show it, e.g. "⌥⌘R". */
+  label: string
+  /** False when another app (or macOS) holds it: pressing it does nothing in this app. */
+  registered: boolean
+}
 
 export interface ImportResult {
   imported: Meeting[]
@@ -80,6 +92,14 @@ export interface MeetingCopilotApi {
   removeOpenRouterApiKey(): Promise<SettingsState>
   /** Opens the Settings window, or focuses it if it is already open. */
   openSettings(): Promise<void>
+  /** The global shortcut that starts and stops a Meeting, and whether it works. */
+  getShortcut(): Promise<ShortcutStatus>
+  /**
+   * Makes `accelerator` (e.g. "Shift+Command+K") the global shortcut once it is registered.
+   * Rejects with a reason the User can read when it is not a shortcut or another app holds it;
+   * the old one then stays.
+   */
+  changeShortcut(accelerator: string): Promise<ShortcutStatus>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
   /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */

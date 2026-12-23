@@ -7,11 +7,16 @@ import {
   type Settings
 } from '../engine'
 import type { Recorder } from '../recorder/recorder'
+import type { GlobalShortcut } from '../recorder/global-shortcut'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
 import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
-export function registerIpc(engine: MeetingEngine, recorder: Recorder): void {
+export function registerIpc(
+  engine: MeetingEngine,
+  recorder: Recorder,
+  shortcut: GlobalShortcut
+): void {
   ipcMain.handle(IpcChannel.listMeetings, () => engine.listMeetings())
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string) => engine.searchMeetings(query))
@@ -29,6 +34,10 @@ export function registerIpc(engine: MeetingEngine, recorder: Recorder): void {
     engine.saveOpenRouterApiKey(key)
   )
   ipcMain.handle(IpcChannel.removeOpenRouterApiKey, () => engine.removeOpenRouterApiKey())
+  ipcMain.handle(IpcChannel.getShortcut, () => shortcut.status)
+  ipcMain.handle(IpcChannel.changeShortcut, (_event, accelerator: string) =>
+    shortcut.change(accelerator)
+  )
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })

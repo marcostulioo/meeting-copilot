@@ -57,3 +57,34 @@ export class ManualClock implements Clock {
     return this.timers.size
   }
 }
+
+/**
+ * Stands in for Electron's `globalShortcut`: holds what this app registered and lets a test
+ * say which shortcuts other apps (or macOS) already took. Like Electron's, `register` throws
+ * for text that is not an accelerator; the tests only pass stored, valid ones.
+ */
+export class FakeShortcutRegistry {
+  private readonly handlers = new Map<string, () => void>()
+  /** Accelerators other apps hold: registering one fails. */
+  readonly takenByOtherApps = new Set<string>()
+
+  register(accelerator: string, onPress: () => void): boolean {
+    if (this.takenByOtherApps.has(accelerator) || this.handlers.has(accelerator)) return false
+    this.handlers.set(accelerator, onPress)
+    return true
+  }
+
+  unregister(accelerator: string): void {
+    this.handlers.delete(accelerator)
+  }
+
+  /** What this app holds right now. */
+  get registered(): string[] {
+    return [...this.handlers.keys()]
+  }
+
+  /** The User presses the shortcut anywhere in macOS. */
+  press(accelerator: string): void {
+    this.handlers.get(accelerator)?.()
+  }
+}

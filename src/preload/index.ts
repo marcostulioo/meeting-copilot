@@ -21,6 +21,8 @@ const api: MeetingCopilotApi = {
   saveOpenRouterApiKey: (key) => ipcRenderer.invoke(IpcChannel.saveOpenRouterApiKey, key),
   removeOpenRouterApiKey: () => ipcRenderer.invoke(IpcChannel.removeOpenRouterApiKey),
   openSettings: () => ipcRenderer.invoke(IpcChannel.openSettings),
+  getShortcut: () => ipcRenderer.invoke(IpcChannel.getShortcut),
+  changeShortcut: (accelerator) => ipcRenderer.invoke(IpcChannel.changeShortcut, accelerator),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
   setUserNotes: (meetingId, notes) =>

@@ -57,8 +57,9 @@ app.dock?.hide()
 void app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return
   engine = startEngine()
-  recorder = startMenuBar(engine)
-  registerIpc(engine, recorder)
+  const menuBar = startMenuBar(engine)
+  recorder = menuBar.recorder
+  registerIpc(engine, recorder, menuBar.shortcut)
   if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.
   engine.subscribe((event) => {
