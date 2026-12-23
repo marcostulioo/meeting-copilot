@@ -1,0 +1,314 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import { createRecorder, type Recorder, type RecorderState } from '../../src/recorder/recorder'
+import type { TestEngine } from '../support/engine'
+import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
+import { tone, zeros } from '../support/pcm'
+import { FakeCapture, ManualClock } from './fakes'
+
+let t: TestEngine | undefined
+let recorder: Recorder | undefined
+afterEach(async () => {
+  recorder?.dispose()
+  recorder = undefined
+  await t?.dispose()
+  t = undefined
+})
+
+async function setUp(options: { noAudioAfterMs?: number } = {}) {
+  t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
+  const capture = new FakeCapture()
+  const clock = new ManualClock()
+  const notified: string[] = []
+  recorder = createRecorder({
+    engine: t.engine,
+    capture,
+    clock,
+    notify: (warning) => notified.push(warning.message),
+    ...options
+  })
+  const states: RecorderState[] = []
+  recorder.subscribe((state) => states.push(state))
+  return { t, recorder, capture, clock, notified, states }
+}
+
+const recordingOf = (recorder: Recorder) => {
+  const state = recorder.state
+  if (state.status !== 'recording') throw new Error(`not recording: ${state.status}`)
+  return state
+}
+
+describe('the recorder', () => {
+  test('is idle with the capture closed until the User starts a Meeting', async () => {
+    const { recorder, capture } = await setUp()
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(capture.isOpen).toBe(false)
+  })
+
+  test('starts a live Meeting and opens the capture', async () => {
+    const { t, recorder, capture, clock } = await setUp()
+    clock.set(1_000)
+
+    await recorder.toggle()
+
+    const [meeting] = t.engine.listMeetings()
+    expect(meeting).toMatchObject({ source: 'live', stage: 'recording' })
+    expect(recorder.state).toEqual({
+      status: 'recording',
+      meetingId: meeting.id,
+      startedAt: 1_000,
+      warnings: []
+    })
+    expect(capture.isOpen).toBe(true)
+  })
+
+  test('feeds captured frames to the Meeting and stops it, closing the capture', async () => {
+    const { t, recorder, capture } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+
+    for (let i = 0; i < 20; i++) {
+      recorder.appendFrame('microphone', tone(100))
+      recorder.appendFrame('system', tone(100))
+    }
+    const transcribing = t.waitForStage(meetingId, 'transcribing')
+    await recorder.toggle()
+
+    await transcribing
+    expect(capture.isOpen).toBe(false)
+    expect(recorder.state).toEqual({ status: 'idle' })
+    // The engine got 2 s of audio on each Channel.
+    expect(t.engine.getMeeting(meetingId)?.durationMs).toBe(2_000)
+  })
+
+  test('drops frames that arrive when no Meeting is recording', async () => {
+    const { t, recorder } = await setUp()
+
+    recorder.appendFrame('microphone', tone(100))
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+    recorder.appendFrame('microphone', tone(100))
+    await recorder.toggle()
+    recorder.appendFrame('microphone', tone(100))
+
+    expect(t.engine.getMeeting(meetingId)?.durationMs).toBe(100)
+  })
+
+  test('stops telling a subscriber that unsubscribed', async () => {
+    const { recorder } = await setUp()
+    const seen: RecorderState[] = []
+    const unsubscribe = recorder.subscribe((state) => seen.push(state))
+
+    unsubscribe()
+    await recorder.toggle()
+
+    expect(seen).toEqual([])
+  })
+
+  test('ignores a second start or stop while the first is still under way', async () => {
+    const { t, recorder, capture } = await setUp()
+
+    await Promise.all([recorder.toggle(), recorder.toggle()])
+    expect(t.engine.listMeetings()).toHaveLength(1)
+    expect(capture.opened).toBe(1)
+
+    await Promise.all([recorder.toggle(), recorder.toggle()])
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(t.engine.listMeetings()).toHaveLength(1)
+  })
+})
+
+describe('the Channel silent warning', () => {
+  test('warns when the microphone delivers only silence, and clears once it has sound', async () => {
+    const { recorder, notified } = await setUp()
+    await recorder.toggle()
+
+    for (let i = 0; i < 50; i++) {
+      recorder.appendFrame('microphone', zeros(100))
+      recorder.appendFrame('system', tone(100))
+    }
+
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'channel-silent', channel: 'microphone', soft: false })
+    ])
+    expect(notified).toEqual([expect.stringMatching(/microphone/i)])
+
+    recorder.appendFrame('microphone', tone(100))
+    expect(recordingOf(recorder).warnings).toEqual([])
+  })
+
+  test('shows a silent system audio as a soft warning, without a notification', async () => {
+    const { recorder, notified } = await setUp()
+    await recorder.toggle()
+
+    for (let i = 0; i < 50; i++) {
+      recorder.appendFrame('microphone', tone(100))
+      recorder.appendFrame('system', zeros(100))
+    }
+
+    // A call app may output digital silence while nobody else talks.
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'channel-silent', channel: 'system', soft: true })
+    ])
+    expect(notified).toEqual([])
+  })
+})
+
+describe('while recording', () => {
+  test('tells its subscribers every second, so the elapsed time stays current, and stops on stop', async () => {
+    const { recorder, clock, states } = await setUp()
+    await recorder.toggle()
+    states.length = 0
+
+    clock.advance(3_000)
+    expect(states).toHaveLength(3)
+
+    await recorder.toggle()
+    states.length = 0
+    clock.advance(3_000)
+    expect(states).toEqual([])
+    expect(clock.activeTimers).toBe(0)
+  })
+
+  test('warns when neither Channel delivers a frame for 5 seconds, and clears when frames return', async () => {
+    const { recorder, clock, notified } = await setUp()
+    await recorder.toggle()
+
+    clock.advance(4_000)
+    recorder.appendFrame('microphone', tone(100))
+    clock.advance(4_000)
+    expect(recordingOf(recorder).warnings).toEqual([])
+
+    clock.advance(1_000)
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'no-audio', channel: null, soft: false })
+    ])
+    expect(notified).toEqual([expect.stringMatching(/no audio/i)])
+
+    recorder.appendFrame('system', zeros(100))
+    expect(recordingOf(recorder).warnings).toEqual([])
+  })
+})
+
+describe('capture reports', () => {
+  test('warn while a Channel waits on a permission prompt, until it opens', async () => {
+    const { recorder, notified } = await setUp()
+    await recorder.toggle()
+
+    recorder.reportCapture({ type: 'pending', channel: 'system' })
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'permission-pending', channel: 'system' })
+    ])
+    expect(notified).toEqual([expect.stringMatching(/macOS prompt/)])
+
+    recorder.reportCapture({ type: 'opened', channel: 'system' })
+    expect(recordingOf(recorder).warnings).toEqual([])
+  })
+
+  test('warn about a missing permission when a Channel is refused or its track ends', async () => {
+    const { recorder } = await setUp()
+    await recorder.toggle()
+
+    recorder.reportCapture({ type: 'pending', channel: 'microphone' })
+    recorder.reportCapture({ type: 'denied', channel: 'microphone' })
+    recorder.reportCapture({ type: 'opened', channel: 'system' })
+    recorder.reportCapture({ type: 'ended', channel: 'system' })
+
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({
+        kind: 'permission-missing',
+        channel: 'microphone',
+        message: expect.stringContaining('Privacy & Security › Microphone')
+      }),
+      expect.objectContaining({
+        kind: 'permission-missing',
+        channel: 'system',
+        message: expect.stringContaining('System Audio Recording')
+      })
+    ])
+  })
+
+  test('warn with the reason when a Channel fails to open', async () => {
+    const { recorder } = await setUp()
+    await recorder.toggle()
+
+    recorder.reportCapture({ type: 'failed', channel: 'microphone', message: 'no input device' })
+
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({
+        kind: 'capture-failed',
+        message: "Can't record the microphone: no input device"
+      })
+    ])
+  })
+
+  test('are ignored when no Meeting is recording', async () => {
+    const { recorder, notified } = await setUp()
+
+    recorder.reportCapture({ type: 'denied', channel: 'microphone' })
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(notified).toEqual([])
+  })
+})
+
+describe('when something else ends the Meeting', () => {
+  test('goes back to idle and closes the capture when the Meeting is stopped elsewhere', async () => {
+    const { t, recorder, capture, clock } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+
+    // E.g. the stop button of the Provisional Transcript window.
+    recorder.appendFrame('microphone', tone(100))
+    await t.engine.stopMeeting(meetingId)
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(capture.isOpen).toBe(false)
+    expect(clock.activeTimers).toBe(0)
+  })
+
+  test('goes back to idle when the Meeting is deleted while recording', async () => {
+    const { t, recorder, capture } = await setUp()
+    await recorder.toggle()
+
+    await t.engine.deleteMeeting(recordingOf(recorder).meetingId)
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(capture.isOpen).toBe(false)
+  })
+
+  test('tells the User when the Meeting could not start, and stays idle', async () => {
+    const { t, recorder, capture, notified } = await setUp()
+    await t.engine.startMeeting()
+
+    await recorder.toggle()
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(capture.isOpen).toBe(false)
+    expect(notified).toEqual(["Couldn't start the Meeting: A Meeting is already being recorded"])
+  })
+
+  test('tells the User when the Meeting could not be stopped, and goes back to idle', async () => {
+    const { t, recorder, notified } = await setUp()
+    await recorder.toggle()
+    await t.engine.close()
+
+    await recorder.toggle()
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(notified).toEqual([expect.stringMatching(/^Couldn't stop the Meeting: /)])
+  })
+
+  test('closes the capture and stops listening when disposed mid-recording', async () => {
+    const { t, recorder, capture, clock } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+
+    recorder.dispose()
+
+    expect(capture.isOpen).toBe(false)
+    expect(clock.activeTimers).toBe(0)
+    // The Meeting keeps recording in the engine: closing the engine leaves it interrupted.
+    expect(t.engine.getMeeting(meetingId)?.stage).toBe('recording')
+  })
+})

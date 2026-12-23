@@ -24,6 +24,16 @@ export default defineConfig(({ mode }) => {
         },
         {
           test: {
+            // The menu bar recorder: drives a real engine (fake whisper-server) with fake capture.
+            name: 'recorder',
+            include: ['tests/recorder/**/*.test.ts'],
+            environment: 'node',
+            testTimeout: 30_000,
+            hookTimeout: 30_000
+          }
+        },
+        {
+          test: {
             // Unit tests of the eval harness's scoring logic (WER, normalization, ground truth).
             // The evals themselves run on demand with vitest.evals.config.mts.
             name: 'evals',
@@ -64,6 +74,7 @@ export default defineConfig(({ mode }) => {
         reporter: ['text', 'html'],
         thresholds: {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'src/recorder/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },
           'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }
         }
