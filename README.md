@@ -6,9 +6,11 @@ A local-first, bot-free meeting assistant for macOS. It captures your meetings o
 
 Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
 
-> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. The voices in the file are told apart on your Mac ("Speaker 1", "Speaker 2"…) and you can rename them per Meeting. You can also search every Meeting's title and transcript, export a Meeting to Markdown (by hand or automatically to a folder such as an Obsidian vault after each Summary), copy its Summary or transcript, delete a Meeting with everything produced from it, and pick in Settings where Summaries come from (OpenRouter or a local Ollama), the model, the language they are written in and your OpenRouter API key (stored encrypted with the macOS Keychain). The engine can already record a live Meeting from microphone and system audio frames: your microphone is "Me", and the voices on the system audio are told apart as "Speaker 1", "Speaker 2"… ("Others" where they could not be), renamable like an import's; the history window shows it; a Meeting cut short by a crash or a shutdown is found at the next launch and can be finished from the audio saved so far or discarded; the capture itself and the menu bar that start it and the floating transcript window are on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
+> **Status: early MVP.** You can import an audio file (mp3, m4a, wav), get its Final Transcript with timestamps and a Summary (Decisions, Action Items and Open Questions, each linked to the Segments that support it) plus a generated title, in a history window. The voices in the file are told apart on your Mac ("Speaker 1", "Speaker 2"…) and you can rename them per Meeting. You can also search every Meeting's title and transcript, export a Meeting to Markdown (by hand or automatically to a folder such as an Obsidian vault after each Summary), copy its Summary or transcript, delete a Meeting with everything produced from it, and pick in Settings where Summaries come from (OpenRouter or a local Ollama), the model, the language they are written in and your OpenRouter API key (stored encrypted with the macOS Keychain). You can record a live Meeting from the menu bar icon or the global shortcut (⌥⌘R): the app captures your microphone ("Me") and the system audio of any call app, warns you when a permission is missing or a Channel goes silent, and on stop produces the Final Transcript, with the voices on the system audio told apart as "Speaker 1", "Speaker 2"… ("Others" where they could not be), renamable like an import's, then the Summary and title; the history window shows every stage. A Meeting cut short by a crash or a shutdown is found at the next launch and can be finished from the audio saved so far or discarded. The floating Provisional Transcript window is on the roadmap in [`.scratch/mvp/`](.scratch/mvp/).
 
 ## Demo
+
+Meeting Copilot lives in the menu bar: idle, it is just an icon (a record button) with no window and no dock icon. **Start Meeting** in its menu, or **⌥⌘R** from any app, starts recording: the icon turns into a red dot with the elapsed time next to it, and **Stop Meeting** (or ⌥⌘R again) ends the Meeting, which then moves through _Transcribing_, _Separating Speakers_ and _Summarizing_ to _Ready_ in the history window (**Open History**). If something keeps the capture from working, the menu lists it under _Recording_, the title gets a ⚠ and a notification says what to do: a missing Microphone or System Audio Recording permission (with where to allow it), a permission prompt still waiting for an answer, a silent microphone, or no audio arriving at all. A silent system audio is listed too, without the ⚠ or a notification, since it is normal while nobody else talks.
 
 Open the history window, click **Import audio…** and pick a file. Its Meeting moves from _Transcribing_ to _Separating Speakers_ to _Summarizing_ to _Ready_ and shows the Final Transcript as timestamped Segments, each with its Speaker when the voice could be told apart (below: the synthetic test clip).
 
@@ -67,6 +69,8 @@ More screenshots and GIFs will come with live recording.
 
 | Technology | Why |
 | --- | --- |
+| **Electron `Tray` + `globalShortcut`** | The menu bar icon and the start/stop shortcut, built in. Idle, the app is the tray icon alone (the dock icon only shows while a window is open), which keeps it out of the way and small in memory. |
+| **AudioWorklet** | Downmixes and resamples each Channel to 16 kHz mono Int16 on the audio thread, in 100 ms frames posted straight to the main process over a `MessagePort`, so frames never wait on the page's main thread. A box-filter average is enough anti-aliasing for speech and needs no DSP library. |
 | **Electron + TypeScript** | One language for capture, UI and the AI pipeline. Electron's own loopback capture (Core Audio Tap, macOS 14.2+) records system audio without a native helper ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
 | **electron-vite + React** | Fast HMR and one config for main, preload and renderer; React for the windows. |
 | **whisper.cpp (`whisper-server`)** | Local transcription with Metal on Apple Silicon. Runs as a sidecar process that only lives while there is work, so the model (~0.8 GB loaded) is not held in memory all day ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md), [ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)). |
@@ -94,8 +98,15 @@ flowchart LR
     HW[History window]
     SW[Settings window]
   end
+  subgraph CaptureWin["Hidden capture window (only while recording)"]
+    GUM[getUserMedia<br/>microphone]
+    GDM[getDisplayMedia<br/>loopback system audio]
+    WL[AudioWorklet per Channel<br/>16 kHz mono Int16]
+  end
   subgraph Main["Electron main process"]
     IPC[Thin IPC bridge]
+    TRAY[Tray icon + ⌥⌘R]
+    RECD[Recorder<br/>state, warnings]
     subgraph Engine["Meeting engine (no Electron)"]
       ME[Meeting engine API]
       DEC[Audio decoder<br/>afconvert]
@@ -115,7 +126,14 @@ flowchart LR
   OL[(Ollama<br/>offline mode)]
 
   HW -- "preload: list / get / search / delete / import /<br/>rename / rename Speaker / regenerate Summary / export / copy /<br/>export settings" --> IPC
-  CAP[Live capture<br/>planned] -. "PCM frames per Channel" .-> ME
+  GUM --> WL
+  GDM --> WL
+  WL -- "MessagePort: 100 ms frames" --> RECD
+  CaptureWin -- "opened / pending / denied / ended" --> RECD
+  TRAY -- "start / stop" --> RECD
+  RECD -- "state, elapsed time, warnings" --> TRAY
+  RECD -- "startMeeting / appendAudio / stopMeeting" --> ME
+  ME -- "channel-silent" --> RECD
   SW -- "preload: get / update Settings,<br/>save / remove API key" --> IPC
   IPC -- commands & queries --> ME
   ME -- "encrypt / decrypt API key" --> SS
@@ -155,6 +173,12 @@ flowchart LR
 
 **Live Meeting pipeline**: while recording, each Channel goes to its own WAV file, `<app data>/audio/<meeting id>.<channel>.wav`, created with the Channel's first frame. Both files share the Meeting's timeline: a Channel whose first frame comes more than a second after the other Channel started is padded with that much silence. On stop the Meeting moves to _transcribing_; each Channel that recorded sound is sent whole to whisper-server (a Channel of only zeros is skipped, so Whisper can't invent speech from silence), and the Segments of both Channels are merged by start time. Once the Final Transcript is stored the voices on the system audio are told apart (see below), then the audio is deleted (keeping it becomes a setting later) and the Meeting is summarized (and auto-exported) like an imported one. If transcription fails, the audio stays on disk and `finishMeeting` retries from it; deleting the Meeting removes it.
 
+**Live capture from the menu bar**: the **recorder** (`src/recorder/`, plain TypeScript like the engine) is the state machine behind the menu bar: _idle → starting → recording → stopping → idle_, ignoring a second press while starting or stopping. Starting creates the Meeting in the engine and opens the capture; stopping closes the capture first, then calls `stopMeeting`, so no frame arrives after the stop. If the Meeting stops or is deleted some other way, the recorder notices through the engine's events and goes back to idle. `trayView(state)` turns its state into the icon, title, tooltip and menu, so the Electron side only hands that to `Tray`.
+
+Capture runs in a hidden window created when recording starts and destroyed when it stops, in its own session whose handler answers `getDisplayMedia` with `audio: 'loopback'` (Core Audio Tap) and the window's own frame as the video source: Chromium refuses a loopback grant without video, and the frame needs no Screen Recording permission (the page stops that video track at once). The page opens the microphone with `getUserMedia` (echo cancellation, noise suppression and gain control off) and the system audio at the same time, so a permission prompt nobody answers holds up one Channel, not both, and is reported as _pending_ after 5 seconds. Each Channel gets an AudioWorklet that downmixes and resamples to 16 kHz mono Int16 and posts 100 ms frames on a `MessagePort` whose other end is in the main process (the preload relays the port, since `contextBridge` can't carry one). Frames are posted as copies: `MessagePortMain` delivers a transferred `ArrayBuffer` as `null`. The recorder appends them to the engine.
+
+Warnings the User sees come from three places: the capture page (a refusal, an ended track, a request still pending, a failure), the engine's Channel silent warning (5 s of zeros, or a Channel 5 s behind the other), and the recorder itself for the case the engine can't see: neither Channel delivering a frame for 5 seconds (counted from the start or from a Channel opening), when no audio time advances at all.
+
 **Speaker separation**: once the Final Transcript is stored (and whisper-server has answered), the Meeting moves to _separating-speakers_. The engine starts a fresh process (an Electron `utilityProcess` in the app, a Node child process in tests) that reads the 16 kHz WAV, runs sherpa-onnx's offline diarization and answers with Speaker turns (start, end, cluster id). Each Segment gets the Speaker whose turns overlap it the most, labeled "Speaker 1", "Speaker 2"… in order of first appearance; a Segment whose best Speaker covers less than 30% of it gets no label. If separation fails, crashes, has no models or exceeds its time budget (30 s plus a quarter of the audio's length), every Segment stays unlabeled and the Meeting goes on to its Summary. A live Meeting runs the same step on its system-audio Channel's WAV only, and only when that Channel has Segments: its Segments start as "Others", the turns relabel the ones they cover reliably ("Speaker 1"… numbered over the system audio alone), and on any failure they all stay "Others"; "Me" Segments are never touched, since the microphone already says who spoke. The Channel's WAV shares the Meeting's timeline, so turns and Segments line up without any offset. The audio is deleted only after this step (whatever its outcome), and a Meeting deleted meanwhile has its separation killed; closing the engine meanwhile leaves the Meeting _interrupted_ with its audio, to be finished later. The process is killed as soon as it answers (or when the engine closes or the Meeting is deleted), so the voice embeddings exist only in its memory and are never stored ([ADR 0004](docs/adr/0004-no-voice-profiles-across-meetings.md)). One separation runs at a time. Renames live in their own table, per Meeting; `getMeeting`'s transcript (and so the export) and the Summary prompt read the names, so the stored labels never change.
 
 **Summary pipeline**: after the Final Transcript (and Speaker separation) the Meeting moves to _summarizing_. The engine sends the transcript (each Segment as `#<id> [hh:mm:ss] <Speaker>: <text>`, with the names the User gave) to the provider in Settings, asks for the title and items in the Meeting's main language or the fixed language set in Settings, and asks for this JSON Schema:
@@ -176,11 +200,14 @@ The engine validates the answer (every item needs at least one evidence Segment,
 ```
 src/
   engine/     Meeting engine: store, decoder, transcriber, sidecar (no Electron)
-  main/       Electron main process: app lifecycle, windows, IPC bridge
-  preload/    Sandboxed bridge exposing window.meetingCopilot
-  renderer/   React windows (history, Settings), one bundle picked by URL hash
-  shared/     IPC contract and model list shared across layers
-scripts/      setup-models.mts
+  recorder/   Menu bar logic, no Electron: recorder state machine, capture warnings, tray view
+  main/       Electron main process: app lifecycle, windows, tray, capture window, IPC bridge
+  preload/    Sandboxed bridges: window.meetingCopilot, and the capture window's port relay
+  renderer/   React windows (history, Settings), one bundle picked by URL hash; capture.html
+              and src/capture/ for the hidden capture window (capture session, 16 kHz framer)
+  shared/     IPC and capture contracts, model list shared across layers
+resources/    Menu bar icons (drawn by scripts/make-tray-icons.mts)
+scripts/      setup-models.mts, start-macos.sh (LaunchServices launch), check-capture.sh
 tests/        Engine integration tests, renderer component tests, eval scoring unit tests, fixtures
 evals/        On-demand evals: datasets, eval commands, scoring logic (lib/) and versioned results
 ```
@@ -224,13 +251,26 @@ All optional. Copy [`.env.example`](.env.example) to `.env` to override. The sum
 ### Commands
 
 ```bash
-npm run dev         # run the app from source with HMR
-npm run build       # typecheck and build to out/
-npm start           # run the built app
-npm run typecheck   # main/engine and renderer
+npm run dev            # run the app from source with HMR
+npm run build          # typecheck and build to out/
+npm start              # run the built app
+npm run start:mac      # build and launch through LaunchServices (see Permissions)
+npm run check:capture  # scripted manual check of the live capture (see Testing the capture)
+npm run typecheck      # main/engine and renderer
 ```
 
+### Permissions
+
+Recording a Meeting needs two macOS permissions: **Microphone** and **System Audio Recording** (System Settings › Privacy & Security › Screen & System Audio Recording › _System Audio Recording Only_). No Screen Recording permission is needed. macOS grants them to the app's _responsible process_, which depends on how it was started:
+
+- **`npm run start:mac`** (recommended from source) launches the built Electron.app through LaunchServices, so **Electron** is its own responsible process and asks for both permissions itself the first time (allow them for "Electron"). It runs a copy of the build from `$TMPDIR/meeting-copilot-app`, because Electron launched this way and reading files under `~/Desktop`, `~/Documents` or `~/Downloads` blocks on a "Files and Folders" prompt. Its output goes to that folder's `app.log`; Ctrl-C quits it.
+- **`npm run dev` / `npm start`** make Electron a child of your terminal, so macOS checks the **terminal app's** permissions. VS Code's integrated terminal can hold System Audio Recording (grant it to Visual Studio Code); **Ghostty and Terminal.app can't** (they don't declare `NSAudioCaptureUsageDescription`), so from them the system audio track ends at once and the menu bar warns that System Audio Recording is missing, while the microphone may still work.
+
+A packaged build will need `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` in its Info.plist (Electron's own Info.plist, used when running from source, already has both); packaging is not set up yet.
+
 The app stores its data (SQLite database, models, audio of Meetings being recorded or processed) in `~/Library/Application Support/Meeting Copilot/`.
+
+Running from source, the app can use another data folder with `MEETING_COPILOT_DATA_DIR` (the models still come from the default one), which also gives it its own single-instance lock, so it can run next to another copy of the app.
 
 **Troubleshooting:** if `npm run dev` builds the main and preload scripts but never opens the window, Vite's native file watcher is stalled. Run `VITE_USE_POLLING=1 npm run dev` to use a polling watcher instead.
 
@@ -242,25 +282,31 @@ npm run test:watch     # watch mode
 npm run test:coverage  # run once with coverage; fails below the thresholds
 ```
 
-The suite is split into three [Vitest projects](https://vitest.dev/guide/projects):
+The suite is split into four [Vitest projects](https://vitest.dev/guide/projects):
 
 - **engine** (`tests/engine/`, Node): drives the Meeting engine through its public interface only, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and a short synthetic Portuguese clip (`tests/fixtures/planning-pt-br.m4a`, generated with macOS `say`) instead of any real meeting. Tests that need a Whisper model **skip with a message** when none is installed. Run `npm run setup:models` first. Answers a real model never gives (errors, HTTP failures, invalid JSON, a crash while starting, a server that never finishes loading, blank Segments, words split across segments, a slow answer) come from a small fake `whisper-server` (`tests/support/fake-whisper-server.mjs`) that takes the same flags. Search, deletion, Summary and export tests use it too, so each imported Meeting says exactly what the test chose. These tests, like the undecodable file and the missing model, need no model and always run. Summaries are tested against **fake OpenAI-compatible HTTP servers** (`tests/support/fake-llm-server.ts`, real local HTTP, no module mocks), one standing in for OpenRouter and one for Ollama: tests assert that every OpenRouter request carries the zero-data-retention routing and the JSON Schema and that Ollama gets neither the routing nor the API key, switch provider, model and summary language through Settings, and simulate HTTP errors, timeouts, invalid JSON, schema violations and unknown evidence Segment IDs, plus the retry. No test calls a real provider. The API key is encrypted by a fake Keychain (`tests/support/fake-keychain.ts`) that tests can make unavailable or failing; a test scans every file in the data folder to check the key never lands there as text. Export tests give the engine a fixed clock so the Markdown of a known Meeting is asserted line by line, and auto-export writes to a temp folder. Speaker separation runs for real (sherpa-onnx in a child process) on `tests/fixtures/speakers-pt-br.m4a`, five turns by three macOS `say` voices; those tests skip with a message when the separation models are missing. Its failure paths (an error answer, a crash, a hang past the time budget, the process killed on close or delete) and the overlap rules come from a fake separation process (`tests/support/fake-diarization-worker.mjs`) that answers the same request with the turns the test chose.
   Live Meetings are tested by appending PCM frames per Channel (tones, digital silence and the decoded fixture, built in `tests/support/pcm.ts`): the fake whisper-server answers by the uploaded audio's duration, so each Channel says what the test chose, and one test runs both Channels through the real model. The tests cover the lifecycle and its stage events, Speaker labels, merge order, the Channel silent warning, skipping an all-zero Channel, audio deletion, and that each Channel's file decodes with `afconvert` to exactly the samples appended so far while the Meeting is still recording (what a crash would leave behind). Speaker separation of live Meetings (`tests/engine/live-speaker-separation.test.ts`) records a call with the planning clip on the microphone and the three-voice fixture on the system audio and runs real sherpa-onnx on it (with the fake whisper-server, and with the real model); the fake separation process covers the overlap rule, the fallbacks to "Others", audio kept during separation and deleted before the Summary, deletion and close mid-separation, finishing an interrupted Meeting, and a quit during separation that the next launch finishes without transcribing again.
   Crash recovery (`tests/engine/recover-interrupted.test.ts`) records part of a Meeting, abandons that engine without stopping or closing it, starts a new engine on the same data folder, and finds and finishes the interrupted Meeting; the same trick, with a fake whisper-server or LLM that never answers, leaves Meetings mid-transcription and mid-Summary to check that none stays stuck.
 - **renderer** (`tests/renderer/`, jsdom): renders the history window with Testing Library against an in-memory fake of the preload API (`window.meetingCopilot`, the contract in `src/shared/ipc.ts`), then checks what the User sees: the empty state, the list of Meetings with their stage, a live Meeting from recording to its labeled Final Transcript and its renamable Speakers ("Others" but not "Me"), the Final Transcript, import feedback, live stage updates pushed by the engine, search results that open the matching Segment, deletion with confirmation, the interrupted Meetings banner (finish, discard with confirmation, and their errors) and **Try again** on a failed recording, the Summary with its evidence links, "Summary failed" with its retry, title editing, export and copy with their feedback, and the Speakers list with renaming and the offer to regenerate the Summary. The Settings window is tested the same way: provider switch, model, summary language, the engine's refusals, the API key shown only as a status after it is saved, and the auto-export toggle and folder.
 
+- **recorder** (`tests/recorder/`, Node): drives the menu bar's recorder against a real engine (with the fake whisper-server) and a fake capture, with a clock the test moves by hand: start and stop, frames reaching the Meeting (and dropped outside it), double presses, the Channel silent warning raised by the engine and cleared by sound, the "no audio" warning after 5 s without frames, the capture's reports (pending prompt, refusal, ended track, failure), a Meeting stopped or deleted elsewhere, a failed start or stop. The tray view is tested as a pure function: icon, elapsed time, menu entries, warnings and a shortcut taken by another app.
+  The capture page's logic is tested in the **renderer** project: the 16 kHz framer (frame size and pace at 48 and 44.1 kHz, downmix, clipping, digital silence kept exactly zero) and the capture session against fake media streams (both Channels opened at once, pending after 5 s, refusals, ended tracks, the video track stopped). The real capture can't run in a test, so it has a scripted manual check (below).
+
+**Testing the capture.** `npm run check:capture` builds the app, launches it through LaunchServices on a throwaway data folder (`$TMPDIR/meeting-copilot-check`, with your models), starts a Meeting, plays a Portuguese clip made with `say -v Luciana` through `afplay` while you stay quiet, stops, waits for the Meeting and prints its Final Transcript and the recorder's log. Expect _ready_ with "Speaker 1" (or "Others") Segments that match the clip; with laptop speakers, the microphone hears the clip too, so "Me" Segments repeat it (use headphones in real calls). Without an API key the Summary fails, which the check shows and is fine. Running from source, `kill -USR2 <pid>` toggles recording, which is how the check starts and stops it. By hand: `npm run start:mac`, play any audio, ⌥⌘R, wait, ⌥⌘R, **Open History**.
+
 **Coverage gate.** `npm run test:coverage` fails when coverage drops below these thresholds (set in `vitest.config.mts`, never lowered to land a change):
 
 | Area | Lines / statements / functions | Branches |
 | --- | --- | --- |
 | Meeting engine (`src/engine`) | ≥ 90% | ≥ 80% |
+| Recorder (`src/recorder`) | ≥ 90% | ≥ 80% |
 | Renderer (`src/renderer`) | ≥ 80% | ≥ 80% |
 
 The gate assumes the models are installed (`npm run setup:models`): without a Whisper model the model-dependent engine tests skip, engine branch coverage drops below 80% and the gate fails on purpose rather than passing on a partial run.
 
-The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files (including the Speaker separation worker, which runs in its own process out of the coverage tool's reach) are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
+The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files (including the capture page's entry and its AudioWorklet glue over the tested framer, and the Speaker separation worker, which runs in its own process out of the coverage tool's reach) are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
 
-The third, **evals** (`tests/evals/`, Node), unit-tests the eval harness's scoring logic in `evals/lib/` (WER alignment, pt-BR normalization, ground-truth validation, WAV and tar handling, the results tables, DER and the optimal Speaker mapping, Segment-label accuracy, Summary item matching and scoring, cost estimates, the winner rule) and runs the summary eval's orchestration end to end against the fake whisper-server and a fake OpenRouter. It runs with `npm test` and has its own coverage threshold (≥ 90% lines/statements/functions, ≥ 80% branches); the evals themselves do not.
+The fourth, **evals** (`tests/evals/`, Node), unit-tests the eval harness's scoring logic in `evals/lib/` (WER alignment, pt-BR normalization, ground-truth validation, WAV and tar handling, the results tables, DER and the optimal Speaker mapping, Segment-label accuracy, Summary item matching and scoring, cost estimates, the winner rule) and runs the summary eval's orchestration end to end against the fake whisper-server and a fake OpenRouter. It runs with `npm test` and has its own coverage threshold (≥ 90% lines/statements/functions, ≥ 80% branches); the evals themselves do not.
 
 **CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm run typecheck` and `npm run test:coverage` on every push to `main` and every pull request, on an Apple Silicon macOS runner (`macos-26`), since the engine tests need a real `whisper-server` and `afconvert`. It installs whisper.cpp with Homebrew, downloads only the test models (`npm run setup:models -- --test-models-only`: `ggml-small.bin`, VAD and Speaker separation, cached and keyed on `src/shared/models.json`), and skips the Electron binary download (`npm ci --ignore-scripts`), since no test launches Electron. The full suite runs, so the coverage gate is the same as locally; only the test files run one at a time (`--no-file-parallelism`), because several `whisper-server`s transcribing at once oversubscribe the runner's 5 vCPUs.
 
@@ -353,6 +399,14 @@ Speaker count error is the mean of |Speakers found − Speakers| per meeting.
 - **Search with FTS5, kept in sync by triggers.** Final Segments are indexed in an external-content FTS5 table (`segments_fts`, the text stays only in `segments`, rowid = segment id); text that belongs to the whole Meeting goes in `meeting_text_fts`, one row per field (today the title). SQL triggers on `segments` and `meetings` update both, so every write path (a new Final Transcript, a rename, a delete) keeps the index right without code remembering to. User Notes will be one more field in `meeting_text_fts` with their own triggers, with no change to the search query. Title matches are listed before Segment matches; each group is ordered by FTS5's bm25 rank.
 - **User input never reaches FTS5 as syntax.** The query is cut into words (letters, digits and marks, like the tokenizer), and each becomes a quoted prefix term (`"orça"*`), all required. `AND`, `NEAR(`, quotes or `title:` are just words, so a typed query can't raise an FTS5 syntax error, and prefixes make results appear while typing. The trade-off: no phrase or OR search, and all words must be in the same Segment (or the title).
 - **Deletion cascades through foreign keys.** Everything attached to a Meeting references `meetings(id)` with `ON DELETE CASCADE` (Segments today; Summary, User Notes and Speaker renames must follow the same pattern), and the search triggers clean the index, so deleting a Meeting is one `DELETE`. Audio files are removed by the engine, and a Meeting deleted while it is still being transcribed is dropped quietly when its job ends.
+- **Menu bar only when idle; dock icon only with a window open.** The app is meant to stay open all day, so idle it is a tray icon with no window (windows are created on open and destroyed on close). With the history or Settings window open the dock icon shows, so Cmd-Tab and Mission Control reach the window like any other app's; it hides again when the last one closes. The history window opens at launch only when a Meeting was interrupted, so its banner is seen.
+- **Menu bar decisions in a module without Electron.** The recorder state machine, the warnings and the tray view (`src/recorder/`) take the engine, a capture and a clock as inputs, so they are tested against the real engine with no Electron; the main process only maps them to `Tray`, `globalShortcut`, `Notification` and a `BrowserWindow`. The elapsed time is only in the menu bar title: a menu that changed every second would be rebuilt (and closed under the pointer) every second.
+- **The "no audio" warning lives in the recorder, not the engine.** The engine measures silence in audio time, so when both Channels stop delivering frames nothing advances and it can't tell; the recorder uses the wall clock for that one case. Its clock starts again when a Channel opens: on the first recording the capture window takes a few seconds to load, which raised a false warning before.
+- **Notifications only for warnings that need the User.** A silent system audio is normal while nobody else talks (or a call app outputs digital silence), so it is listed in the menu without a notification or the ⚠ in the title.
+- **A capture session of its own.** The display-media and permission handlers are set on the capture window's partition only, so no other window can ever get loopback audio or the microphone.
+- **Frames go straight from the worklet to the main process.** The worklet posts each frame on a `MessagePort` whose other end is a `MessagePortMain`, so the page's main thread is never in the way. Frames are copies (`MessagePortMain` turns transferred buffers into `null`); at 20 frames of 3.2 KB per second the copy costs nothing.
+- **Microphone without echo cancellation.** Chromium's echo canceller only removes audio the same page plays, not the call app's, so it would not help and could distort the voice. The cost: with speakers instead of headphones, the microphone hears the other side and "Me" Segments repeat what they said. Dropping "Me" Segments that duplicate simultaneous system audio is left for a next version.
+- **Running from source through LaunchServices.** The prototype showed that whoever launches Electron holds the capture permissions; `start:mac` makes Electron its own responsible process and runs a copy outside `~/Desktop` to dodge the Files and Folders prompt. `SIGUSR2` toggles recording in unpackaged builds so the capture check can be scripted; packaged builds ignore it.
 - **Coverage gate per area, not global.** A global number would let well-covered engine code hide an untested window. Some engine branches stay uncovered on purpose because the public interface cannot reach them (for example, WAV header checks that only fail if `afconvert` writes a broken file).
 
 - **Plain `fetch` instead of the OpenAI SDK.** The adapter makes a single POST request and must also speak to Ollama; `fetch` plus `AbortSignal.timeout` / `AbortSignal.any` covers timeouts and the abort on close with no dependency.
@@ -376,7 +430,7 @@ Speaker count error is the mean of |Speakers found − Speakers| per meeting.
 - **WER keeps diacritics, and reports the gap.** In Portuguese an accent can be the whole difference between two words (`é`/`e`), so a dropped accent counts as an error. Numbers, `%` and `R$` are spelled out before scoring so `19` and `dezenove` match. A second column folds accents to show how much of the error they are.
 - **A FLEURS subset streamed, not downloaded whole.** The pt-BR test archive is 620 MB; the download script reads the `.tar.gz` as a stream, keeps the first 25 recordings of distinct sentences from a pinned revision and stops after ~17 MB (21 MB of WAV once decompressed). The audio stays out of git, with checksums in a committed manifest.
 
-**Next:** capturing live Meetings from the menu bar (the engine side is done), the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), and the rest of Settings (transcription model, Vocabulary, audio retention, the global shortcut) (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)).
+**Next:** the Provisional Transcript window, User Notes (searchable, used as Summary context and already rendered by the export), and the rest of Settings (transcription model, Vocabulary, audio retention, changing the global shortcut), removing the microphone's echo of the system audio, and a screenshot of the menu bar for this README (see [`.scratch/mvp/spec.md`](.scratch/mvp/spec.md)).
 
 ## Privacy
 
