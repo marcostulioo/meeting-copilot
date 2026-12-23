@@ -150,6 +150,33 @@ describe('searching Meetings', () => {
     expect(scrolled).toEqual([segment])
   })
 
+  test('opens the Meeting scrolled to the User Notes for a hit in them', async () => {
+    const scrolled: Element[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this)
+    })
+    const meeting = api.save({ ...planning(), userNotes: 'Revisar o orçamento.' })
+    api.searchFinds('orça', [
+      {
+        meetingId: meeting.id,
+        meetingTitle: meeting.title,
+        meetingCreatedAt: meeting.createdAt,
+        match: { source: 'user-notes' },
+        excerpt: [{ text: 'Revisar o orçamento.', matched: true }]
+      }
+    ])
+    render(<HistoryWindow />)
+    await search('orça')
+
+    await userEvent.click(await screen.findByRole('button', { name: /in the User Notes/ }))
+
+    await screen.findByRole('heading', { name: 'Sprint planning' })
+    expect(scrolled).toEqual([screen.getByRole('region', { name: 'User Notes' })])
+    expect(
+      screen.getByText('Precisamos fechar o orçamento do trimestre.').closest('li')
+    ).not.toHaveAttribute('aria-current')
+  })
+
   test('opening a title hit highlights no Segment', async () => {
     const meeting = api.save(planning())
     api.searchFinds('sprint', [

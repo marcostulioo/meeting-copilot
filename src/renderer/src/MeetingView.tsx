@@ -20,10 +20,11 @@ import {
 } from './format'
 import { UserNotesField } from './UserNotesField'
 
-/** A request to scroll to and highlight a Segment; a new object on every click, so repeats scroll again. */
-export interface Highlight {
-  segmentId: number
-}
+/**
+ * A request to scroll to where a search hit matched: a Segment (highlighted) or the User Notes.
+ * A new object on every click, so repeats scroll again.
+ */
+export type Highlight = { place: 'segment'; segmentId: number } | { place: 'user-notes' }
 
 export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element {
   return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
@@ -37,7 +38,7 @@ export function MeetingView({
   onDelete
 }: {
   meeting: MeetingDetail
-  /** The Segment a search result pointed to. */
+  /** Where a search result pointed to. */
   highlight: Highlight | null
   /** Called after the User changed the Meeting (its title or a Speaker's name), to load it again. */
   onChanged: () => Promise<void>
@@ -45,9 +46,12 @@ export function MeetingView({
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const searchHit = useRef<HTMLLIElement>(null)
+  const userNotes = useRef<HTMLElement>(null)
+  const highlightedSegmentId = highlight?.place === 'segment' ? highlight.segmentId : null
 
   useEffect(() => {
-    searchHit.current?.scrollIntoView({ block: 'center' })
+    const target = highlight?.place === 'user-notes' ? userNotes : searchHit
+    target.current?.scrollIntoView({ block: 'center' })
   }, [highlight, meeting.id])
 
   // The Summary item whose evidence is highlighted, by position in the Summary that was shown
@@ -187,7 +191,7 @@ export function MeetingView({
         />
       )}
 
-      <section aria-labelledby="user-notes-heading">
+      <section aria-labelledby="user-notes-heading" ref={userNotes}>
         <h3 id="user-notes-heading">User Notes</h3>
         {meeting.stage === 'recording' ? (
           // One editor per Meeting at a time: the floating window's, until the Meeting stops.
@@ -209,7 +213,7 @@ export function MeetingView({
           <h3>Final Transcript</h3>
           <ol className="transcript">
             {meeting.finalTranscript.map((segment) => {
-              const isSearchHit = segment.id === highlight?.segmentId
+              const isSearchHit = segment.id === highlightedSegmentId
               return (
                 <li
                   key={segment.id}

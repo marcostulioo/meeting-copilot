@@ -127,9 +127,10 @@ export function HistoryWindow(): React.JSX.Element {
     if (selectedId) setDetail(await api.getMeeting(selectedId))
   }
 
-  function open(meetingId: string, segmentId: number | null): void {
+  /** Shows a Meeting, scrolled to where a search hit matched (the top for a title or none). */
+  function open(meetingId: string, match: SearchMatch | null): void {
     setSelectedId(meetingId)
-    setHighlight(segmentId === null ? null : { segmentId })
+    setHighlight(highlightFor(match))
   }
 
   return (
@@ -202,6 +203,18 @@ export function HistoryWindow(): React.JSX.Element {
   )
 }
 
+/** Where the Meeting a hit opens scrolls to; a new object every time, so a repeat click scrolls again. */
+function highlightFor(match: SearchMatch | null): Highlight | null {
+  switch (match?.source) {
+    case 'segment':
+      return { place: 'segment', segmentId: match.segmentId }
+    case 'user-notes':
+      return { place: 'user-notes' }
+    default:
+      return null
+  }
+}
+
 /** Where a hit matched, as the result says it. */
 function hitPlace(match: SearchMatch): string {
   switch (match.source) {
@@ -221,7 +234,7 @@ function SearchResults({
 }: {
   query: string
   hits: SearchHit[]
-  onOpen(meetingId: string, segmentId: number | null): void
+  onOpen(meetingId: string, match: SearchMatch): void
 }): React.JSX.Element {
   if (hits.length === 0) return <p className="empty">No Meetings match “{query.trim()}”.</p>
   return (
@@ -233,7 +246,7 @@ function SearchResults({
             <button
               type="button"
               className="meeting-item"
-              onClick={() => onOpen(hit.meetingId, segmentId)}
+              onClick={() => onOpen(hit.meetingId, hit.match)}
             >
               <span className="meeting-title">{hit.meetingTitle ?? UNTITLED}</span>
               <span className="meeting-meta">
