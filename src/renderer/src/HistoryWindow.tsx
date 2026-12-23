@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Meeting, MeetingDetail, SearchHit } from '../../engine/types'
+import type { Meeting, MeetingDetail, SearchHit, SearchMatch } from '../../engine/types'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
@@ -198,6 +198,18 @@ export function HistoryWindow(): React.JSX.Element {
   )
 }
 
+/** Where a hit matched, as the result says it. */
+function hitPlace(match: SearchMatch): string {
+  switch (match.source) {
+    case 'title':
+      return 'in the title'
+    case 'user-notes':
+      return 'in the User Notes'
+    case 'segment':
+      return `at ${formatTimestamp(match.startMs)}`
+  }
+}
+
 function SearchResults({
   query,
   hits,
@@ -213,7 +225,7 @@ function SearchResults({
       {hits.map((hit) => {
         const segmentId = hit.match.source === 'segment' ? hit.match.segmentId : null
         return (
-          <li key={`${hit.meetingId}:${segmentId ?? 'title'}`}>
+          <li key={`${hit.meetingId}:${hit.match.source}:${segmentId ?? ''}`}>
             <button
               type="button"
               className="meeting-item"
@@ -221,10 +233,7 @@ function SearchResults({
             >
               <span className="meeting-title">{hit.meetingTitle ?? UNTITLED}</span>
               <span className="meeting-meta">
-                {formatDate(hit.meetingCreatedAt)} ·{' '}
-                {hit.match.source === 'segment'
-                  ? `at ${formatTimestamp(hit.match.startMs)}`
-                  : 'in the title'}
+                {formatDate(hit.meetingCreatedAt)} · {hitPlace(hit.match)}
               </span>
               <span className="excerpt">
                 {hit.excerpt.map((part, index) =>

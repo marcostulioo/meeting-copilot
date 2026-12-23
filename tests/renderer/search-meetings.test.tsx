@@ -83,6 +83,45 @@ describe('searching Meetings', () => {
     expect(hits[1]).toHaveTextContent('Untitled Meeting')
   })
 
+  test('labels a hit on the User Notes, next to a title hit of the same Meeting', async () => {
+    const meeting = api.save(
+      aMeeting({ title: 'Orçamento 2027', userNotes: 'Revisar o orçamento.' })
+    )
+    api.searchFinds('orçamento', [
+      {
+        meetingId: meeting.id,
+        meetingTitle: meeting.title,
+        meetingCreatedAt: meeting.createdAt,
+        match: { source: 'title' },
+        excerpt: [{ text: 'Orçamento 2027', matched: false }]
+      },
+      {
+        meetingId: meeting.id,
+        meetingTitle: meeting.title,
+        meetingCreatedAt: meeting.createdAt,
+        match: { source: 'user-notes' },
+        excerpt: [
+          { text: 'Revisar o ', matched: false },
+          { text: 'orçamento', matched: true },
+          { text: '.', matched: false }
+        ]
+      }
+    ])
+    const consoleError = vi.spyOn(console, 'error')
+    render(<HistoryWindow />)
+
+    await search('orçamento')
+
+    const hits = within(await screen.findByRole('list', { name: 'Search results' })).getAllByRole(
+      'listitem'
+    )
+    expect(hits).toHaveLength(2)
+    expect(hits[1]).toHaveTextContent('in the User Notes')
+    expect(hits[1]).toHaveTextContent('Revisar o orçamento.')
+    // Two hits of one Meeting are two distinct rows (no duplicate React keys).
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
   test('says so when nothing matches', async () => {
     api.save(planning())
     render(<HistoryWindow />)
