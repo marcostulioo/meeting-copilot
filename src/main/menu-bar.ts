@@ -21,7 +21,8 @@ export function startMenuBar(engine: MeetingEngine): Recorder {
       onReport: (report) => {
         console.info(`[capture] ${report.channel} ${report.type}`)
         recorder.reportCapture(report)
-      }
+      },
+      onCaptureFailed: (message) => recorder.captureFailed(message)
     }),
     notify: (warning) => {
       console.warn(`[recorder] ${warning.message}`)
@@ -63,5 +64,7 @@ export function startMenuBar(engine: MeetingEngine): Recorder {
   if (!app.isPackaged) process.on('SIGUSR2', toggle)
 
   app.on('will-quit', () => globalShortcut.unregisterAll())
+  // scripts/check-capture.sh waits for this line before sending SIGUSR2.
+  console.info('[menu bar] ready')
   return recorder
 }

@@ -17,6 +17,8 @@ export interface MediaStreamLike {
 
 /** What the capture needs from the browser and the preload; the entry file supplies the real ones. */
 export interface CaptureEnvironment {
+  /** Sets up what every Channel needs first: the AudioContext and its worklet module. */
+  prepare(): Promise<void>
   /** getUserMedia with the microphone, raw (no echo cancellation or gain control). */
   openMicrophone(): Promise<MediaStreamLike>
   /** getDisplayMedia, which the main process answers with loopback system audio. */
@@ -43,10 +45,24 @@ const errorMessage = (error: unknown): string =>
  * open at the same time: a permission prompt nobody answers holds up one Channel, not both, and
  * is reported as pending after a few seconds. A refusal, an ended track (how macOS reacts when
  * System Audio Recording is not allowed) or any other failure is reported for the main process
- * to show the User. Resolves once both Channels have settled.
+ * to show the User, as is an audio graph that can't be prepared (both Channels fail). Resolves
+ * once both Channels have settled.
  */
 export async function startCapture(env: CaptureEnvironment): Promise<RunningCapture> {
   const tracks: MediaTrackLike[] = []
+  const stop = (): void => {
+    for (const track of tracks) track.stop()
+  }
+
+  try {
+    await env.prepare()
+  } catch (error) {
+    // Without the audio graph neither Channel can deliver frames.
+    for (const channel of ['microphone', 'system'] as const) {
+      env.report({ type: 'failed', channel, message: errorMessage(error) })
+    }
+    return { stop }
+  }
 
   async function open(channel: Channel, request: () => Promise<MediaStreamLike>): Promise<void> {
     const pending = setTimeout(() => env.report({ type: 'pending', channel }), PENDING_AFTER_MS)
@@ -74,9 +90,5 @@ export async function startCapture(env: CaptureEnvironment): Promise<RunningCapt
     open('microphone', () => env.openMicrophone()),
     open('system', () => env.openSystemAudio())
   ])
-  return {
-    stop() {
-      for (const track of tracks) track.stop()
-    }
-  }
+  return { stop }
 }

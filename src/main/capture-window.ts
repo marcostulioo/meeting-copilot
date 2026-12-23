@@ -8,6 +8,8 @@ import { CaptureIpc, type CaptureReport } from '../shared/capture'
 export interface CaptureHandlers {
   onFrame(channel: Channel, samples: Int16Array): void
   onReport(report: CaptureReport): void
+  /** The capture window's renderer died: no Channel delivers anything any more. */
+  onCaptureFailed(message: string): void
 }
 
 /** The capture window's own session, so the media grants below apply to it alone. */
@@ -81,15 +83,9 @@ export function captureWindow(handlers: CaptureHandlers): Capture {
           backgroundThrottling: false
         }
       })
-      window.webContents.on('render-process-gone', (_event, details) => {
-        for (const channel of ['microphone', 'system'] as const) {
-          handlers.onReport({
-            type: 'failed',
-            channel,
-            message: `capture stopped (${details.reason})`
-          })
-        }
-      })
+      window.webContents.on('render-process-gone', (_event, details) =>
+        handlers.onCaptureFailed(`capture stopped (${details.reason})`)
+      )
       if (process.env.ELECTRON_RENDERER_URL) {
         void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}/capture.html`)
       } else {

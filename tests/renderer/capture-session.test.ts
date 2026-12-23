@@ -57,6 +57,13 @@ class FakeEnvironment implements CaptureEnvironment {
   readonly connected: { channel: Channel; track: MediaTrackLike }[] = []
   readonly reports: CaptureReport[] = []
   connectFailure: Error | undefined
+  prepareFailure: Error | undefined
+  prepared = false
+
+  async prepare(): Promise<void> {
+    if (this.prepareFailure) throw this.prepareFailure
+    this.prepared = true
+  }
 
   openMicrophone(): Promise<MediaStreamLike> {
     this.opened.push('microphone')
@@ -90,6 +97,7 @@ describe('the capture renderer', () => {
     const env = new FakeEnvironment()
 
     const capture = startCapture(env)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(env.opened).toEqual(['microphone', 'system'])
     env.microphone.resolve(streamOf(new FakeTrack('audio')))
@@ -219,6 +227,31 @@ describe('the capture renderer', () => {
         { type: 'ended', channel: 'microphone' }
       ])
     )
+  })
+
+  test('prepares the audio graph before opening the Channels', async () => {
+    const env = new FakeEnvironment()
+
+    const capture = startCapture(env)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(env.prepared).toBe(true)
+    env.microphone.resolve(streamOf(new FakeTrack('audio')))
+    env.system.resolve(streamOf(new FakeTrack('audio')))
+    await capture
+  })
+
+  test('reports both Channels as failed when the audio graph cannot be prepared', async () => {
+    const env = new FakeEnvironment()
+    env.prepareFailure = new Error('worklet module failed to load')
+
+    await startCapture(env)
+
+    expect(env.opened).toEqual([])
+    expect(env.reports).toEqual([
+      { type: 'failed', channel: 'microphone', message: 'worklet module failed to load' },
+      { type: 'failed', channel: 'system', message: 'worklet module failed to load' }
+    ])
   })
 
   test('stops every track when stopped', async () => {
