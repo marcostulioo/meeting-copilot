@@ -7,6 +7,7 @@ import type {
   Meeting,
   MeetingDetail,
   SearchHit,
+  Segment,
   Settings,
   SettingsState
 } from '../engine/types'
@@ -31,6 +32,8 @@ export const IpcChannel = {
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
   openSettings: 'settings:open-window',
   renameSpeaker: 'meetings:rename-speaker',
+  stopMeeting: 'meetings:stop',
+  getProvisionalTranscript: 'meetings:get-provisional-transcript',
   engineEvent: 'engine:event'
 } as const
 
@@ -78,6 +81,13 @@ export interface MeetingCopilotApi {
   openSettings(): Promise<void>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
+  /**
+   * Stops recording the live Meeting; its Final Transcript and Summary follow in the background,
+   * announced as engine events.
+   */
+  stopMeeting(meetingId: string): Promise<void>
+  /** The Provisional Transcript of the Meeting being recorded, so far. */
+  getProvisionalTranscript(meetingId: string): Promise<Segment[]>
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

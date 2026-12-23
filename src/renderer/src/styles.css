@@ -689,3 +689,76 @@ h3 {
   padding: 4px 10px;
   cursor: pointer;
 }
+
+/* Floating live transcript window. */
+.live {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.live-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* Room for the window buttons of the hidden-inset title bar. */
+  padding: 10px 12px 8px 80px;
+  border-bottom: 1px solid var(--border);
+  /* The header moves the window. */
+  -webkit-app-region: drag;
+}
+
+.live-header h1 {
+  font-size: 13px;
+  margin: 0;
+}
+
+.live-header button {
+  -webkit-app-region: no-drag;
+}
+
+.live-stop {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: var(--bg);
+  font-size: 12px;
+}
+
+.live-stop:disabled {
+  opacity: 0.6;
+}
+
+.live > .error {
+  margin: 8px 12px 0;
+}
+
+.live-scroller {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.live-transcript {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.live-segment {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 6px;
+  align-items: baseline;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.live-footer {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}

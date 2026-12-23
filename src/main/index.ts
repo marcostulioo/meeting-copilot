@@ -9,7 +9,7 @@ import { startDiarizationUtilityProcess } from './diarization-process'
 import { registerIpc } from './ipc'
 import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
-import { openHistoryWindow } from './windows'
+import { openHistoryWindow, showLiveTranscriptWindow } from './windows'
 
 // Running from source, read optional overrides from .env (see .env.example).
 if (!app.isPackaged && existsSync('.env')) process.loadEnvFile('.env')
@@ -60,6 +60,12 @@ void app.whenReady().then(() => {
   registerIpc(engine)
   recorder = startMenuBar(engine)
   if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
+  // Whatever starts a live Meeting (menu bar, shortcut), its live transcript window opens.
+  engine.subscribe((event) => {
+    if (event.type === 'meeting-stage-changed' && event.stage === 'recording') {
+      showLiveTranscriptWindow()
+    }
+  })
 
   // macOS: opening the app again (Finder, Spotlight) with no window open shows the history window.
   app.on('activate', () => {

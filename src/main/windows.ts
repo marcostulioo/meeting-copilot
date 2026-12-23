@@ -2,7 +2,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
-type Page = 'history' | 'settings'
+type Page = 'history' | 'settings' | 'live'
 
 const openWindows = new Map<Page, BrowserWindow>()
 
@@ -20,10 +20,14 @@ function updateDockIcon(): void {
  * Opens the window for `page`, or focuses it if it is already open. Windows are destroyed when
  * closed (not hidden), so they hold no memory while the app is idle.
  */
-function openWindow(page: Page, options: Electron.BrowserWindowConstructorOptions): BrowserWindow {
+function openWindow(
+  page: Page,
+  options: Electron.BrowserWindowConstructorOptions,
+  show: (window: BrowserWindow) => void = (window) => window.show()
+): BrowserWindow {
   const open = openWindows.get(page)
   if (open) {
-    open.focus()
+    show(open)
     return open
   }
 
@@ -39,7 +43,7 @@ function openWindow(page: Page, options: Electron.BrowserWindowConstructorOption
   openWindows.set(page, window)
   updateDockIcon()
 
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => show(window))
   window.on('closed', () => {
     openWindows.delete(page)
     updateDockIcon()
@@ -65,6 +69,35 @@ export function openHistoryWindow(): BrowserWindow {
     minWidth: 720,
     minHeight: 480
   })
+}
+
+/**
+ * Opens the floating live transcript window of the Meeting being recorded, or brings it to the
+ * front if it is already open. It floats above other apps (and full-screen ones) without taking
+ * focus from the call, can be moved by its header, and is destroyed when closed: the Meeting
+ * goes on recording. It closes itself when the Meeting stops. Opened when a live Meeting starts;
+ * the menu bar's "Show live transcript" reopens it with this function.
+ */
+export function showLiveTranscriptWindow(): BrowserWindow {
+  return openWindow(
+    'live',
+    {
+      title: 'Live transcript',
+      width: 380,
+      height: 300,
+      minWidth: 280,
+      minHeight: 160,
+      alwaysOnTop: true,
+      fullscreenable: false,
+      minimizable: false,
+      titleBarStyle: 'hiddenInset'
+    },
+    (window) => {
+      window.setAlwaysOnTop(true, 'floating')
+      window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+      window.showInactive()
+    }
+  )
 }
 
 export function openSettingsWindow(): BrowserWindow {

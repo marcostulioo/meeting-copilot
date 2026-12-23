@@ -36,6 +36,12 @@ export function registerIpc(engine: MeetingEngine): void {
     (_event, meetingId: string, label: string, name: string) =>
       engine.renameSpeaker(meetingId, label, name)
   )
+  ipcMain.handle(IpcChannel.stopMeeting, (_event, meetingId: string) =>
+    engine.stopMeeting(meetingId)
+  )
+  ipcMain.handle(IpcChannel.getProvisionalTranscript, (_event, meetingId: string) =>
+    engine.getProvisionalTranscript(meetingId)
+  )
   ipcMain.handle(IpcChannel.importAudioFiles, async (event): Promise<ImportResult> => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     const options: Electron.OpenDialogOptions = {

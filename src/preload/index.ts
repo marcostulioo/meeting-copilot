@@ -23,6 +23,9 @@ const api: MeetingCopilotApi = {
   openSettings: () => ipcRenderer.invoke(IpcChannel.openSettings),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
+  stopMeeting: (meetingId) => ipcRenderer.invoke(IpcChannel.stopMeeting, meetingId),
+  getProvisionalTranscript: (meetingId) =>
+    ipcRenderer.invoke(IpcChannel.getProvisionalTranscript, meetingId),
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

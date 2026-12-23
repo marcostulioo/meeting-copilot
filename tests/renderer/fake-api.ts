@@ -5,6 +5,7 @@ import type {
   Meeting,
   MeetingDetail,
   SearchHit,
+  Segment,
   Settings,
   SettingsState
 } from '../../src/engine/types'
@@ -68,6 +69,16 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private apiKeyFailure: unknown
   /** How many times the User asked to open the Settings window. */
   openSettingsCount = 0
+  /** The Provisional Transcript of each Meeting being recorded, as the engine holds it. */
+  readonly provisionalTranscripts = new Map<string, Segment[]>()
+  /** IDs of the Meetings the User asked to stop, in order. */
+  readonly stopRequests: string[] = []
+  private stopFailure: unknown
+
+  /** Makes the next "Stop Meeting" calls fail, as the engine refuses them. */
+  stopWillThrow(error: unknown): void {
+    this.stopFailure = error
+  }
 
   /** Makes the next Settings changes fail, as the engine refuses invalid values. */
   updateSettingsWillThrow(error: unknown): void {
@@ -306,6 +317,19 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
         segment.speaker === speaker.name ? { ...segment, speaker: newName } : segment
       )
     })
+  }
+
+  /** Like the engine: the Meeting moves to transcribing and "meeting-stage-changed" says so. */
+  async stopMeeting(meetingId: string): Promise<void> {
+    if (this.stopFailure !== undefined) throw this.stopFailure
+    this.stopRequests.push(meetingId)
+    const meeting = this.meetings.get(meetingId)
+    if (meeting) this.save({ ...meeting, stage: 'transcribing' })
+    this.emit({ type: 'meeting-stage-changed', meetingId, stage: 'transcribing' })
+  }
+
+  async getProvisionalTranscript(meetingId: string): Promise<Segment[]> {
+    return this.provisionalTranscripts.get(meetingId) ?? []
   }
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {
