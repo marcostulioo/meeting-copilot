@@ -191,6 +191,22 @@ describe('while recording', () => {
 })
 
 describe('capture reports', () => {
+  test('give a Channel that just opened 5 seconds to deliver frames before "no audio"', async () => {
+    const { recorder, clock } = await setUp()
+    await recorder.toggle()
+
+    // Opening the capture window and its Channels can take seconds on the first recording.
+    clock.advance(4_000)
+    recorder.reportCapture({ type: 'opened', channel: 'system' })
+    clock.advance(4_000)
+    expect(recordingOf(recorder).warnings).toEqual([])
+
+    clock.advance(1_000)
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'no-audio' })
+    ])
+  })
+
   test('warn while a Channel waits on a permission prompt, until it opens', async () => {
     const { recorder, notified } = await setUp()
     await recorder.toggle()

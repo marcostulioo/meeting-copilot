@@ -58,7 +58,7 @@ describe('the menu bar icon', () => {
     expect(view.title).toBe('1:05')
     expect(view.tooltip).toBe('Meeting Copilot: recording, 1:05')
     expect(labels(view.menu)).toEqual([
-      'Recording · 1:05',
+      'Recording',
       'Stop Meeting',
       '---',
       'Open History',
@@ -80,7 +80,7 @@ describe('the menu bar icon', () => {
 
     expect(view.title).toBe('⚠ 0:05')
     expect(labels(view.menu).slice(0, 3)).toEqual([
-      'Recording · 0:05',
+      'Recording',
       'No sound from the system audio (normal while nobody else talks)',
       "⚠ Can't record the microphone: allow it in System Settings › Privacy & Security › Microphone"
     ])

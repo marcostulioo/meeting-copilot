@@ -113,8 +113,10 @@ export function trayView(state: RecorderState, { now, shortcut }: TrayContext): 
         icon: 'recording',
         title: needsUser ? `⚠ ${elapsed}` : elapsed,
         tooltip: `${APP_NAME}: recording, ${elapsed}`,
+        // The elapsed time is in the title, not the menu: a menu that changes every second
+        // would be rebuilt (and closed under the User's pointer) every second.
         menu: [
-          { type: 'info', label: `Recording · ${elapsed}` },
+          { type: 'info', label: 'Recording' },
           ...warnings,
           toggle('Stop Meeting', true),
           ...shortcutProblem,

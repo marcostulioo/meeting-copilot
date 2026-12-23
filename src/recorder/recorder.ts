@@ -69,7 +69,8 @@ export function createRecorder({
   noAudioAfterMs = 5_000
 }: RecorderOptions): Recorder {
   let state: RecorderState = { status: 'idle' }
-  let lastFrameAt = 0
+  /** Since when the recording waits for a frame: its start, a Channel opening or the last frame. */
+  let awaitingAudioSince = 0
   let stopTicking = (): void => {}
   const listeners = new Set<(state: RecorderState) => void>()
   const setState = (next: RecorderState): void => {
@@ -128,8 +129,8 @@ export function createRecorder({
       )
       return
     }
-    lastFrameAt = clock.now()
-    setState({ status: 'recording', meetingId: meeting.id, startedAt: lastFrameAt, warnings: [] })
+    awaitingAudioSince = clock.now()
+    setState({ status: 'recording', meetingId: meeting.id, startedAt: awaitingAudioSince, warnings: [] })
     stopTicking = clock.every(TICK_MS, tick)
     capture.open()
   }
@@ -137,7 +138,7 @@ export function createRecorder({
   // Both Channels going quiet at once advances no audio time, so the engine can't see it.
   function tick(): void {
     if (state.status !== 'recording') return
-    if (clock.now() - lastFrameAt >= noAudioAfterMs) raise(warningFor('no-audio', null))
+    if (clock.now() - awaitingAudioSince >= noAudioAfterMs) raise(warningFor('no-audio', null))
     setState({ ...state })
   }
 
@@ -165,7 +166,7 @@ export function createRecorder({
     appendFrame(channel, samples) {
       if (state.status !== 'recording') return
       engine.appendAudio(state.meetingId, channel, samples)
-      lastFrameAt = clock.now()
+      awaitingAudioSince = clock.now()
       clear('no-audio', null)
       if (samples.some((sample) => sample !== 0)) clear('channel-silent', channel)
     },
@@ -173,6 +174,8 @@ export function createRecorder({
       const { channel } = report
       if (report.type === 'pending') return raise(warningFor('permission-pending', channel))
       clear('permission-pending', channel)
+      // A Channel that just opened gets the full wait to deliver its first frames.
+      if (report.type === 'opened') awaitingAudioSince = clock.now()
       if (report.type === 'denied' || report.type === 'ended') {
         raise(warningFor('permission-missing', channel))
       } else if (report.type === 'failed') {
