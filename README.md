@@ -1,5 +1,7 @@
 # Meeting Copilot
 
+[![CI](https://github.com/marcostulioo/meeting-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/marcostulioo/meeting-copilot/actions/workflows/ci.yml)
+
 A local-first, bot-free meeting assistant for macOS. It captures your meetings on any platform (Meet, Zoom, Teams…) without putting a bot in the room, transcribes them **on your Mac** with whisper.cpp, and hands back what matters.
 
 Notes taken by hand during meetings are incomplete, and the alternatives either add a visible bot to the meeting, send the audio to a cloud service (unacceptable for client meetings), or run a local LLM that eats several GB of RAM on a 16 GB Mac. Meeting Copilot keeps the audio on the machine, keeps the idle app small, and is built entirely on open source.
@@ -206,7 +208,7 @@ npm install                # also downloads the Electron binary
 npm run setup:models       # Whisper large-v3-turbo (q5_0) + Silero VAD + Speaker separation models
 ```
 
-`setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/`, skipping files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer.
+`setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/`, skipping files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer, or `-- --test-models-only` to fetch just what the tests need (no large-v3-turbo).
 
 ### Environment variables
 
@@ -259,6 +261,8 @@ The gate assumes the models are installed (`npm run setup:models`): without a Wh
 The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files (including the Speaker separation worker, which runs in its own process out of the coverage tool's reach) are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
 
 The third, **evals** (`tests/evals/`, Node), unit-tests the eval harness's scoring logic in `evals/lib/` (WER alignment, pt-BR normalization, ground-truth validation, WAV and tar handling, the results tables, DER and the optimal Speaker mapping, Segment-label accuracy, Summary item matching and scoring, cost estimates, the winner rule) and runs the summary eval's orchestration end to end against the fake whisper-server and a fake OpenRouter. It runs with `npm test` and has its own coverage threshold (≥ 90% lines/statements/functions, ≥ 80% branches); the evals themselves do not.
+
+**CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm run typecheck` and `npm run test:coverage` on every push to `main` and every pull request, on an Apple Silicon macOS runner (`macos-26`), since the engine tests need a real `whisper-server` and `afconvert`. It installs whisper.cpp with Homebrew, downloads only the test models (`npm run setup:models -- --test-models-only`: `ggml-small.bin`, VAD and Speaker separation, cached and keyed on `src/shared/models.json`), and skips the Electron binary download (`npm ci --ignore-scripts`), since no test launches Electron. The full suite runs, so the coverage gate is the same as locally; only the test files run one at a time (`--no-file-parallelism`), because several `whisper-server`s transcribing at once oversubscribe the runner's 5 vCPUs.
 
 ## Evals
 
