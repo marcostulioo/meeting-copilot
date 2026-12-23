@@ -32,6 +32,7 @@ export const IpcChannel = {
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
   openSettings: 'settings:open-window',
   renameSpeaker: 'meetings:rename-speaker',
+  setUserNotes: 'meetings:set-user-notes',
   stopMeeting: 'meetings:stop',
   getProvisionalTranscript: 'meetings:get-provisional-transcript',
   engineEvent: 'engine:event'
@@ -81,6 +82,8 @@ export interface MeetingCopilotApi {
   openSettings(): Promise<void>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
+  /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */
+  setUserNotes(meetingId: string, notes: string): Promise<void>
   /**
    * Stops recording the live Meeting; its Final Transcript and Summary follow in the background,
    * announced as engine events.

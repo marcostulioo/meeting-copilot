@@ -90,9 +90,10 @@ export function showProvisionalTranscriptWindow(): BrowserWindow {
     {
       title: 'Provisional Transcript',
       width: 380,
-      height: 300,
+      // Room for the User Notes field under the transcript.
+      height: 420,
       minWidth: 280,
-      minHeight: 160,
+      minHeight: 260,
       alwaysOnTop: true,
       fullscreenable: false,
       minimizable: false,

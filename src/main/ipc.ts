@@ -37,6 +37,9 @@ export function registerIpc(engine: MeetingEngine, recorder: Recorder): void {
     (_event, meetingId: string, label: string, name: string) =>
       engine.renameSpeaker(meetingId, label, name)
   )
+  ipcMain.handle(IpcChannel.setUserNotes, (_event, meetingId: string, notes: string) =>
+    engine.setUserNotes(meetingId, notes)
+  )
   // Through the recorder, so the menu bar and the capture follow the stop.
   ipcMain.handle(IpcChannel.stopMeeting, (_event, meetingId: string) =>
     recorder.stopMeeting(meetingId)

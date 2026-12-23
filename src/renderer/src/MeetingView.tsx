@@ -18,6 +18,7 @@ import {
   stageLabel,
   UNTITLED
 } from './format'
+import { UserNotesField } from './UserNotesField'
 
 /** A request to scroll to and highlight a Segment; a new object on every click, so repeats scroll again. */
 export interface Highlight {
@@ -28,7 +29,7 @@ export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element
   return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
 }
 
-/** A Meeting's detail: title, stage, Summary with evidence links and Final Transcript. */
+/** A Meeting's detail: title, stage, Summary with evidence links, User Notes and Final Transcript. */
 export function MeetingView({
   meeting,
   highlight,
@@ -55,10 +56,17 @@ export function MeetingView({
     null
   )
   const [summaryError, setSummaryError] = useState<string | null>(null)
-  // A Summary written before a Speaker rename still uses the old names until it is regenerated.
-  const [summaryBeforeRename, setSummaryBeforeRename] = useState<string | null>(null)
-  const summaryUsesOldNames =
-    meeting.summary !== null && summaryBeforeRename === meeting.summary.createdAt
+  // A Summary written before a Speaker rename or a User Notes edit doesn't reflect it until it is
+  // regenerated. Remembered by the Summary's creation time, so a new Summary clears it.
+  const [staleSummary, setStaleSummary] = useState<{
+    createdAt: string
+    speakers: boolean
+    notes: boolean
+  } | null>(null)
+  const outdated =
+    meeting.summary !== null && staleSummary?.createdAt === meeting.summary.createdAt
+      ? staleSummary
+      : null
   const selectedKey =
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
   const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
@@ -74,14 +82,26 @@ export function MeetingView({
     first?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  /** Marks the Summary shown as not reflecting a change the User made since it was generated. */
+  function summaryMisses(change: 'speakers' | 'notes'): void {
+    const createdAt = meeting.summary?.createdAt
+    if (!createdAt) return
+    setStaleSummary((stale) => ({
+      createdAt,
+      speakers: stale?.createdAt === createdAt && stale.speakers,
+      notes: stale?.createdAt === createdAt && stale.notes,
+      [change]: true
+    }))
+  }
+
   async function speakerRenamed(): Promise<void> {
-    if (meeting.summary) setSummaryBeforeRename(meeting.summary.createdAt)
+    summaryMisses('speakers')
     await onChanged()
   }
 
   async function generateSummary(): Promise<void> {
     setSummaryError(null)
-    setSummaryBeforeRename(null)
+    setStaleSummary(null)
     try {
       await api.regenerateSummary(meeting.id)
     } catch (error) {
@@ -138,9 +158,9 @@ export function MeetingView({
         </div>
       )}
 
-      {meeting.stage === 'ready' && summaryUsesOldNames && (
+      {meeting.stage === 'ready' && outdated && (
         <div className="summary-notice">
-          <p>Regenerate the Summary to use the new Speaker names.</p>
+          <p>Regenerate the Summary to use {missingFromSummary(outdated)}.</p>
           <button type="button" onClick={generateSummary}>
             Regenerate Summary
           </button>
@@ -164,6 +184,16 @@ export function MeetingView({
           onRenamed={speakerRenamed}
         />
       )}
+
+      <section aria-labelledby="user-notes-heading">
+        <h3 id="user-notes-heading">User Notes</h3>
+        <UserNotesField
+          key={meeting.id}
+          meetingId={meeting.id}
+          savedNotes={meeting.userNotes}
+          onSaved={() => summaryMisses('notes')}
+        />
+      </section>
 
       {meeting.finalTranscript.length > 0 && (
         <section>
@@ -198,6 +228,10 @@ export function MeetingView({
 }
 
 const segmentElementId = (id: number): string => `segment-${id}`
+
+/** What an outdated Summary lacks, e.g. "the new Speaker names and your User Notes". */
+const missingFromSummary = ({ speakers, notes }: { speakers: boolean; notes: boolean }): string =>
+  [speakers && 'the new Speaker names', notes && 'your User Notes'].filter(Boolean).join(' and ')
 
 type SummaryListName = 'decisions' | 'actionItems' | 'openQuestions'
 /** Where an item sits in its Summary, e.g. "actionItems:1". */

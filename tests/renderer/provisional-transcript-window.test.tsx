@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Segment } from '../../src/engine/types'
@@ -218,7 +218,9 @@ describe('the Provisional Transcript window', () => {
     await screen.findByText('No Meeting is being recorded.')
 
     const meeting = recording()
-    act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'recording' }))
+    act(() =>
+      api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'recording' })
+    )
 
     expect(await screen.findByText('Listening…')).toBeInTheDocument()
     act(() =>
@@ -256,5 +258,74 @@ describe('the Provisional Transcript window', () => {
     unmount()
 
     expect(api.listenerCount).toBe(0)
+  })
+})
+
+describe('User Notes in the Provisional Transcript window', () => {
+  const notesField = (): Promise<HTMLElement> =>
+    screen.findByRole('textbox', { name: 'User Notes' })
+
+  test('shows the notes already typed for the Meeting, e.g. when the window is reopened', async () => {
+    recording().userNotes = 'Cliente pediu desconto.'
+
+    render(<ProvisionalTranscriptWindow />)
+
+    expect(await notesField()).toHaveValue('Cliente pediu desconto.')
+  })
+
+  test('saves what the User types once they pause, not on every key', async () => {
+    const meeting = recording()
+    render(<ProvisionalTranscriptWindow />)
+
+    await userEvent.type(await notesField(), 'Cobrar a Ana')
+
+    expect(api.userNotesSaves).toEqual([])
+    await waitFor(() =>
+      expect(api.userNotesSaves).toEqual([{ meetingId: meeting.id, notes: 'Cobrar a Ana' }])
+    )
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+  })
+
+  test('saves notes still waiting for the pause before the Meeting stops', async () => {
+    const meeting = recording()
+    render(<ProvisionalTranscriptWindow />)
+    await userEvent.type(await notesField(), 'Último ponto')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop Meeting' }))
+
+    expect(api.userNotesSaves).toEqual([{ meetingId: meeting.id, notes: 'Último ponto' }])
+    expect(api.stopRequests).toEqual([meeting.id])
+  })
+
+  test('saves notes still waiting for the pause when the window is closed', async () => {
+    const meeting = recording()
+    render(<ProvisionalTranscriptWindow />)
+    await userEvent.type(await notesField(), 'Antes de fechar')
+
+    act(() => {
+      window.dispatchEvent(new Event('beforeunload'))
+    })
+
+    expect(api.userNotesSaves).toEqual([{ meetingId: meeting.id, notes: 'Antes de fechar' }])
+  })
+
+  test('says when the notes could not be saved and keeps them in the field', async () => {
+    recording()
+    api.userNotesWillThrow(new Error('Meeting not found'))
+    render(<ProvisionalTranscriptWindow />)
+
+    await userEvent.type(await notesField(), 'Algo')
+
+    expect(
+      await screen.findByText('Could not save the User Notes: Meeting not found')
+    ).toBeInTheDocument()
+    expect(await notesField()).toHaveValue('Algo')
+  })
+
+  test('has no notes field while no Meeting is being recorded', async () => {
+    render(<ProvisionalTranscriptWindow />)
+
+    await screen.findByText('No Meeting is being recorded.')
+    expect(screen.queryByRole('textbox', { name: 'User Notes' })).not.toBeInTheDocument()
   })
 })

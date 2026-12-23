@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EngineEvent, Segment } from '../../engine/types'
 import { errorText, formatTimestamp } from './format'
+import { UserNotesField, type UserNotesHandle } from './UserNotesField'
 
 /** How close to the bottom (px) still counts as following the latest Segment. */
 const FOLLOW_SLACK_PX = 24
@@ -29,7 +30,7 @@ const endsRecording = (event: EngineEvent, meetingId: string): boolean =>
 
 /**
  * The small floating window shown while a Meeting is recorded: its Provisional Transcript as it
- * is produced, and a stop button. It closes itself once the Meeting stops (from here or
+ * is produced, the User Notes field and a stop button. It closes itself once the Meeting stops (from here or
  * anywhere else); closing it does not stop the Meeting.
  */
 export function ProvisionalTranscriptWindow(): React.JSX.Element {
@@ -40,6 +41,9 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
   const [segments, setSegments] = useState(new Map<number, Segment>())
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState<string | null>(null)
+  /** The Meeting's User Notes as stored when the window found it (e.g. reopened mid-Meeting). */
+  const [savedNotes, setSavedNotes] = useState('')
+  const notes = useRef<UserNotesHandle>(null)
   const following = useRef(true)
   const latest = useRef<HTMLLIElement>(null)
 
@@ -54,8 +58,11 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
       shownId = undefined
       const meetings = await api.listMeetings()
       const live = meetings.find((m) => m.source === 'live' && m.stage === 'recording')
-      const snapshot = live ? await api.getProvisionalTranscript(live.id) : []
+      const [snapshot, detail] = live
+        ? await Promise.all([api.getProvisionalTranscript(live.id), api.getMeeting(live.id)])
+        : [[], undefined]
       if (!active) return
+      setSavedNotes(detail?.userNotes ?? '')
       shownId = live?.id ?? null
       const announced = early.filter((e) => e.meetingId === shownId).flatMap((e) => e.segments)
       early = []
@@ -98,6 +105,8 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
     setStopping(true)
     setStopError(null)
     try {
+      // Notes typed just before stopping must not wait for a pause the closing window won't see.
+      await notes.current?.flush()
       // The engine announces the stop; this window closes then.
       await api.stopMeeting(id)
     } catch (error) {
@@ -142,6 +151,15 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
             ))}
           </ol>
         </div>
+      )}
+      {meetingId && (
+        <UserNotesField
+          key={meetingId}
+          ref={notes}
+          meetingId={meetingId}
+          savedNotes={savedNotes}
+          rows={3}
+        />
       )}
       <footer className="live-footer">
         The Final Transcript replaces it once the Meeting stops.

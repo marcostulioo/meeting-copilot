@@ -74,10 +74,18 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** IDs of the Meetings the User asked to stop, in order. */
   readonly stopRequests: string[] = []
   private stopFailure: unknown
+  /** Every User Notes save the window made, in order. */
+  readonly userNotesSaves: { meetingId: string; notes: string }[] = []
+  private userNotesFailure: unknown
 
   /** Makes the next "Stop Meeting" calls fail, as the engine refuses them. */
   stopWillThrow(error: unknown): void {
     this.stopFailure = error
+  }
+
+  /** Makes the next User Notes saves fail, as when the engine refuses them. */
+  userNotesWillThrow(error: unknown): void {
+    this.userNotesFailure = error
   }
 
   /** Makes the next Settings changes fail, as the engine refuses invalid values. */
@@ -317,6 +325,15 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
         segment.speaker === speaker.name ? { ...segment, speaker: newName } : segment
       )
     })
+  }
+
+  /** Like the engine: the notes replace the Meeting's, as typed. */
+  async setUserNotes(meetingId: string, notes: string): Promise<void> {
+    if (this.userNotesFailure !== undefined) throw this.userNotesFailure
+    this.userNotesSaves.push({ meetingId, notes })
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+    this.save({ ...meeting, userNotes: notes.trim() === '' ? '' : notes })
   }
 
   /** Like the engine: the Meeting moves to transcribing and "meeting-stage-changed" says so. */
