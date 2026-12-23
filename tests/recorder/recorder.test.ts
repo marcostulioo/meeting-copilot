@@ -14,7 +14,7 @@ afterEach(async () => {
   t = undefined
 })
 
-async function setUp(options: { noAudioAfterMs?: number } = {}) {
+async function setUp() {
   t = await startWithFakeWhisperServer({ inference: transcriptAnswer([]) })
   const capture = new FakeCapture()
   const clock = new ManualClock()
@@ -23,8 +23,7 @@ async function setUp(options: { noAudioAfterMs?: number } = {}) {
     engine: t.engine,
     capture,
     clock,
-    notify: (warning) => notified.push(warning.message),
-    ...options
+    notify: (warning) => notified.push(warning.message)
   })
   const states: RecorderState[] = []
   recorder.subscribe((state) => states.push(state))
@@ -173,6 +172,7 @@ describe('while recording', () => {
   test('warns when neither Channel delivers a frame for 5 seconds, and clears when frames return', async () => {
     const { recorder, clock, notified } = await setUp()
     await recorder.toggle()
+    recorder.reportCapture({ type: 'opened', channel: 'microphone' })
 
     clock.advance(4_000)
     recorder.appendFrame('microphone', tone(100))
@@ -181,9 +181,9 @@ describe('while recording', () => {
 
     clock.advance(1_000)
     expect(recordingOf(recorder).warnings).toEqual([
-      expect.objectContaining({ kind: 'no-audio', channel: null, soft: false })
+      expect.objectContaining({ kind: 'all-channels-silent', channel: null, soft: false })
     ])
-    expect(notified).toEqual([expect.stringMatching(/no audio/i)])
+    expect(notified).toEqual([expect.stringMatching(/no audio from either Channel/i)])
 
     recorder.appendFrame('system', zeros(100))
     expect(recordingOf(recorder).warnings).toEqual([])
@@ -191,7 +191,7 @@ describe('while recording', () => {
 })
 
 describe('capture reports', () => {
-  test('give a Channel that just opened 5 seconds to deliver frames before "no audio"', async () => {
+  test('give a Channel that just opened 5 seconds to deliver frames before warning', async () => {
     const { recorder, clock } = await setUp()
     await recorder.toggle()
 
@@ -203,8 +203,20 @@ describe('capture reports', () => {
 
     clock.advance(1_000)
     expect(recordingOf(recorder).warnings).toEqual([
-      expect.objectContaining({ kind: 'no-audio' })
+      expect.objectContaining({ kind: 'all-channels-silent' })
     ])
+  })
+
+  test('leave a Channel that has not opened yet to the pending report, not the silence check', async () => {
+    const { recorder, clock, notified } = await setUp()
+    await recorder.toggle()
+
+    // Both permission prompts are up: the capture page reports them as pending.
+    clock.advance(10_000)
+    recorder.reportCapture({ type: 'pending', channel: 'microphone' })
+
+    expect(recordingOf(recorder).warnings.map((w) => w.kind)).toEqual(['permission-pending'])
+    expect(notified).toHaveLength(1)
   })
 
   test('warn while a Channel waits on a permission prompt, until it opens', async () => {
@@ -221,25 +233,67 @@ describe('capture reports', () => {
     expect(recordingOf(recorder).warnings).toEqual([])
   })
 
-  test('warn about a missing permission when a Channel is refused or its track ends', async () => {
+  test('warn about a missing permission when a Channel is refused', async () => {
     const { recorder } = await setUp()
     await recorder.toggle()
 
     recorder.reportCapture({ type: 'pending', channel: 'microphone' })
     recorder.reportCapture({ type: 'denied', channel: 'microphone' })
-    recorder.reportCapture({ type: 'opened', channel: 'system' })
-    recorder.reportCapture({ type: 'ended', channel: 'system' })
 
     expect(recordingOf(recorder).warnings).toEqual([
       expect.objectContaining({
         kind: 'permission-missing',
         channel: 'microphone',
         message: expect.stringContaining('Privacy & Security › Microphone')
-      }),
+      })
+    ])
+  })
+
+  test('warn when a Channel’s track ends: a missing permission, or a microphone unplugged', async () => {
+    const { recorder } = await setUp()
+    await recorder.toggle()
+
+    recorder.reportCapture({ type: 'opened', channel: 'system' })
+    recorder.reportCapture({ type: 'ended', channel: 'system' })
+    recorder.reportCapture({ type: 'ended', channel: 'microphone' })
+
+    expect(recordingOf(recorder).warnings).toEqual([
       expect.objectContaining({
-        kind: 'permission-missing',
+        kind: 'channel-ended',
         channel: 'system',
         message: expect.stringContaining('System Audio Recording')
+      }),
+      expect.objectContaining({
+        kind: 'channel-ended',
+        channel: 'microphone',
+        message: expect.stringMatching(/connected.*Microphone/)
+      })
+    ])
+  })
+
+  test('do not add the Channel silent warning to a Channel already known to be broken', async () => {
+    const { recorder, notified } = await setUp()
+    await recorder.toggle()
+
+    recorder.reportCapture({ type: 'denied', channel: 'microphone' })
+    for (let i = 0; i < 50; i++) recorder.appendFrame('system', tone(100))
+
+    expect(recordingOf(recorder).warnings.map((w) => w.kind)).toEqual(['permission-missing'])
+    expect(notified).toHaveLength(1)
+  })
+
+  test('warn on both Channels when the whole capture fails, e.g. its window crashed', async () => {
+    const { recorder } = await setUp()
+    await recorder.toggle()
+
+    recorder.captureFailed('capture stopped (crashed)')
+
+    expect(recordingOf(recorder).warnings).toEqual([
+      expect.objectContaining({ kind: 'capture-failed', channel: 'microphone' }),
+      expect.objectContaining({
+        kind: 'capture-failed',
+        channel: 'system',
+        message: "Can't record the system audio: capture stopped (crashed)"
       })
     ])
   })
@@ -291,6 +345,20 @@ describe('when something else ends the Meeting', () => {
 
     expect(recorder.state).toEqual({ status: 'idle' })
     expect(capture.isOpen).toBe(false)
+  })
+
+  test('keeps the Meeting and warns when the capture could not be opened', async () => {
+    const { recorder, capture } = await setUp()
+    capture.failToOpen = new Error('no window')
+
+    await recorder.toggle()
+
+    expect(recordingOf(recorder).warnings.map((w) => [w.kind, w.channel])).toEqual([
+      ['capture-failed', 'microphone'],
+      ['capture-failed', 'system']
+    ])
+    await recorder.toggle()
+    expect(recorder.state).toEqual({ status: 'idle' })
   })
 
   test('tells the User when the Meeting could not start, and stays idle', async () => {

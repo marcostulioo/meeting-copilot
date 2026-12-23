@@ -37,9 +37,11 @@ export interface RecorderOptions {
   clock?: Clock
   /** Called once when a warning that is not soft is raised, e.g. to show a notification. */
   notify?: (warning: Warning) => void
-  /** How long neither Channel may deliver a frame before the "no audio" warning. */
-  noAudioAfterMs?: number
 }
+
+const CHANNELS: Channel[] = ['microphone', 'system']
+/** How long neither Channel may deliver a frame before the Channel silent warning for both. */
+const ALL_SILENT_AFTER_MS = 5_000
 
 /** How often subscribers hear from a recording Meeting, so its elapsed time stays current. */
 const TICK_MS = 1_000
@@ -52,6 +54,8 @@ export interface Recorder {
   appendFrame(channel: Channel, samples: Int16Array): void
   /** What the capture renderer found while opening a Channel; ignored unless recording. */
   reportCapture(report: CaptureReport): void
+  /** The whole capture stopped (e.g. its window crashed): warns on both Channels. */
+  captureFailed(message: string): void
   subscribe(listener: (state: RecorderState) => void): () => void
   dispose(): void
 }
@@ -65,12 +69,14 @@ export function createRecorder({
   engine,
   capture,
   clock = systemClock,
-  notify = () => {},
-  noAudioAfterMs = 5_000
+  notify = () => {}
 }: RecorderOptions): Recorder {
   let state: RecorderState = { status: 'idle' }
-  /** Since when the recording waits for a frame: its start, a Channel opening or the last frame. */
-  let awaitingAudioSince = 0
+  /**
+   * Since when the Meeting waits for a frame: a Channel opening or the last frame. Undefined
+   * until a Channel opens; until then a slow Channel is the capture page's pending report.
+   */
+  let awaitingAudioSince: number | undefined
   let stopTicking = (): void => {}
   const listeners = new Set<(state: RecorderState) => void>()
   const setState = (next: RecorderState): void => {
@@ -101,16 +107,27 @@ export function createRecorder({
       event.meetingId !== state.meetingId
     )
       return
-    if (event.type === 'channel-silent') raise(warningFor('channel-silent', event.channel))
+    // A Channel already known to be broken is silent for that reason; one warning is enough.
+    if (event.type === 'channel-silent' && !isBroken(event.channel)) {
+      raise(warningFor('channel-silent', event.channel))
+    }
     // The Meeting stopped or was deleted by something other than this recorder.
     const ended =
       event.type === 'meeting-deleted' ||
       (event.type === 'meeting-stage-changed' && event.stage !== 'recording')
     if (ended) {
-      endCapture()
+      // Idle first, so nothing the closing capture reports can raise a warning.
       setState({ status: 'idle' })
+      endCapture()
     }
   })
+
+  const BROKEN: WarningKind[] = ['permission-missing', 'channel-ended', 'capture-failed']
+  const isBroken = (channel: Channel): boolean => BROKEN.some((kind) => hasWarning(kind, channel))
+
+  function captureFailed(message: string): void {
+    for (const channel of CHANNELS) raise(warningFor('capture-failed', channel, message))
+  }
 
   function endCapture(): void {
     stopTicking()
@@ -125,20 +142,34 @@ export function createRecorder({
     } catch (error) {
       setState({ status: 'idle' })
       notify(
-        warningFor('recorder-failed', null, `Couldn't start the Meeting: ${errorMessage(error)}`)
+        warningFor(
+          'start-or-stop-failed',
+          null,
+          `Couldn't start the Meeting: ${errorMessage(error)}`
+        )
       )
       return
     }
-    awaitingAudioSince = clock.now()
-    setState({ status: 'recording', meetingId: meeting.id, startedAt: awaitingAudioSince, warnings: [] })
+    awaitingAudioSince = undefined
+    setState({ status: 'recording', meetingId: meeting.id, startedAt: clock.now(), warnings: [] })
     stopTicking = clock.every(TICK_MS, tick)
-    capture.open()
+    try {
+      capture.open()
+    } catch (error) {
+      // The Meeting goes on (the User can still stop it); the warning says why it is silent.
+      captureFailed(errorMessage(error))
+    }
   }
 
   // Both Channels going quiet at once advances no audio time, so the engine can't see it.
   function tick(): void {
     if (state.status !== 'recording') return
-    if (clock.now() - awaitingAudioSince >= noAudioAfterMs) raise(warningFor('no-audio', null))
+    if (
+      awaitingAudioSince !== undefined &&
+      clock.now() - awaitingAudioSince >= ALL_SILENT_AFTER_MS
+    ) {
+      raise(warningFor('all-channels-silent', null))
+    }
     setState({ ...state })
   }
 
@@ -149,7 +180,11 @@ export function createRecorder({
       await engine.stopMeeting(meetingId)
     } catch (error) {
       notify(
-        warningFor('recorder-failed', null, `Couldn't stop the Meeting: ${errorMessage(error)}`)
+        warningFor(
+          'start-or-stop-failed',
+          null,
+          `Couldn't stop the Meeting: ${errorMessage(error)}`
+        )
       )
     }
     setState({ status: 'idle' })
@@ -167,7 +202,7 @@ export function createRecorder({
       if (state.status !== 'recording') return
       engine.appendAudio(state.meetingId, channel, samples)
       awaitingAudioSince = clock.now()
-      clear('no-audio', null)
+      clear('all-channels-silent', null)
       if (samples.some((sample) => sample !== 0)) clear('channel-silent', channel)
     },
     reportCapture(report) {
@@ -176,12 +211,12 @@ export function createRecorder({
       clear('permission-pending', channel)
       // A Channel that just opened gets the full wait to deliver its first frames.
       if (report.type === 'opened') awaitingAudioSince = clock.now()
-      if (report.type === 'denied' || report.type === 'ended') {
-        raise(warningFor('permission-missing', channel))
-      } else if (report.type === 'failed') {
+      if (report.type === 'denied') raise(warningFor('permission-missing', channel))
+      else if (report.type === 'ended') raise(warningFor('channel-ended', channel))
+      else if (report.type === 'failed')
         raise(warningFor('capture-failed', channel, report.message))
-      }
     },
+    captureFailed,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

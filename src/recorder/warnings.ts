@@ -1,29 +1,37 @@
 import type { Channel } from '../engine/types'
 
-/** Why a recording may not be capturing what the User expects. */
+/** Why a Meeting being recorded may not be capturing what the User expects. */
 export type WarningKind =
   /** getUserMedia/getDisplayMedia is waiting, most likely on a macOS permission prompt. */
   | 'permission-pending'
-  /** macOS refused the Channel, or its track ended: a capture permission is missing. */
+  /** macOS refused the Channel: a capture permission is missing. */
   | 'permission-missing'
-  /** The Channel could not be opened for another reason. */
+  /**
+   * The Channel's track ended: how macOS reacts when System Audio Recording is not allowed, or
+   * a microphone that was unplugged.
+   */
+  | 'channel-ended'
+  /** The Channel could not be opened, or the whole capture stopped, for another reason. */
   | 'capture-failed'
   /** The engine's Channel silent warning: only zeros, or no frames, for a few seconds. */
   | 'channel-silent'
-  /** Neither Channel delivered a frame for a few seconds: the capture itself stopped. */
-  | 'no-audio'
+  /**
+   * The Channel silent warning for both Channels at once: neither delivered a frame for a few
+   * seconds, so no audio time advanced and the engine can't see it.
+   */
+  | 'all-channels-silent'
   /** Starting or stopping the Meeting failed. */
-  | 'recorder-failed'
+  | 'start-or-stop-failed'
 
 export interface Warning {
   kind: WarningKind
-  /** The Channel it is about; null when it is about the whole recording. */
+  /** The Channel it is about; null when it is about the Meeting as a whole. */
   channel: Channel | null
   /** What the User reads, in the menu bar menu and the notification. */
   message: string
   /**
-   * A soft warning is shown in the menu only: silent system audio is normal while nobody else
-   * talks. The others also raise a notification.
+   * A soft warning is listed in the menu only, with no notification and no ⚠ in the menu bar:
+   * silent system audio is normal while nobody else talks.
    */
   soft: boolean
 }
@@ -33,32 +41,28 @@ const CHANNEL_NAME: Record<Channel, string> = {
   system: 'the system audio'
 }
 
-const PERMISSION: Record<Channel, string> = {
-  microphone: 'Microphone',
-  system: 'Screen & System Audio Recording › System Audio Recording Only'
+const SETTINGS: Record<Channel, string> = {
+  microphone: 'System Settings › Privacy & Security › Microphone',
+  system:
+    'System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only'
 }
 
-/** Builds the warning the User sees for `kind` on `channel`. */
+/** The warning the User sees about `channel` (null: the Meeting as a whole). */
 export function warningFor(kind: WarningKind, channel: Channel | null, detail?: string): Warning {
-  const name = channel ? CHANNEL_NAME[channel] : 'the recording'
-  const settings = channel ? `System Settings › Privacy & Security › ${PERMISSION[channel]}` : ''
+  const name = channel ? CHANNEL_NAME[channel] : 'the Meeting'
+  const settings = channel ? SETTINGS[channel] : ''
+  const problem = (message: string): Warning => ({ kind, channel, message, soft: false })
   switch (kind) {
     case 'permission-pending':
-      return {
-        kind,
-        channel,
-        message: `Waiting for permission to record ${name}: answer the macOS prompt`,
-        soft: false
-      }
+      return problem(`Waiting for permission to record ${name}: answer the macOS prompt`)
     case 'permission-missing':
-      return {
-        kind,
-        channel,
-        message: `Can't record ${name}: allow it in ${settings}`,
-        soft: false
-      }
+      return problem(`Can't record ${name}: allow it in ${settings}`)
+    case 'channel-ended':
+      return channel === 'microphone'
+        ? problem(`The microphone stopped: check it is connected and allowed in ${settings}`)
+        : problem(`Can't record ${name}: allow it in ${settings}`)
     case 'capture-failed':
-      return { kind, channel, message: `Can't record ${name}: ${detail}`, soft: false }
+      return problem(`Can't record ${name}: ${detail ?? 'unknown error'}`)
     case 'channel-silent':
       return channel === 'system'
         ? {
@@ -67,10 +71,10 @@ export function warningFor(kind: WarningKind, channel: Channel | null, detail?: 
             message: 'No sound from the system audio (normal while nobody else talks)',
             soft: true
           }
-        : { kind, channel, message: `No sound from ${name}: check it is not muted`, soft: false }
-    case 'no-audio':
-      return { kind, channel, message: 'No audio is arriving: the capture stopped', soft: false }
-    case 'recorder-failed':
-      return { kind, channel, message: detail ?? 'Recording failed', soft: false }
+        : problem(`No sound from ${name}: check it is not muted`)
+    case 'all-channels-silent':
+      return problem('No audio from either Channel: the capture stopped')
+    case 'start-or-stop-failed':
+      return problem(detail ?? 'Starting or stopping the Meeting failed')
   }
 }

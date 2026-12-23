@@ -4,8 +4,11 @@ import type { Clock } from '../../src/recorder/recorder'
 export class FakeCapture {
   isOpen = false
   opened = 0
+  /** When set, open throws it, as a window that fails to be created would. */
+  failToOpen: Error | undefined
 
   open(): void {
+    if (this.failToOpen) throw this.failToOpen
     this.isOpen = true
     this.opened++
   }
