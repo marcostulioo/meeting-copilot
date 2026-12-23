@@ -35,6 +35,15 @@ export const providerLabel: Record<SummaryProviderName, string> = {
 /** Shown until the Meeting gets a generated title. */
 export const UNTITLED = 'Untitled Meeting'
 
-/** The message of an error thrown by the preload API (or the error itself, as text). */
+/**
+ * What `ipcRenderer.invoke` puts before the message of an error thrown in the main process:
+ * "Error invoking remote method '<channel>': " and the error's class name, e.g. "Error: ".
+ */
+const IPC_ERROR_PREFIX = /^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/
+
+/**
+ * The message of an error thrown by the preload API (or the error itself, as text), as the engine
+ * wrote it: without the prefix Electron adds when the error crosses from the main process.
+ */
 export const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
+  (error instanceof Error ? error.message : String(error)).replace(IPC_ERROR_PREFIX, '')
