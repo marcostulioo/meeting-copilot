@@ -32,7 +32,7 @@ const endsRecording = (event: EngineEvent, meetingId: string): boolean =>
  * is produced, and a stop button. It closes itself once the Meeting stops (from here or
  * anywhere else); closing it does not stop the Meeting.
  */
-export function LiveTranscriptWindow(): React.JSX.Element {
+export function ProvisionalTranscriptWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
   const api = window.meetingCopilot
   /** undefined while loading; null when no Meeting is being recorded. */
@@ -110,7 +110,7 @@ export function LiveTranscriptWindow(): React.JSX.Element {
   return (
     <div className="live">
       <header className="live-header">
-        <h1>Live transcript</h1>
+        <h1>Provisional Transcript</h1>
         {meetingId && (
           <button
             type="button"
@@ -128,7 +128,7 @@ export function LiveTranscriptWindow(): React.JSX.Element {
       ) : (
         <div className="live-scroller" onScroll={scrolled}>
           {meetingId && shown.length === 0 && <p className="empty">Listening…</p>}
-          <ol className="live-transcript" aria-label="Provisional Transcript">
+          <ol className="live-segments" aria-label="Provisional Transcript">
             {shown.map((segment, index) => (
               <li
                 key={segment.id}
@@ -144,7 +144,7 @@ export function LiveTranscriptWindow(): React.JSX.Element {
         </div>
       )}
       <footer className="live-footer">
-        Provisional: the Final Transcript replaces it once the Meeting stops.
+        The Final Transcript replaces it once the Meeting stops.
       </footer>
     </div>
   )

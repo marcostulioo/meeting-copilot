@@ -322,7 +322,7 @@ describe('capture reports', () => {
   })
 })
 
-describe('stopping a given Meeting (the live transcript window’s stop button)', () => {
+describe('stopping a given Meeting (the Provisional Transcript window’s stop button)', () => {
   test('stops the Meeting it is recording as its own stop does, closing the capture', async () => {
     const { t, recorder, capture, clock, states } = await setUp()
     await recorder.toggle()

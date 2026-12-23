@@ -17,7 +17,7 @@ function updateDockIcon(): void {
   else app.dock?.hide()
 }
 
-/** Whether the history or Settings window is open (the live transcript window aside). */
+/** Whether the history or Settings window is open (the Provisional Transcript window aside). */
 export function isAppWindowOpen(): boolean {
   return [...openWindows.keys()].some((page) => page !== 'live')
 }
@@ -78,17 +78,17 @@ export function openHistoryWindow(): BrowserWindow {
 }
 
 /**
- * Opens the floating live transcript window of the Meeting being recorded, or brings it to the
+ * Opens the floating Provisional Transcript window of the Meeting being recorded, or brings it to the
  * front if it is already open. It floats above other apps (and full-screen ones) without taking
  * focus from the call, can be moved by its header, and is destroyed when closed: the Meeting
  * goes on recording. It closes itself when the Meeting stops. Opened when a live Meeting starts;
- * the menu bar's "Show live transcript" reopens it with this function.
+ * the menu bar's "Show Provisional Transcript" reopens it with this function.
  */
-export function showLiveTranscriptWindow(): BrowserWindow {
+export function showProvisionalTranscriptWindow(): BrowserWindow {
   return openWindow(
     'live',
     {
-      title: 'Live transcript',
+      title: 'Provisional Transcript',
       width: 380,
       height: 300,
       minWidth: 280,

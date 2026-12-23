@@ -690,7 +690,7 @@ h3 {
   cursor: pointer;
 }
 
-/* Floating live transcript window. */
+/* Floating Provisional Transcript window. */
 .live {
   display: flex;
   flex-direction: column;
@@ -741,7 +741,7 @@ h3 {
   padding: 8px 12px;
 }
 
-.live-transcript {
+.live-segments {
   list-style: none;
   margin: 0;
   padding: 0;

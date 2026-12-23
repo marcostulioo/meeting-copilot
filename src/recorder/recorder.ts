@@ -51,7 +51,7 @@ export interface Recorder {
   /** Starts a Meeting when idle, stops it when recording; ignored while starting or stopping. */
   toggle(): Promise<void>
   /**
-   * Stops this Meeting, e.g. from the live transcript window's stop button: as `toggle` would
+   * Stops this Meeting, e.g. from the Provisional Transcript window's stop button: as `toggle` would
    * when it is the one recording (capture closed first, then the engine), so the menu bar
    * follows; nothing when it is already stopping it; otherwise the engine is asked directly
    * and its refusal is thrown. Never starts one.

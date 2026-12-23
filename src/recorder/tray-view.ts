@@ -3,7 +3,7 @@ import type { RecorderState } from './recorder'
 /** What a menu item does; the main process maps each to a call. */
 export type TrayAction =
   | 'toggle'
-  | 'show-live-transcript'
+  | 'show-provisional-transcript'
   | 'open-history'
   | 'open-settings'
   | 'quit'
@@ -127,8 +127,8 @@ export function trayView(state: RecorderState, { now, shortcut }: TrayContext): 
           // Reopens the floating window after the User closed it.
           {
             type: 'action',
-            label: 'Show Live Transcript',
-            action: 'show-live-transcript',
+            label: 'Show Provisional Transcript',
+            action: 'show-provisional-transcript',
             enabled: true
           },
           ...shortcutProblem,

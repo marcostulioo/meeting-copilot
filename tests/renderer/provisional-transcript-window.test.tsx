@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Segment } from '../../src/engine/types'
-import { LiveTranscriptWindow } from '../../src/renderer/src/LiveTranscriptWindow'
+import { ProvisionalTranscriptWindow } from '../../src/renderer/src/ProvisionalTranscriptWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
 
 let api: FakeMeetingCopilotApi
@@ -34,7 +34,7 @@ const shownSegments = (): string[] =>
     .queryAllByRole('listitem')
     .map((item) => item.textContent ?? '')
 
-describe('the live transcript window', () => {
+describe('the Provisional Transcript window', () => {
   test('shows what was said so far in the Meeting being recorded, each Segment by Speaker', async () => {
     const meeting = recording()
     api.provisionalTranscripts.set(meeting.id, [
@@ -42,7 +42,7 @@ describe('the live transcript window', () => {
       segment(2, 'Others', 65_000, 'Bom dia!')
     ])
 
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     expect(await screen.findByText('Bom dia, pessoal.')).toBeInTheDocument()
     expect(shownSegments()).toEqual(['Me0:00Bom dia, pessoal.', 'Others1:05Bom dia!'])
@@ -56,7 +56,7 @@ describe('the live transcript window', () => {
       segment(3, 'Others', 0, 'Alô?')
     ])
 
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     await screen.findByText('Olá!')
     expect(shownSegments()).toEqual(['Others0:00Alô?', 'Me0:01Olá!', 'Others0:01Oi!'])
@@ -64,7 +64,7 @@ describe('the live transcript window', () => {
 
   test('says it is listening until the first words are transcribed', async () => {
     recording()
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     expect(await screen.findByText('Listening…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop Meeting' })).toBeEnabled()
@@ -72,7 +72,7 @@ describe('the live transcript window', () => {
 
   test('adds Segments as the engine transcribes them, and replaces one it announces again', async () => {
     const meeting = recording()
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     await screen.findByText('Listening…')
 
     act(() =>
@@ -104,7 +104,7 @@ describe('the live transcript window', () => {
 
   test('ignores Segments of another Meeting', async () => {
     recording()
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     await screen.findByText('Listening…')
 
     act(() =>
@@ -121,7 +121,7 @@ describe('the live transcript window', () => {
   test('keeps the latest Segment in view, unless the User scrolled up to read', async () => {
     const meeting = recording()
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     await screen.findByText('Listening…')
 
     act(() =>
@@ -167,7 +167,7 @@ describe('the live transcript window', () => {
 
   test('stops the Meeting, and closes once the engine says it stopped', async () => {
     const meeting = recording()
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Stop Meeting' }))
 
@@ -179,7 +179,7 @@ describe('the live transcript window', () => {
   test('shows why the Meeting could not be stopped, and lets the User try again', async () => {
     recording()
     api.stopWillThrow(new Error('No Meeting is recording'))
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Stop Meeting' }))
 
@@ -190,7 +190,7 @@ describe('the live transcript window', () => {
 
   test('closes when the Meeting stops or is deleted elsewhere (e.g. from the menu bar)', async () => {
     const meeting = recording()
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     await screen.findByText('Listening…')
 
     act(() => api.emit({ type: 'meeting-stage-changed', meetingId: 'other', stage: 'ready' }))
@@ -207,14 +207,14 @@ describe('the live transcript window', () => {
 
   test('says so when no Meeting is being recorded', async () => {
     api.save(aMeeting({ stage: 'ready' }))
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
 
     expect(await screen.findByText('No Meeting is being recorded.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Stop Meeting' })).not.toBeInTheDocument()
   })
 
   test('picks up a Meeting that starts while it is open', async () => {
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     await screen.findByText('No Meeting is being recorded.')
 
     const meeting = recording()
@@ -234,7 +234,7 @@ describe('the live transcript window', () => {
   test('keeps Segments announced while it was still looking up the Meeting', async () => {
     const meeting = recording()
     api.provisionalTranscripts.set(meeting.id, [segment(1, 'Me', 0, 'O pipeline')])
-    render(<LiveTranscriptWindow />)
+    render(<ProvisionalTranscriptWindow />)
     // Announced before the window read the transcript so far, which already has the joined word.
     act(() =>
       api.emit({
@@ -250,7 +250,7 @@ describe('the live transcript window', () => {
 
   test('stops listening to the engine when it goes away', async () => {
     recording()
-    const { unmount } = render(<LiveTranscriptWindow />)
+    const { unmount } = render(<ProvisionalTranscriptWindow />)
     await screen.findByText('Listening…')
 
     unmount()
