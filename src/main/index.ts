@@ -2,21 +2,31 @@ import { app, BrowserWindow } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
+import { opensHistoryAtLaunch } from '../recorder/launch'
+import type { Recorder } from '../recorder/recorder'
 import models from '../shared/models.json'
 import { startDiarizationUtilityProcess } from './diarization-process'
 import { registerIpc } from './ipc'
+import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
 import { openHistoryWindow } from './windows'
 
 // Running from source, read optional overrides from .env (see .env.example).
 if (!app.isPackaged && existsSync('.env')) process.loadEnvFile('.env')
 
+// userData is "~/Library/Application Support/Meeting Copilot", from productName.
+const modelsDir = join(app.getPath('userData'), 'models')
+// Development: another data folder (database, audio, single-instance lock) with the same
+// models, e.g. so the scripted capture check runs beside your own copy of the app.
+if (process.env.MEETING_COPILOT_DATA_DIR) {
+  app.setPath('userData', process.env.MEETING_COPILOT_DATA_DIR)
+}
+
 let engine: MeetingEngine | undefined
+let recorder: Recorder | undefined
 
 function startEngine(): MeetingEngine {
-  // userData is "~/Library/Application Support/Meeting Copilot", from productName.
   const dataDir = app.getPath('userData')
-  const modelsDir = join(dataDir, 'models')
   return createMeetingEngine({
     dataDir,
     transcription: {
@@ -41,27 +51,32 @@ function startEngine(): MeetingEngine {
 if (!app.requestSingleInstanceLock()) app.quit()
 else app.on('second-instance', () => openHistoryWindow())
 
+// Idle, the app lives in the menu bar only (see windows.ts for when the dock icon shows).
+app.dock?.hide()
+
 void app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return
   engine = startEngine()
   registerIpc(engine)
-  openHistoryWindow()
+  recorder = startMenuBar(engine)
+  if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
 
-  // macOS: clicking the dock icon with no window open reopens the history window.
+  // macOS: opening the app again (Finder, Spotlight) with no window open shows the history window.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) openHistoryWindow()
+    if (BrowserWindow.getAllWindows().every((window) => !window.isVisible())) openHistoryWindow()
   })
 })
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+// Closing the last window leaves the app running in the menu bar.
+app.on('window-all-closed', () => {})
 
 // Stop whisper-server and close the database before quitting.
 let engineClosed = false
 app.on('will-quit', (event) => {
   if (!engine || engineClosed) return
   event.preventDefault()
+  // A Meeting still recording keeps its audio; the next launch offers to finish it.
+  recorder?.dispose()
   void engine.close().finally(() => {
     engineClosed = true
     app.quit()

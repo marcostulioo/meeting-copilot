@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
           plugins: [react()],
           test: {
             name: 'renderer',
-            include: ['tests/renderer/**/*.test.tsx'],
+            include: ['tests/renderer/**/*.test.{ts,tsx}'],
             environment: 'jsdom',
             setupFiles: ['tests/renderer/setup.ts']
           }
@@ -69,6 +69,9 @@ export default defineConfig(({ mode }) => {
           // coverage tool's reach, and is exercised by the engine tests through that process.
           'src/engine/diarization-worker.ts',
           'src/renderer/src/main.tsx',
+          // Entry and AudioWorklet glue of the capture window, over the tested capture modules.
+          'src/renderer/src/capture/main.ts',
+          'src/renderer/src/capture/pcm-worklet.ts',
           '**/*.d.ts'
         ],
         reporter: ['text', 'html'],

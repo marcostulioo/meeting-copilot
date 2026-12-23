@@ -1,0 +1,67 @@
+import { app, globalShortcut, Notification, systemPreferences } from 'electron'
+import type { MeetingEngine } from '../engine'
+import { createRecorder, type Recorder } from '../recorder/recorder'
+import { trayView, type TrayAction } from '../recorder/tray-view'
+import { captureWindow } from './capture-window'
+import { createTray } from './tray'
+import { openHistoryWindow, openSettingsWindow } from './windows'
+
+/** Starts and stops a Meeting from anywhere. Making it configurable is ticket 11. */
+const SHORTCUT = 'Alt+Command+R'
+
+/**
+ * The menu bar: the tray icon and its menu, the global shortcut and the notifications, all
+ * wired to one recorder. Thin glue: the recorder and the tray view hold the decisions.
+ */
+export function startMenuBar(engine: MeetingEngine): Recorder {
+  const recorder = createRecorder({
+    engine,
+    capture: captureWindow({
+      onFrame: (channel, samples) => recorder.appendFrame(channel, samples),
+      onReport: (report) => {
+        console.info(`[capture] ${report.channel} ${report.type}`)
+        recorder.reportCapture(report)
+      }
+    }),
+    notify: (warning) => {
+      console.warn(`[recorder] ${warning.message}`)
+      if (Notification.isSupported()) {
+        new Notification({ title: 'Meeting Copilot', body: warning.message }).show()
+      }
+    }
+  })
+
+  const toggle = (): void => void recorder.toggle()
+  const actions: Record<TrayAction, () => void> = {
+    toggle,
+    'open-history': () => void openHistoryWindow(),
+    'open-settings': () => void openSettingsWindow(),
+    quit: () => app.quit()
+  }
+  const tray = createTray((action) => actions[action]())
+  const shortcut = { accelerator: SHORTCUT, registered: globalShortcut.register(SHORTCUT, toggle) }
+  if (!shortcut.registered) console.warn(`[menu bar] ${SHORTCUT} is in use by another app`)
+
+  const render = (): void => tray.show(trayView(recorder.state, { now: Date.now(), shortcut }))
+  let lastStatus = recorder.state.status
+  recorder.subscribe((state) => {
+    if (state.status !== lastStatus) {
+      lastStatus = state.status
+      console.info(`[recorder] ${state.status}${'meetingId' in state ? ` ${state.meetingId}` : ''}`)
+      if (state.status === 'starting') {
+        // There is no API for System Audio Recording's status; the capture reports it.
+        const microphone = systemPreferences.getMediaAccessStatus('microphone')
+        console.info(`[capture] microphone access: ${microphone}`)
+      }
+    }
+    render()
+  })
+  render()
+
+  // Running from source, `kill -USR2 <pid>` toggles recording: the scripted manual capture
+  // check (scripts/check-capture.sh) uses it, since nothing else can press the shortcut.
+  if (!app.isPackaged) process.on('SIGUSR2', toggle)
+
+  app.on('will-quit', () => globalShortcut.unregisterAll())
+  return recorder
+}

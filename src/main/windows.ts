@@ -1,10 +1,20 @@
-import { BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
 type Page = 'history' | 'settings'
 
 const openWindows = new Map<Page, BrowserWindow>()
+
+/**
+ * The dock icon shows only while a window is open. Idle, the app lives in the menu bar alone;
+ * with a window open the dock icon (and so Cmd-Tab and Mission Control) is how the User gets
+ * back to it, as any window they opened expects.
+ */
+function updateDockIcon(): void {
+  if (openWindows.size > 0) void app.dock?.show()
+  else app.dock?.hide()
+}
 
 /**
  * Opens the window for `page`, or focuses it if it is already open. Windows are destroyed when
@@ -27,9 +37,13 @@ function openWindow(page: Page, options: Electron.BrowserWindowConstructorOption
     }
   })
   openWindows.set(page, window)
+  updateDockIcon()
 
   window.once('ready-to-show', () => window.show())
-  window.on('closed', () => openWindows.delete(page))
+  window.on('closed', () => {
+    openWindows.delete(page)
+    updateDockIcon()
+  })
   window.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }

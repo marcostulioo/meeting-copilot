@@ -18,9 +18,28 @@ export default defineConfig({
       }
     }
   },
-  preload: {},
+  preload: {
+    build: {
+      rollupOptions: {
+        // The capture window has its own preload: it only forwards capture ports and reports.
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          capture: resolve(__dirname, 'src/preload/capture.ts')
+        }
+      }
+    }
+  },
   renderer: {
     plugins: [react()],
-    server: usePolling ? { watch: { usePolling: true, interval: 300 } } : {}
+    server: usePolling ? { watch: { usePolling: true, interval: 300 } } : {},
+    build: {
+      rollupOptions: {
+        // capture.html is the hidden capture window, created only while a Meeting records.
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          capture: resolve(__dirname, 'src/renderer/capture.html')
+        }
+      }
+    }
   }
 })
