@@ -130,7 +130,7 @@ export function HistoryWindow(): React.JSX.Element {
   /** Shows a Meeting, scrolled to where a search hit matched (the top for a title or none). */
   function open(meetingId: string, match: SearchMatch | null): void {
     setSelectedId(meetingId)
-    setHighlight(highlightFor(match))
+    setHighlight(match && { ...match })
   }
 
   return (
@@ -201,18 +201,6 @@ export function HistoryWindow(): React.JSX.Element {
       </main>
     </div>
   )
-}
-
-/** Where the Meeting a hit opens scrolls to; a new object every time, so a repeat click scrolls again. */
-function highlightFor(match: SearchMatch | null): Highlight | null {
-  switch (match?.source) {
-    case 'segment':
-      return { place: 'segment', segmentId: match.segmentId }
-    case 'user-notes':
-      return { place: 'user-notes' }
-    default:
-      return null
-  }
 }
 
 /** Where a hit matched, as the result says it. */

@@ -172,6 +172,10 @@ describe('searching Meetings', () => {
 
     await screen.findByRole('heading', { name: 'Sprint planning' })
     expect(scrolled).toEqual([screen.getByRole('region', { name: 'User Notes' })])
+
+    // Clicking the same hit again, after scrolling away, scrolls back.
+    await userEvent.click(screen.getByRole('button', { name: /in the User Notes/ }))
+    expect(scrolled).toHaveLength(2)
     expect(
       screen.getByText('Precisamos fechar o orçamento do trimestre.').closest('li')
     ).not.toHaveAttribute('aria-current')

@@ -4,6 +4,7 @@ import type {
   CopyablePart,
   Meeting,
   MeetingDetail,
+  SearchMatch,
   Segment,
   Speaker,
   Summary,
@@ -21,10 +22,10 @@ import {
 import { UserNotesField } from './UserNotesField'
 
 /**
- * A request to scroll to where a search hit matched: a Segment (highlighted) or the User Notes.
- * A new object on every click, so repeats scroll again.
+ * A request to scroll to where a search hit matched: its Segment (highlighted) or the User Notes;
+ * a title hit scrolls nowhere. A new object on every click, so repeats scroll again.
  */
-export type Highlight = { place: 'segment'; segmentId: number } | { place: 'user-notes' }
+export type Highlight = SearchMatch
 
 export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element {
   return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
@@ -47,10 +48,10 @@ export function MeetingView({
   const api = window.meetingCopilot
   const searchHit = useRef<HTMLLIElement>(null)
   const userNotes = useRef<HTMLElement>(null)
-  const highlightedSegmentId = highlight?.place === 'segment' ? highlight.segmentId : null
+  const highlightedSegmentId = highlight?.source === 'segment' ? highlight.segmentId : null
 
   useEffect(() => {
-    const target = highlight?.place === 'user-notes' ? userNotes : searchHit
+    const target = highlight?.source === 'user-notes' ? userNotes : searchHit
     target.current?.scrollIntoView({ block: 'center' })
   }, [highlight, meeting.id])
 
