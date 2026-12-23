@@ -13,6 +13,9 @@ import { openHistoryWindow, openSettingsWindow, showProvisionalTranscriptWindow 
  * wired to one recorder. Thin glue: the recorder, the global shortcut and the tray view hold
  * the decisions.
  */
+/** Notifications whose click does something, kept from garbage collection until dealt with. */
+const shownNotifications = new Set<Notification>()
+
 export function startMenuBar(engine: MeetingEngine): {
   recorder: Recorder
   shortcut: GlobalShortcut
@@ -31,8 +34,16 @@ export function startMenuBar(engine: MeetingEngine): {
       console.warn(`[recorder] ${warning.message}`)
       if (Notification.isSupported()) {
         const notification = new Notification({ title: 'Meeting Copilot', body: warning.message })
-        // Settings explains how to allow the permission, with a link to its System Settings pane.
-        if (needsPermission(warning)) notification.on('click', () => void openSettingsWindow())
+        if (needsPermission(warning)) {
+          // Held until it is dealt with: a collected Notification never reports the click.
+          shownNotifications.add(notification)
+          const forget = (): void => void shownNotifications.delete(notification)
+          notification.on('click', () => {
+            forget()
+            openSettingsWindow()
+          })
+          notification.on('close', forget)
+        }
         notification.show()
       }
     }
