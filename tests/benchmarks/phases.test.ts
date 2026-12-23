@@ -129,4 +129,30 @@ describe('runPhases', () => {
     )
     expect(result.error).toBe('idle: ps failed')
   })
+
+  it('runs on the real clock by default', async () => {
+    const result = await runPhases(
+      [{ name: 'idle', run: () => new Promise((resolve) => setTimeout(resolve, 30)) }],
+      { intervalMs: 10, sample: async () => [process(1)] }
+    )
+    expect(result.error).toBeUndefined()
+    expect(result.samples.length).toBeGreaterThan(1)
+    expect(result.phases[0].endedAtMs).toBeGreaterThanOrEqual(25)
+  })
+
+  it('reports a phase that throws something other than an Error', async () => {
+    const time = virtualTime()
+    const result = await time.drive(
+      runPhases(
+        [
+          {
+            name: 'idle',
+            run: () => Promise.reject('afplay missing')
+          }
+        ],
+        { intervalMs: 1_000, now: time.now, sleep: time.sleep, sample: async () => [process(1)] }
+      )
+    )
+    expect(result.error).toBe('idle: afplay missing')
+  })
 })

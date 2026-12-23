@@ -277,7 +277,10 @@ test('memory benchmark', async () => {
     writeFileSync(join(RESULTS, 'memory.json'), JSON.stringify(report, null, 2) + '\n')
     const markdown = renderMemoryMarkdown(report)
     writeFileSync(join(RESULTS, 'memory.md'), markdown)
-    console.info(markdown)
+    // Every sample, for digging into a phase; too big and noisy to commit.
+    const samplesFile = join(DATA_DIR, 'samples.json')
+    writeFileSync(samplesFile, JSON.stringify(result.samples))
+    console.info(`${markdown}\nEvery sample: ${samplesFile}`)
     expect(result.error).toBeUndefined()
   } finally {
     quit()
