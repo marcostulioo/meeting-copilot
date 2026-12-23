@@ -7,6 +7,7 @@ import type {
   MeetingSource,
   MeetingStage,
   SearchHit,
+  SearchMatch,
   Segment,
   Speaker,
   Summary
@@ -197,7 +198,7 @@ interface HitRow {
   title: string | null
   created_at: string
   /** Where it matched: a field of meeting_text_fts or a Segment. */
-  field: 'title' | 'user-notes' | 'segment'
+  field: SearchMatch['source']
   /** null unless it matched a Segment. */
   segment_id: number | null
   start_ms: number | null
