@@ -10,12 +10,6 @@ import type {
   SummaryItem
 } from './types'
 
-/**
- * What the export reads from a Meeting. User Notes are optional so the export already renders
- * them once Meetings carry them; nothing is written for a Meeting without notes.
- */
-export type ExportableMeeting = MeetingDetail & { userNotes?: string | null }
-
 /** Shown for a Meeting that has no generated or edited title yet. */
 export const UNTITLED_MEETING = 'Untitled Meeting'
 
@@ -144,10 +138,10 @@ function transcriptLines(transcript: Segment[]): string[] {
  * The whole Meeting as Markdown: title, date, duration and Speakers, then the Summary,
  * User Notes and Final Transcript. Sections with nothing to show are left out.
  */
-export function renderMeetingMarkdown(meeting: ExportableMeeting): MeetingMarkdown {
+export function renderMeetingMarkdown(meeting: MeetingDetail): MeetingMarkdown {
   const { date, time } = localDateTime(meeting.createdAt)
   const speakers = speakersOf(meeting.finalTranscript)
-  const notes = meeting.userNotes?.trim()
+  const notes = meeting.userNotes.trim()
   const lines = [
     `# ${titleOf(meeting)}`,
     '',

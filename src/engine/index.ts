@@ -12,6 +12,5 @@ export type {
 } from './meeting-engine'
 export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
 export { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
-export type { ExportableMeeting } from './markdown-export'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export type * from './types'

@@ -164,7 +164,8 @@ export interface MeetingEngine {
   listMeetings(): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
   /**
-   * Full-text search over Meeting titles and Final Transcript Segments, best matches first.
+   * Full-text search over Meeting titles, User Notes and Final Transcript Segments, best
+   * matches first (titles, then User Notes, then Segments).
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
   searchMeetings(query: string): SearchHit[]
@@ -181,6 +182,13 @@ export interface MeetingEngine {
    * a call); "Me" cannot. Throws for an unknown Meeting or a label it does not have.
    */
   renameSpeaker(meetingId: string, label: string, name: string): void
+  /**
+   * Replaces the Meeting's User Notes, kept as typed (blank forgets them), at any stage: while
+   * it is recording, interrupted or ready. Saved at once, so they survive a crash; search finds
+   * them, the export includes them and the next Summary reads them as context (regenerate the
+   * Summary to apply them to an existing one). Throws for an unknown Meeting.
+   */
+  setUserNotes(meetingId: string, notes: string): void
   /**
    * Deletes the Meeting and everything produced from it: Final Transcript, Summary, search
    * entries and audio files. A Meeting still being transcribed or summarized is dropped when
@@ -417,7 +425,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         ...meeting,
         finalTranscript: store.getFinalTranscript(id),
         speakers: speakersOf(id),
-        summary: store.getSummary(id)
+        summary: store.getSummary(id),
+        userNotes: store.getUserNotes(id)
       }
     )
   }
@@ -444,9 +453,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   async function summarize(meetingId: string): Promise<void> {
     moveToStage(meetingId, 'summarizing')
     try {
-      const segments = store.getFinalTranscript(meetingId)
+      const input = {
+        segments: store.getFinalTranscript(meetingId),
+        userNotes: store.getUserNotes(meetingId)
+      }
       const summaryProvider = new ChatCompletionsSummaryProvider(await currentSummaryConfig())
-      const result = await summaryProvider.summarize(segments, closing.signal)
+      const result = await summaryProvider.summarize(input, closing.signal)
       if (isDeleted(meetingId)) return
       store.saveSummary(
         meetingId,
@@ -921,6 +933,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       }
       const trimmed = name.trim()
       store.setSpeakerName(meetingId, label, trimmed === '' || trimmed === label ? null : trimmed)
+    },
+
+    setUserNotes(meetingId, notes) {
+      assertOpen()
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      store.setUserNotes(meetingId, notes.trim() === '' ? '' : notes)
     },
 
     async deleteMeeting(id) {

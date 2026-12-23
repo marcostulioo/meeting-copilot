@@ -130,6 +130,11 @@ export interface MeetingDetail extends Meeting {
   /** The voices told apart in the Meeting (never "Me" or "Others"), in order of first appearance. */
   speakers: Speaker[]
   summary: Summary | null
+  /**
+   * What the User typed about the Meeting, during or after it (empty when nothing). Sent with
+   * the Final Transcript as context for the Summary, never as its evidence.
+   */
+  userNotes: string
 }
 
 /** A piece of a search excerpt; `matched` pieces are the words that matched the query. */
@@ -138,9 +143,10 @@ export interface ExcerptPart {
   matched: boolean
 }
 
-/** Where a search hit matched: the Meeting's title or one of its Final Transcript Segments. */
+/** Where a search hit matched: the Meeting's title, its User Notes or one of its Final Transcript Segments. */
 export type SearchMatch =
   | { source: 'title' }
+  | { source: 'user-notes' }
   | { source: 'segment'; segmentId: number; startMs: number }
 
 export interface SearchHit {

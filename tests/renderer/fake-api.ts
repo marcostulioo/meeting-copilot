@@ -100,7 +100,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   importWillReturn(result: Partial<ImportResult>): void {
     this.nextImport = async () => {
       for (const meeting of result.imported ?? []) {
-        this.save({ ...meeting, finalTranscript: [], speakers: [], summary: null })
+        this.save({ ...meeting, finalTranscript: [], speakers: [], summary: null, userNotes: '' })
       }
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
     }
@@ -192,7 +192,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async listMeetings(): Promise<Meeting[]> {
     return [...this.meetings.values()]
-      .map(({ finalTranscript: _, speakers: __, summary: ___, ...meeting }) => meeting)
+      .map(({ finalTranscript: _, speakers: __, summary: ___, userNotes: ____, ...meeting }) => meeting)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
@@ -364,6 +364,7 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     summaryFailureReason: null,
     finalTranscript: [],
     summary: null,
+    userNotes: '',
     ...overrides
   }
 }

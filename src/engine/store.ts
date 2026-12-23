@@ -51,7 +51,7 @@ const migrations: string[] = [
   // - segments_fts: Final Segments, as an external-content table (text stays in "segments";
   //   rowid = segment id, so updates and deletes touch one row).
   // - meeting_text_fts: text that belongs to the Meeting as a whole, one row per field.
-  //   Today only the title; User Notes will add field 'user-notes' with their own triggers.
+  //   The title here; User Notes add field 'user-notes' with their own triggers (ticket 06).
   `
   CREATE VIRTUAL TABLE segments_fts USING fts5(
     text,
@@ -130,6 +130,24 @@ const migrations: string[] = [
     name TEXT NOT NULL,
     PRIMARY KEY (meeting_id, label)
   );
+  `,
+  // User Notes (ticket 06): what the User typed about one Meeting, during or after it. Searchable
+  // as the 'user-notes' field of meeting_text_fts, kept in sync by triggers like the title.
+  `
+  CREATE TABLE user_notes (
+    meeting_id TEXT PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE,
+    text TEXT NOT NULL
+  );
+  CREATE TRIGGER user_notes_fts_insert AFTER INSERT ON user_notes BEGIN
+    INSERT INTO meeting_text_fts (meeting_id, field, text) VALUES (new.meeting_id, 'user-notes', new.text);
+  END;
+  CREATE TRIGGER user_notes_fts_update AFTER UPDATE OF text ON user_notes BEGIN
+    DELETE FROM meeting_text_fts WHERE meeting_id = old.meeting_id AND field = 'user-notes';
+    INSERT INTO meeting_text_fts (meeting_id, field, text) VALUES (new.meeting_id, 'user-notes', new.text);
+  END;
+  CREATE TRIGGER user_notes_fts_delete AFTER DELETE ON user_notes BEGIN
+    DELETE FROM meeting_text_fts WHERE meeting_id = old.meeting_id AND field = 'user-notes';
+  END;
   `
 ]
 
@@ -178,7 +196,9 @@ interface HitRow {
   meeting_id: string
   title: string | null
   created_at: string
-  /** null for a title match. */
+  /** Where it matched: a field of meeting_text_fts or a Segment. */
+  field: 'title' | 'user-notes' | 'segment'
+  /** null unless it matched a Segment. */
   segment_id: number | null
   start_ms: number | null
   excerpt: string
@@ -438,6 +458,28 @@ export class Store {
     }
   }
 
+  /** The Meeting's User Notes; empty when the User wrote none. */
+  getUserNotes(id: string): string {
+    const row = this.db.prepare('SELECT text FROM user_notes WHERE meeting_id = ?').get(id) as
+      | { text: string }
+      | undefined
+    return row?.text ?? ''
+  }
+
+  /** Replaces the Meeting's User Notes; empty text forgets them. */
+  setUserNotes(id: string, text: string): void {
+    if (text === '') {
+      this.db.prepare('DELETE FROM user_notes WHERE meeting_id = ?').run(id)
+    } else {
+      this.db
+        .prepare(
+          `INSERT INTO user_notes (meeting_id, text) VALUES (?, ?)
+           ON CONFLICT (meeting_id) DO UPDATE SET text = excluded.text`
+        )
+        .run(id, text)
+    }
+  }
+
   /** Sets the title the User chose; later Summaries keep it instead of the generated one. */
   setTitle(id: string, title: string): boolean {
     return (
@@ -455,8 +497,8 @@ export class Store {
   }
 
   /**
-   * Meetings whose title or Final Transcript matches the User's query. Title matches come
-   * first, then Segments, each ranked by FTS5's bm25 (best first).
+   * Meetings whose title, User Notes or Final Transcript matches the User's query. Title matches
+   * come first, then User Notes, then Segments, each ranked by FTS5's bm25 (best first).
    */
   search(query: string): SearchHit[] {
     const match = toMatchQuery(query)
@@ -464,16 +506,20 @@ export class Store {
     const rows = this.db
       .prepare(
         `SELECT * FROM (
-           SELECT m.id AS meeting_id, m.title, m.created_at, NULL AS segment_id, NULL AS start_ms,
-                  highlight(meeting_text_fts, 2, :start, :end) AS excerpt,
-                  0 AS source_order, rank AS score
+           SELECT m.id AS meeting_id, m.title, m.created_at, field, NULL AS segment_id,
+                  NULL AS start_ms,
+                  CASE field
+                    WHEN 'title' THEN highlight(meeting_text_fts, 2, :start, :end)
+                    ELSE snippet(meeting_text_fts, 2, :start, :end, '…', :tokens)
+                  END AS excerpt,
+                  CASE field WHEN 'title' THEN 0 ELSE 1 END AS source_order, rank AS score
            FROM meeting_text_fts
            JOIN meetings m ON m.id = meeting_text_fts.meeting_id
            WHERE meeting_text_fts MATCH :match
            UNION ALL
-           SELECT m.id, m.title, m.created_at, s.id, s.start_ms,
+           SELECT m.id, m.title, m.created_at, 'segment', s.id, s.start_ms,
                   snippet(segments_fts, 0, :start, :end, '…', :tokens),
-                  1, rank
+                  2, rank
            FROM segments_fts
            JOIN segments s ON s.id = segments_fts.rowid
            JOIN meetings m ON m.id = s.meeting_id
@@ -494,9 +540,9 @@ export class Store {
       meetingTitle: row.title,
       meetingCreatedAt: row.created_at,
       match:
-        row.segment_id === null
-          ? { source: 'title' }
-          : { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms! },
+        row.field === 'segment'
+          ? { source: 'segment', segmentId: row.segment_id!, startMs: row.start_ms! }
+          : { source: row.field },
       excerpt: toExcerpt(row.excerpt)
     }))
   }

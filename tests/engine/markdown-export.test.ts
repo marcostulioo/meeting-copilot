@@ -2,12 +2,11 @@ import { describe, expect, test } from 'vitest'
 import {
   renderCopyableText,
   renderMeetingMarkdown,
-  type ExportableMeeting,
+  type MeetingDetail,
   type Segment
 } from '../../src/engine'
 
-// The Markdown is a pure function of a Meeting, so these cases build Meetings by hand: Speakers
-// and User Notes are not produced by the engine yet (tickets 12 and 06).
+// The Markdown is a pure function of a Meeting, so these cases build Meetings by hand.
 
 const segment = (id: number, startMs: number, speaker: string | null, text: string): Segment => ({
   id,
@@ -18,7 +17,7 @@ const segment = (id: number, startMs: number, speaker: string | null, text: stri
   text
 })
 
-const aMeeting = (overrides: Partial<ExportableMeeting> = {}): ExportableMeeting => ({
+const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   id: 'm1',
   source: 'live',
   stage: 'ready',
@@ -31,6 +30,7 @@ const aMeeting = (overrides: Partial<ExportableMeeting> = {}): ExportableMeeting
   finalTranscript: [],
   speakers: [],
   summary: null,
+  userNotes: '',
   ...overrides
 })
 

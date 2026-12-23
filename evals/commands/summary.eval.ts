@@ -122,7 +122,7 @@ test('Summary quality, latency and cost per model', async () => {
       promptTokens: meetings.map((truth) =>
         estimateTokens(
           JSON.stringify(
-            summaryRequestBody(scriptSegments(truth), { model: pricing.model, openRouter: true })
+            summaryRequestBody({ segments: scriptSegments(truth), userNotes: '' }, { model: pricing.model, openRouter: true })
           )
         )
       ),
