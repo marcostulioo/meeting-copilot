@@ -1,8 +1,9 @@
 // npm run eval:generate-meetings
 //
-// Voices every script in evals/datasets/synthetic-meetings/scripts/ with macOS `say` (one
-// voice per speaker) and writes, next to the scripts folder, the meeting's audio
-// (<id>.m4a) and its ground truth (<id>.ground-truth.json) with each turn's time range.
+// Voices every script in evals/datasets/synthetic-meetings/scripts/ and
+// evals/datasets/vocabulary-meetings/scripts/ with macOS `say` (one voice per speaker) and
+// writes, next to each scripts folder, the meeting's audio (<id>.m4a) and its ground truth
+// (<id>.ground-truth.json) with each turn's time range.
 // A meeting's committed audio is kept unless its turns (text, voice, rate, timing) changed.
 import { existsSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -18,7 +19,7 @@ import {
   type MeetingScript
 } from '../lib/ground-truth'
 import { resolveVoice } from '../lib/voices'
-import { macOSVersion, run, SYNTHETIC_MEETINGS_DIR } from './environment'
+import { macOSVersion, run, SYNTHETIC_MEETINGS_DIR, VOCABULARY_MEETINGS_DIR } from './environment'
 
 const SAMPLE_RATE = 16_000
 const VOICE_LOCALE = 'pt_BR'
@@ -61,9 +62,12 @@ async function voiceTurn(
  * m4a container stores its creation time, so re-encoding would churn the committed audio
  * even when nothing a listener (or Whisper) could notice changed.
  */
-async function sameAudioAsCommitted(truth: MeetingGroundTruth): Promise<boolean> {
-  const audioPath = join(SYNTHETIC_MEETINGS_DIR, truth.audio)
-  const truthPath = join(SYNTHETIC_MEETINGS_DIR, `${truth.id}.ground-truth.json`)
+async function sameAudioAsCommitted(
+  truth: MeetingGroundTruth,
+  datasetDir: string
+): Promise<boolean> {
+  const audioPath = join(datasetDir, truth.audio)
+  const truthPath = join(datasetDir, `${truth.id}.ground-truth.json`)
   if (!existsSync(audioPath) || !existsSync(truthPath)) return false
   let committed: MeetingGroundTruth
   try {
@@ -78,6 +82,7 @@ async function sameAudioAsCommitted(truth: MeetingGroundTruth): Promise<boolean>
 
 async function generate(
   script: MeetingScript,
+  datasetDir: string,
   sayListing: string,
   os: string,
   workDir: string
@@ -105,7 +110,7 @@ async function generate(
     durationMs: Math.round((samples.length * 1000) / SAMPLE_RATE),
     generatedWith: { generator: 'macOS say', os, voices }
   })
-  if (!(await sameAudioAsCommitted(truth))) {
+  if (!(await sameAudioAsCommitted(truth, datasetDir))) {
     await run('afconvert', [
       '-f',
       'm4af',
@@ -114,11 +119,11 @@ async function generate(
       '-b',
       String(AAC_BITRATE),
       meetingWav,
-      join(SYNTHETIC_MEETINGS_DIR, audio)
+      join(datasetDir, audio)
     ])
   }
   await writeFile(
-    join(SYNTHETIC_MEETINGS_DIR, `${script.id}.ground-truth.json`),
+    join(datasetDir, `${script.id}.ground-truth.json`),
     `${JSON.stringify(truth, null, 2)}\n`
   )
   console.log(
@@ -126,10 +131,10 @@ async function generate(
   )
 }
 
-test('generate the synthetic meetings', async () => {
-  const scriptsDir = join(SYNTHETIC_MEETINGS_DIR, 'scripts')
+async function readScripts(datasetDir: string): Promise<MeetingScript[]> {
+  const scriptsDir = join(datasetDir, 'scripts')
   const files = (await readdir(scriptsDir)).filter((f) => f.endsWith('.json')).sort()
-  const scripts = await Promise.all(
+  return Promise.all(
     files.map(async (file) => {
       const script = parseMeetingScript(JSON.parse(await readFile(join(scriptsDir, file), 'utf8')))
       if (`${script.id}.json` !== file)
@@ -137,11 +142,18 @@ test('generate the synthetic meetings', async () => {
       return script
     })
   )
+}
+
+test('generate the synthetic meetings', async () => {
   const { stdout: sayListing } = await run('say', ['-v', '?'])
   const os = await macOSVersion()
   const workDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-eval-'))
   try {
-    for (const script of scripts) await generate(script, sayListing, os, workDir)
+    for (const datasetDir of [SYNTHETIC_MEETINGS_DIR, VOCABULARY_MEETINGS_DIR]) {
+      for (const script of await readScripts(datasetDir)) {
+        await generate(script, datasetDir, sayListing, os, workDir)
+      }
+    }
   } finally {
     await rm(workDir, { recursive: true, force: true })
   }

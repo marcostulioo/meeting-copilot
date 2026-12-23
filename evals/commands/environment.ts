@@ -11,6 +11,8 @@ export const run = promisify(execFile)
 export const EVALS_DIR = join(__dirname, '..')
 export const REPO_DIR = join(EVALS_DIR, '..')
 export const SYNTHETIC_MEETINGS_DIR = join(EVALS_DIR, 'datasets', 'synthetic-meetings')
+/** Meetings full of rare names, with the Vocabulary a User would register for each. */
+export const VOCABULARY_MEETINGS_DIR = join(EVALS_DIR, 'datasets', 'vocabulary-meetings')
 export const FLEURS_DIR = join(EVALS_DIR, 'datasets', 'fleurs-pt-br')
 export const RESULTS_DIR = join(EVALS_DIR, 'results')
 /** Where `npm run setup:models` puts the models (see scripts/setup-models.mts). */

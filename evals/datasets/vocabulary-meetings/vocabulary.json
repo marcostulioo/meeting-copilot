@@ -1,0 +1,17 @@
+{
+  "01-observability-vendors": [
+    "Thaynara",
+    "Ygor",
+    "Wesley",
+    "Kowalczyk",
+    "Szpak",
+    "Zanforlin",
+    "Nubrasil",
+    "Vexxhost",
+    "Zabbix",
+    "Grafana Tempo",
+    "Quarkus",
+    "Tekton",
+    "Kubeflow"
+  ]
+}

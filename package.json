@@ -27,6 +27,7 @@
     "eval:generate-meetings": "vitest run --config vitest.evals.config.mts evals/commands/generate-meetings.eval.ts",
     "eval:download-fleurs": "vitest run --config vitest.evals.config.mts evals/commands/download-fleurs.eval.ts",
     "eval:wer": "vitest run --config vitest.evals.config.mts evals/commands/wer.eval.ts",
+    "eval:vocabulary": "vitest run --config vitest.evals.config.mts evals/commands/vocabulary.eval.ts",
     "eval:summary": "node scripts/eval-summary.mts",
     "eval:der": "vitest run --config vitest.evals.config.mts evals/commands/der.eval.ts"
   },

@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "id": "01-observability-vendors",
+  "title": "Escolha do fornecedor de observabilidade",
+  "language": "pt-BR",
+  "audio": "01-observability-vendors.m4a",
+  "durationMs": 119528,
+  "generatedWith": {
+    "generator": "macOS say",
+    "os": "macOS 26.6.2 (25G83)",
+    "voices": {
+      "thaynara": "Luciana",
+      "wesley": "Eddy (Português (Brasil))",
+      "ygor": "Reed (Português (Brasil))"
+    }
+  },
+  "speakers": [
+    {
+      "id": "thaynara",
+      "name": "Thaynara",
+      "voice": "Luciana",
+      "rate": 180
+    },
+    {
+      "id": "wesley",
+      "name": "Wesley",
+      "voice": "Eddy",
+      "rate": 175
+    },
+    {
+      "id": "ygor",
+      "name": "Ygor",
+      "voice": "Reed",
+      "rate": 180
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "thaynara",
+      "text": "Bom dia, Wesley. Bom dia, Ygor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo.",
+      "startMs": 500,
+      "endMs": 10214
+    },
+    {
+      "speaker": "wesley",
+      "text": "Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações.",
+      "startMs": 10564,
+      "endMs": 19215
+    },
+    {
+      "speaker": "ygor",
+      "text": "O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março.",
+      "startMs": 19765,
+      "endMs": 26867
+    },
+    {
+      "speaker": "thaynara",
+      "text": "Ygor, quantos alertas do Zabbix a gente recebe por semana da Nubrasil?",
+      "startMs": 27617,
+      "endMs": 32397
+    },
+    {
+      "speaker": "ygor",
+      "text": "Uns trezentos. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada.",
+      "startMs": 32847,
+      "endMs": 40819
+    },
+    {
+      "speaker": "wesley",
+      "text": "Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz.",
+      "startMs": 41469,
+      "endMs": 48246
+    },
+    {
+      "speaker": "thaynara",
+      "text": "E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação.",
+      "startMs": 48596,
+      "endMs": 55608
+    },
+    {
+      "speaker": "wesley",
+      "text": "O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão.",
+      "startMs": 56158,
+      "endMs": 61933
+    },
+    {
+      "speaker": "ygor",
+      "text": "Então a minha proposta é: o Grafana Tempo para os serviços novos em Quarkus, e o Zabbix fica só com a Nubrasil até março.",
+      "startMs": 62683,
+      "endMs": 70712
+    },
+    {
+      "speaker": "thaynara",
+      "text": "Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste?",
+      "startMs": 71162,
+      "endMs": 77983
+    },
+    {
+      "speaker": "wesley",
+      "text": "Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vexxhost.",
+      "startMs": 78633,
+      "endMs": 84775
+    },
+    {
+      "speaker": "thaynara",
+      "text": "Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura.",
+      "startMs": 85125,
+      "endMs": 91417
+    },
+    {
+      "speaker": "ygor",
+      "text": "Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil.",
+      "startMs": 91967,
+      "endMs": 97518
+    },
+    {
+      "speaker": "thaynara",
+      "text": "Fica uma dúvida: a Vexxhost guarda os dados no Brasil? Sem isso a Nubrasil não aprova.",
+      "startMs": 98268,
+      "endMs": 104394
+    },
+    {
+      "speaker": "wesley",
+      "text": "Não sei. Vou perguntar junto com o orçamento.",
+      "startMs": 104844,
+      "endMs": 108085
+    },
+    {
+      "speaker": "thaynara",
+      "text": "Então está decidido: Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Ygor.",
+      "startMs": 108735,
+      "endMs": 118728
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Usar o Grafana Tempo para os serviços novos em Quarkus e manter o Zabbix só para a Nubrasil até março",
+      "evidenceTurns": [
+        9,
+        10,
+        16
+      ]
+    }
+  ],
+  "actionItems": [
+    {
+      "text": "Pedir à Vexxhost um orçamento com três meses de teste",
+      "owner": "wesley",
+      "dueDate": "sexta",
+      "evidenceTurns": [
+        10,
+        11
+      ]
+    },
+    {
+      "text": "Falar com o Zanforlin e com o Kowalczyk para alinhar a migração da Nubrasil",
+      "owner": "ygor",
+      "dueDate": "hoje à tarde",
+      "evidenceTurns": [
+        13
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "text": "A Vexxhost guarda os dados no Brasil?",
+      "evidenceTurns": [
+        14,
+        15
+      ]
+    }
+  ]
+}
