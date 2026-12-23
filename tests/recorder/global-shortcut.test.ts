@@ -136,4 +136,105 @@ describe('the global shortcut', () => {
 
     expect(registry.registered).toEqual([])
   })
+
+  describe('paused while the Settings window listens for a new one', () => {
+    test('pausing lets go of it, so pressing it reaches the window instead of starting a Meeting', async () => {
+      const { t, registry, shortcut, presses } = await setUp()
+
+      shortcut.pause()
+
+      expect(registry.registered).toEqual([])
+      registry.press('Alt+Command+R')
+      expect(presses()).toBe(0)
+      expect(shortcut.status).toEqual({
+        accelerator: 'Alt+Command+R',
+        label: '⌥⌘R',
+        registered: true
+      })
+      expect(t.engine.getGlobalShortcut()).toBe('Alt+Command+R')
+    })
+
+    test('resuming registers it again', async () => {
+      const { registry, shortcut, presses } = await setUp()
+      shortcut.pause()
+
+      shortcut.resume()
+
+      expect(registry.registered).toEqual(['Alt+Command+R'])
+      registry.press('Alt+Command+R')
+      expect(presses()).toBe(1)
+    })
+
+    test('the same shortcut can be chosen again while paused', async () => {
+      const { registry, shortcut, changes } = await setUp()
+      shortcut.pause()
+
+      const status = shortcut.change('Alt+Command+R')
+
+      expect(status.registered).toBe(true)
+      expect(registry.registered).toEqual(['Alt+Command+R'])
+      expect(changes).toEqual([status])
+      shortcut.resume()
+      expect(registry.registered).toEqual(['Alt+Command+R'])
+    })
+
+    test('a change while paused registers the new one, and resuming keeps only it', async () => {
+      const { t, registry, shortcut, presses } = await setUp()
+      shortcut.pause()
+
+      shortcut.change('Shift+Command+K')
+      shortcut.resume()
+
+      expect(registry.registered).toEqual(['Shift+Command+K'])
+      expect(t.engine.getGlobalShortcut()).toBe('Shift+Command+K')
+      registry.press('Shift+Command+K')
+      expect(presses()).toBe(1)
+    })
+
+    test('a refused change while paused: resuming gives back the old one', async () => {
+      const { t, registry, shortcut } = await setUp({ taken: ['Control+Alt+M'] })
+      shortcut.pause()
+
+      expect(() => shortcut.change('Control+Alt+M')).toThrow(
+        '⌃⌥M is already used by another app or by macOS. ⌥⌘R is still the shortcut.'
+      )
+      shortcut.resume()
+
+      expect(registry.registered).toEqual(['Alt+Command+R'])
+      expect(t.engine.getGlobalShortcut()).toBe('Alt+Command+R')
+    })
+
+    test('taken by another app meanwhile: resuming says it no longer works', async () => {
+      const { registry, shortcut, changes } = await setUp()
+      shortcut.pause()
+      registry.takenByOtherApps.add('Alt+Command+R')
+
+      shortcut.resume()
+
+      expect(shortcut.status.registered).toBe(false)
+      expect(changes).toEqual([shortcut.status])
+    })
+
+    test('resuming without a pause, or twice, changes nothing', async () => {
+      const { registry, shortcut, changes } = await setUp()
+
+      shortcut.resume()
+      shortcut.pause()
+      shortcut.resume()
+      shortcut.resume()
+
+      expect(registry.registered).toEqual(['Alt+Command+R'])
+      expect(changes).toEqual([])
+    })
+  })
+
+  test('a shortcut the engine cannot save is let go of, and the old one registered again', async () => {
+    const { t, registry, shortcut } = await setUp()
+    await t.engine.close()
+
+    expect(() => shortcut.change('Shift+Command+K')).toThrow()
+
+    expect(registry.registered).toEqual(['Alt+Command+R'])
+    expect(shortcut.status.accelerator).toBe('Alt+Command+R')
+  })
 })

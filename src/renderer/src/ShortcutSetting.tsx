@@ -43,8 +43,9 @@ export function acceleratorOf(event: React.KeyboardEvent): string | null {
 
 /**
  * Shows the global shortcut and changes it: after "Change shortcut", the next key pressed with
- * its modifiers is sent to the main process, which registers it before saving it. Saves on its
- * own, apart from the Settings form.
+ * its modifiers is sent to the main process, which registers it before saving it. The shortcut
+ * is paused while listening, so the current one can be pressed too. Saves on its own, apart
+ * from the Settings form.
  */
 export function ShortcutSetting(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -62,8 +63,12 @@ export function ShortcutSetting(): React.JSX.Element {
   }, [api])
 
   useEffect(() => {
-    if (listening) listener.current?.focus()
-  }, [listening])
+    if (!listening) return
+    listener.current?.focus()
+    // Registered, the current shortcut would start a Meeting instead of reaching this window.
+    void api.pauseShortcut()
+    return () => void api.resumeShortcut()
+  }, [listening, api])
 
   async function onKeyDown(event: React.KeyboardEvent): Promise<void> {
     event.preventDefault()

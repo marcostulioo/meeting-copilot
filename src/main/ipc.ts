@@ -38,6 +38,12 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.changeShortcut, (_event, accelerator: string) =>
     shortcut.change(accelerator)
   )
+  ipcMain.handle(IpcChannel.pauseShortcut, (event) => {
+    shortcut.pause()
+    // A window closed (or crashed) while listening must not leave the shortcut off.
+    event.sender.once('destroyed', () => shortcut.resume())
+  })
+  ipcMain.handle(IpcChannel.resumeShortcut, () => shortcut.resume())
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })

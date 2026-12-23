@@ -358,6 +358,17 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     return this.shortcut
   }
 
+  /** Whether the window has the global shortcut paused while it listens for a new one. */
+  shortcutPaused = false
+
+  async pauseShortcut(): Promise<void> {
+    this.shortcutPaused = true
+  }
+
+  async resumeShortcut(): Promise<void> {
+    this.shortcutPaused = false
+  }
+
   async changeShortcut(accelerator: string): Promise<ShortcutStatus> {
     this.shortcutChanges.push(accelerator)
     this.shortcut = this.shortcutAnswer(accelerator)

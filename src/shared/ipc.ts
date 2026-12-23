@@ -37,6 +37,8 @@ export const IpcChannel = {
   getProvisionalTranscript: 'meetings:get-provisional-transcript',
   getShortcut: 'settings:get-shortcut',
   changeShortcut: 'settings:change-shortcut',
+  pauseShortcut: 'settings:pause-shortcut',
+  resumeShortcut: 'settings:resume-shortcut',
   engineEvent: 'engine:event'
 } as const
 
@@ -100,6 +102,13 @@ export interface MeetingCopilotApi {
    * the old one then stays.
    */
   changeShortcut(accelerator: string): Promise<ShortcutStatus>
+  /**
+   * Lets go of the global shortcut while the window listens for a new one, so pressing the
+   * current one reaches the window instead of starting a Meeting. `resumeShortcut` (or closing
+   * the window) registers it again.
+   */
+  pauseShortcut(): Promise<void>
+  resumeShortcut(): Promise<void>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
   /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */

@@ -93,4 +93,44 @@ describe('the global shortcut in Settings', () => {
     )
     expect(screen.getByText('⌥⌘R')).toBeInTheDocument()
   })
+
+  describe('the shortcut is paused while the window listens', () => {
+    test('so the current one can be pressed without starting a Meeting', async () => {
+      const user = await startChanging()
+
+      expect(api.shortcutPaused).toBe(true)
+      await user.keyboard('{Alt>}{Meta>}r{/Meta}{/Alt}')
+
+      expect(api.shortcutChanges).toEqual(['Alt+Command+R'])
+      expect(await screen.findByRole('button', { name: 'Change shortcut' })).toBeInTheDocument()
+      expect(api.shortcutPaused).toBe(false)
+    })
+
+    test('and back on when Escape cancels', async () => {
+      const user = await startChanging()
+
+      await user.keyboard('{Escape}')
+
+      expect(api.shortcutPaused).toBe(false)
+    })
+
+    test('and back on when the window stops listening because focus moved', async () => {
+      const user = await startChanging()
+
+      await user.click(screen.getByRole('heading', { name: 'Settings' }))
+
+      expect(screen.getByRole('button', { name: 'Change shortcut' })).toBeInTheDocument()
+      expect(api.shortcutPaused).toBe(false)
+    })
+
+    test('and back on after a refused shortcut', async () => {
+      api.shortcutWillThrow(new Error('⌃⌥M is already used by another app or by macOS.'))
+      const user = await startChanging()
+
+      await user.keyboard('{Control>}{Alt>}m{/Alt}{/Control}')
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(api.shortcutPaused).toBe(false)
+    })
+  })
 })
