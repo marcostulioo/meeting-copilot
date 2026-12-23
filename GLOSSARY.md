@@ -39,8 +39,12 @@ Text the User types during or after a Meeting, used as extra context for its Sum
 _Avoid_: annotations, comments
 
 **Vocabulary**:
-Names and terms the User registers so transcription spells them correctly.
+Names and terms the User registers so transcription spells them correctly; given to Whisper as its initial prompt, first terms first, as many as fit.
 _Avoid_: dictionary, glossary (as a synonym)
+
+**Audio retention**:
+What happens to a recorded Meeting's audio once its Final Transcript is done: deleted right away (the default), kept for a number of days, or kept until the User deletes the Meeting. A Meeting whose audio is kept is marked as having audio.
+_Avoid_: archive, backup
 
 ### Transcription
 

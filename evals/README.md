@@ -5,6 +5,7 @@ On-demand measurements of how well Meeting Copilot works, kept apart from the te
 | Command                          | What it does                                                                                       |
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `npm run eval:wer`               | WER and real-time factor per Whisper model on both datasets → `results/wer.json`, `results/wer.md` |
+| `npm run eval:vocabulary`        | WER and term recall without and with a Vocabulary on a meeting full of rare names, alone and late in a long meeting → `results/vocabulary.json`, `results/vocabulary.md` |
 | `npm run eval:der`               | Diarization error rate per clustering threshold on the synthetic meetings → `results/der.json`, `results/der.md` |
 | `npm run eval:download-fleurs`   | Downloads the FLEURS pt-BR clips the WER eval needs (~17 MB download, 21 MB on disk, not committed)                      |
 | `npm run eval:summary`           | Summary quality, latency and cost per OpenRouter model → `results/summary.json`, `results/summary.md` (asks for `--yes` before spending) |
@@ -43,6 +44,20 @@ Both the reference and the transcript go through `lib/normalize.ts` before scori
 **Diacritics are kept.** In Portuguese they distinguish words (`é`/`e`, `está`/`esta`, `avó`/`avô`), and a transcript that drops them reads wrong and summarizes worse. This follows Whisper's own multilingual normalizer, which keeps them too. The second WER column shows how much of the error is accents.
 
 Not handled (counted as errors): Roman numerals (`século III` vs `século 3`), times written as `14h30`, ordinals (`1º`), and spellings like `e-mail` vs `email`.
+
+## Running the Vocabulary eval
+
+```bash
+npm run setup:models -- --with-test-model   # turbo q5_0 (default) + small
+npm run eval:vocabulary                      # both models; EVAL_MODELS=small for one
+```
+
+`datasets/vocabulary-meetings/` holds scripted meetings voiced like the synthetic ones (`npm run eval:generate-meetings` voices both datasets) whose people, clients and tools Whisper has no reason to spell right, and `vocabulary.json` lists the terms a User would register for each. It is a dataset of its own so the WER, DER and summary evals keep comparing the same eight meetings.
+
+Each meeting is imported through the engine twice per model: with an empty Vocabulary, then with its terms set through `updateSettings`, as the User would (the eval stops if they do not all fit the prompt). It is also measured _late_: preceded by three synthetic meetings that name none of its terms (~7.7 min), since Whisper decodes in 30 s windows and a prompt that only reached the first ones would not help a long Meeting.
+
+- **WER** as in the WER eval (same normalization), over the whole transcript.
+- **Term recall** = occurrences of the Vocabulary's terms in the reference (whole words, after the WER normalization, so case, punctuation and hyphens do not count) that the transcript spells the same, over all their occurrences. A term written more often than it was said gets no credit for the extras; WER counts those.
 
 ## Running the summary eval
 
