@@ -1,4 +1,5 @@
 import type { Channel } from '../engine/types'
+import { PRIVACY_PANE } from '../shared/ipc'
 
 /** Why a Meeting being recorded may not be capturing what the User expects. */
 export type WarningKind =
@@ -41,12 +42,6 @@ const CHANNEL_NAME: Record<Channel, string> = {
   system: 'the system audio'
 }
 
-const SETTINGS: Record<Channel, string> = {
-  microphone: 'System Settings › Privacy & Security › Microphone',
-  system:
-    'System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only'
-}
-
 /**
  * Links that open each Channel's pane in System Settings › Privacy & Security. The anchors are
  * the ones System Settings lists for these panes on macOS 26 (Privacy_AudioCapture is the
@@ -65,8 +60,8 @@ export function privacySettingsUrl(channel: Channel): string {
 }
 
 /**
- * Whether the warning asks the User to allow a capture permission in System Settings, which the
- * Settings window explains, with a link to each pane.
+ * Whether the warning asks the User to allow a capture permission in System Settings. Its menu
+ * item and notification open the Settings window, which explains how, with a link to each pane.
  */
 export const needsPermission = (warning: Warning): boolean =>
   warning.kind === 'permission-missing' || warning.kind === 'channel-ended'
@@ -74,7 +69,7 @@ export const needsPermission = (warning: Warning): boolean =>
 /** The warning the User sees about `channel` (null: the Meeting as a whole). */
 export function warningFor(kind: WarningKind, channel: Channel | null, detail?: string): Warning {
   const name = channel ? CHANNEL_NAME[channel] : 'the Meeting'
-  const settings = channel ? SETTINGS[channel] : ''
+  const settings = channel ? `System Settings › ${PRIVACY_PANE[channel]}` : ''
   const problem = (message: string): Warning => ({ kind, channel, message, soft: false })
   switch (kind) {
     case 'permission-pending':

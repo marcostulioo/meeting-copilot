@@ -113,7 +113,6 @@ export function trayView(state: RecorderState, { now, shortcut }: TrayContext): 
       const needsUser = state.warnings.some((warning) => !warning.soft)
       const warnings: TrayMenuEntry[] = state.warnings.map((warning): TrayMenuEntry => {
         const label = warning.soft ? warning.message : `⚠ ${warning.message}`
-        // Settings explains how to allow the permission, with a link to its System Settings pane.
         return needsPermission(warning)
           ? { type: 'action', label, action: 'open-settings', enabled: true }
           : { type: 'info', label }

@@ -13,6 +13,15 @@ import type {
   SettingsState
 } from '../engine/types'
 
+/**
+ * Where, in System Settings › Privacy & Security, the User allows Meeting Copilot to record each
+ * Channel: the pane `openPrivacySettings` opens and the warnings and the Settings window name.
+ */
+export const PRIVACY_PANE: Record<Channel, string> = {
+  microphone: 'Privacy & Security › Microphone',
+  system: 'Privacy & Security › Screen & System Audio Recording › System Audio Recording Only'
+}
+
 export const IpcChannel = {
   listMeetings: 'meetings:list',
   getMeeting: 'meetings:get',
@@ -96,10 +105,7 @@ export interface MeetingCopilotApi {
   removeOpenRouterApiKey(): Promise<SettingsState>
   /** Opens the Settings window, or focuses it if it is already open. */
   openSettings(): Promise<void>
-  /**
-   * Opens the System Settings pane where the User allows Meeting Copilot to record `channel`:
-   * Privacy & Security › Microphone, or › Screen & System Audio Recording for the system audio.
-   */
+  /** Opens the System Settings pane where the User allows recording `channel` (PRIVACY_PANE). */
   openPrivacySettings(channel: Channel): Promise<void>
   /** The global shortcut that starts and stops a Meeting, and whether it works. */
   getShortcut(): Promise<ShortcutStatus>

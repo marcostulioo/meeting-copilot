@@ -1,20 +1,11 @@
 import { useState } from 'react'
 import type { Channel } from '../../engine/types'
+import { PRIVACY_PANE } from '../../shared/ipc'
 import { errorText } from './format'
 
-const PERMISSIONS: { channel: Channel; name: string; where: string; why: string }[] = [
-  {
-    channel: 'microphone',
-    name: 'Microphone',
-    where: 'Privacy & Security › Microphone',
-    why: 'what you say'
-  },
-  {
-    channel: 'system',
-    name: 'System Audio Recording',
-    where: 'Privacy & Security › Screen & System Audio Recording › System Audio Recording Only',
-    why: 'what the others say, from the call app'
-  }
+const PERMISSIONS: { channel: Channel; name: string; why: string }[] = [
+  { channel: 'microphone', name: 'Microphone', why: 'what you say' },
+  { channel: 'system', name: 'System Audio Recording', why: 'everyone else in the Meeting' }
 ]
 
 /**
@@ -43,10 +34,10 @@ export function RecordingPermissions(): React.JSX.Element {
         again.
       </p>
       <ul>
-        {PERMISSIONS.map(({ channel, name, where, why }) => (
+        {PERMISSIONS.map(({ channel, name, why }) => (
           <li key={channel}>
             <p>
-              <strong>{name}</strong>, for {why}: System Settings › {where}.
+              <strong>{name}</strong>, for {why}: System Settings › {PRIVACY_PANE[channel]}.
             </p>
             <button type="button" onClick={() => void open(channel)}>
               Open {name} settings
