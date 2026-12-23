@@ -59,8 +59,8 @@ echo "Meeting: ${ID:-none} (${STAGE_NOW:-no stage})"
 [ -n "$ID" ] && query "SELECT '  [' || COALESCE(speaker, '?') || '] ' || text FROM segments WHERE meeting_id = '$ID' AND kind = 'final' ORDER BY start_ms"
 [ -n "$ID" ] && query "SELECT 'Failure: ' || failure_reason FROM meetings WHERE id = '$ID' AND failure_reason IS NOT NULL"
 [ -n "$ID" ] && query "SELECT 'Summary failed: ' || summary_failure_reason FROM meetings WHERE id = '$ID' AND summary_failure_reason IS NOT NULL"
-echo "Warnings in $STAGE/app.log:"
-grep '\[recorder\]' "$STAGE/app.log" || true
+echo "Recorder and capture log ($STAGE/app.log):"
+grep -E '^\[(recorder|capture)\]' "$STAGE/app.log" || true
 
 pkill -f "MacOS/Electron $STAGE" || true
 wait "$APP_SCRIPT" 2>/dev/null || true
