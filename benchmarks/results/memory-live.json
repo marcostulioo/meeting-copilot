@@ -1,0 +1,806 @@
+{
+  "date": "2026-12-23",
+  "machine": {
+    "chip": "Apple M5",
+    "memoryGb": 16,
+    "macos": "26.6.2"
+  },
+  "versions": {
+    "Electron": "45.8.2",
+    "whisper.cpp": "1.9.6",
+    "Whisper model": "ggml-large-v3-turbo-q5_0.bin"
+  },
+  "load": {
+    "before": [
+      4.21,
+      4.98,
+      10.46
+    ],
+    "after": [
+      6.36,
+      11.02,
+      12.18
+    ],
+    "otherWhisperServersBefore": 0,
+    "otherWhisperServersAfter": 0
+  },
+  "clipSeconds": 168,
+  "source": "live",
+  "phases": [
+    {
+      "name": "startup",
+      "startedAtMs": 0,
+      "endedAtMs": 15002,
+      "description": "launch, until the app settles"
+    },
+    {
+      "name": "idle",
+      "startedAtMs": 15002,
+      "endedAtMs": 45004,
+      "description": "menu bar only"
+    },
+    {
+      "name": "history-open",
+      "startedAtMs": 45004,
+      "endedAtMs": 65461,
+      "description": "history window open"
+    },
+    {
+      "name": "history-closed",
+      "startedAtMs": 65461,
+      "endedAtMs": 85463,
+      "description": "history window closed"
+    },
+    {
+      "name": "recording",
+      "startedAtMs": 85463,
+      "endedAtMs": 137234,
+      "description": "recording 168 s of system audio (`afplay`), Provisional Transcript on (**capture blocked**, see below)"
+    },
+    {
+      "name": "processing",
+      "startedAtMs": 137234,
+      "endedAtMs": 138323,
+      "description": "Final Transcript, Speaker separation, Summary"
+    },
+    {
+      "name": "sidecar-idle-timeout",
+      "startedAtMs": 138323,
+      "endedAtMs": 266475,
+      "description": "waiting for whisper-server's idle timeout"
+    },
+    {
+      "name": "idle-after-meeting",
+      "startedAtMs": 266475,
+      "endedAtMs": 296477,
+      "description": "menu bar only again, sidecars gone"
+    }
+  ],
+  "summaries": [
+    {
+      "phase": "startup",
+      "samples": 13,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 29787744,
+            "steadyBytes": 29689440
+          },
+          "rss": {
+            "peakBytes": 128843776,
+            "steadyBytes": 117751808
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 40354728,
+            "steadyBytes": 10666920
+          },
+          "rss": {
+            "peakBytes": 63651840,
+            "steadyBytes": 54607872
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 6636408,
+            "steadyBytes": 6636408
+          },
+          "rss": {
+            "peakBytes": 45056000,
+            "steadyBytes": 39108608
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 76582272,
+          "steadyBytes": 46992768
+        },
+        "rss": {
+          "peakBytes": 237502464,
+          "steadyBytes": 211288064
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 76582272,
+          "steadyBytes": 46992768
+        },
+        "rss": {
+          "peakBytes": 237502464,
+          "steadyBytes": 211288064
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "idle",
+      "samples": 26,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 29689440,
+            "steadyBytes": 29640288
+          },
+          "rss": {
+            "peakBytes": 117637120,
+            "steadyBytes": 103407616
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 10666920,
+            "steadyBytes": 10666920
+          },
+          "rss": {
+            "peakBytes": 54509568,
+            "steadyBytes": 52281344
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 6636408,
+            "steadyBytes": 6636408
+          },
+          "rss": {
+            "peakBytes": 38862848,
+            "steadyBytes": 36200448
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 46992768,
+          "steadyBytes": 46943616
+        },
+        "rss": {
+          "peakBytes": 211009536,
+          "steadyBytes": 191823872
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 46992768,
+          "steadyBytes": 46943616
+        },
+        "rss": {
+          "peakBytes": 211009536,
+          "steadyBytes": 191823872
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "history-open",
+      "samples": 14,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 40847040,
+            "steadyBytes": 40715968
+          },
+          "rss": {
+            "peakBytes": 148652032,
+            "steadyBytes": 90710016
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 127796208,
+            "steadyBytes": 32375792
+          },
+          "rss": {
+            "peakBytes": 87638016,
+            "steadyBytes": 47546368
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7553912,
+            "steadyBytes": 7471992
+          },
+          "rss": {
+            "peakBytes": 43565056,
+            "steadyBytes": 31162368
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 24675552,
+            "steadyBytes": 23143648
+          },
+          "rss": {
+            "peakBytes": 94109696,
+            "steadyBytes": 41263104
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 200872712,
+          "steadyBytes": 103707400
+        },
+        "rss": {
+          "peakBytes": 373817344,
+          "steadyBytes": 196124672
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 200872712,
+          "steadyBytes": 103707400
+        },
+        "rss": {
+          "peakBytes": 373817344,
+          "steadyBytes": 196124672
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "renderer": 1
+      }
+    },
+    {
+      "phase": "history-closed",
+      "samples": 15,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 37914304,
+            "steadyBytes": 37848768
+          },
+          "rss": {
+            "peakBytes": 66469888,
+            "steadyBytes": 56147968
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 29656048,
+            "steadyBytes": 29328368
+          },
+          "rss": {
+            "peakBytes": 29851648,
+            "steadyBytes": 26705920
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7340920,
+            "steadyBytes": 7340920
+          },
+          "rss": {
+            "peakBytes": 14532608,
+            "steadyBytes": 13729792
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 21726432,
+            "steadyBytes": 0
+          },
+          "rss": {
+            "peakBytes": 14155776,
+            "steadyBytes": 0
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 96572168,
+          "steadyBytes": 74550824
+        },
+        "rss": {
+          "peakBytes": 110854144,
+          "steadyBytes": 96583680
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 96572168,
+          "steadyBytes": 74550824
+        },
+        "rss": {
+          "peakBytes": 110854144,
+          "steadyBytes": 96583680
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "recording",
+      "samples": 36,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 45500096,
+            "steadyBytes": 43501248
+          },
+          "rss": {
+            "peakBytes": 114507776,
+            "steadyBytes": 56492032
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 271942688,
+            "steadyBytes": 87753760
+          },
+          "rss": {
+            "peakBytes": 90931200,
+            "steadyBytes": 25616384
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7586680,
+            "steadyBytes": 7586680
+          },
+          "rss": {
+            "peakBytes": 22102016,
+            "steadyBytes": 13467648
+          }
+        },
+        {
+          "role": "audio",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 8258448,
+            "steadyBytes": 8176528
+          },
+          "rss": {
+            "peakBytes": 48562176,
+            "steadyBytes": 17457152
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 2,
+          "footprint": {
+            "peakBytes": 47450632,
+            "steadyBytes": 42568200
+          },
+          "rss": {
+            "peakBytes": 203358208,
+            "steadyBytes": 39616512
+          }
+        },
+        {
+          "role": "whisper-server",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 807093616,
+            "steadyBytes": 701367592
+          },
+          "rss": {
+            "peakBytes": 840548352,
+            "steadyBytes": 651362304
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 380738544,
+          "steadyBytes": 189651952
+        },
+        "rss": {
+          "peakBytes": 477347840,
+          "steadyBytes": 133144576
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 1187832160,
+          "steadyBytes": 891142424
+        },
+        "rss": {
+          "peakBytes": 1317896192,
+          "steadyBytes": 784482304
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "renderer": 2,
+        "whisper-server": 1,
+        "audio": 1
+      }
+    },
+    {
+      "phase": "processing",
+      "samples": 1,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 42796760,
+            "steadyBytes": 42796760
+          },
+          "rss": {
+            "peakBytes": 46825472,
+            "steadyBytes": 46825472
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 23004168,
+            "steadyBytes": 23004168
+          },
+          "rss": {
+            "peakBytes": 18022400,
+            "steadyBytes": 18022400
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 19301648,
+            "steadyBytes": 19301648
+          },
+          "rss": {
+            "peakBytes": 10698752,
+            "steadyBytes": 10698752
+          }
+        },
+        {
+          "role": "audio",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 8176528,
+            "steadyBytes": 8176528
+          },
+          "rss": {
+            "peakBytes": 11993088,
+            "steadyBytes": 11993088
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 2,
+          "footprint": {
+            "peakBytes": 0,
+            "steadyBytes": 0
+          },
+          "rss": {
+            "peakBytes": 25985024,
+            "steadyBytes": 25985024
+          }
+        },
+        {
+          "role": "whisper-server",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 701367592,
+            "steadyBytes": 701367592
+          },
+          "rss": {
+            "peakBytes": 643252224,
+            "steadyBytes": 643252224
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 93279104,
+          "steadyBytes": 93279104
+        },
+        "rss": {
+          "peakBytes": 113524736,
+          "steadyBytes": 113524736
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 794646696,
+          "steadyBytes": 794646696
+        },
+        "rss": {
+          "peakBytes": 756776960,
+          "steadyBytes": 756776960
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "renderer": 2,
+        "whisper-server": 1,
+        "audio": 1
+      }
+    },
+    {
+      "phase": "sidecar-idle-timeout",
+      "samples": 107,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 42649304,
+            "steadyBytes": 41715416
+          },
+          "rss": {
+            "peakBytes": 75857920,
+            "steadyBytes": 64258048
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 21152776,
+            "steadyBytes": 21038088
+          },
+          "rss": {
+            "peakBytes": 30883840,
+            "steadyBytes": 28819456
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7570296,
+            "steadyBytes": 7471992
+          },
+          "rss": {
+            "peakBytes": 13041664,
+            "steadyBytes": 12664832
+          }
+        },
+        {
+          "role": "audio",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 8176528,
+            "steadyBytes": 8176528
+          },
+          "rss": {
+            "peakBytes": 14548992,
+            "steadyBytes": 14041088
+          }
+        },
+        {
+          "role": "whisper-server",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 701367592,
+            "steadyBytes": 701367592
+          },
+          "rss": {
+            "peakBytes": 643563520,
+            "steadyBytes": 643465216
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 79548904,
+          "steadyBytes": 78402024
+        },
+        "rss": {
+          "peakBytes": 133955584,
+          "steadyBytes": 120160256
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 780916496,
+          "steadyBytes": 779769616
+        },
+        "rss": {
+          "peakBytes": 777519104,
+          "steadyBytes": 763625472
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "whisper-server": 1,
+        "audio": 1
+      }
+    },
+    {
+      "phase": "idle-after-meeting",
+      "samples": 26,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 42043096,
+            "steadyBytes": 41813720
+          },
+          "rss": {
+            "peakBytes": 65765376,
+            "steadyBytes": 64995328
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 21038088,
+            "steadyBytes": 21038088
+          },
+          "rss": {
+            "peakBytes": 27590656,
+            "steadyBytes": 27582464
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7455608,
+            "steadyBytes": 7455608
+          },
+          "rss": {
+            "peakBytes": 12222464,
+            "steadyBytes": 12222464
+          }
+        },
+        {
+          "role": "audio",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 8176528,
+            "steadyBytes": 8176528
+          },
+          "rss": {
+            "peakBytes": 14352384,
+            "steadyBytes": 14352384
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 78713320,
+          "steadyBytes": 78483944
+        },
+        "rss": {
+          "peakBytes": 119914496,
+          "steadyBytes": 119160832
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 78713320,
+          "steadyBytes": 78483944
+        },
+        "rss": {
+          "peakBytes": 119914496,
+          "steadyBytes": 119160832
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "audio": 1
+      }
+    }
+  ],
+  "budget": [
+    {
+      "name": "Idle (menu bar only)",
+      "phases": [
+        "idle",
+        "history-closed",
+        "idle-after-meeting"
+      ],
+      "measure": "steady",
+      "limitBytes": 157286400,
+      "measuredBytes": 78483944,
+      "worstPhase": "idle-after-meeting",
+      "met": true
+    },
+    {
+      "name": "During a Meeting (all processes)",
+      "phases": [
+        "recording",
+        "processing"
+      ],
+      "measure": "peak",
+      "limitBytes": 2684354560,
+      "measuredBytes": 1187832160,
+      "worstPhase": "recording",
+      "met": true
+    }
+  ],
+  "leftBehind": [
+    {
+      "phase": "history-closed",
+      "comparedWith": "idle",
+      "processes": {}
+    },
+    {
+      "phase": "idle-after-meeting",
+      "comparedWith": "idle",
+      "processes": {
+        "audio": 1
+      }
+    }
+  ],
+  "meeting": {
+    "stage": "ready"
+  },
+  "notes": [
+    "the capture never opened (a macOS permission prompt was waiting), so the Meeting recorded no audio: the recording phase has no provisional transcription and processing had nothing to transcribe. Window and sidecar teardown were still measured."
+  ]
+}
