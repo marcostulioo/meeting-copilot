@@ -610,10 +610,14 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       store.setAudioKeptAt(meetingId, now().toISOString())
       return
     }
-    // Audio that could not be deleted must not stop the Meeting.
-    await deleteAudioOf(meetingId).catch((error: unknown) =>
+    try {
+      await deleteAudioOf(meetingId)
+    } catch (error) {
+      // Audio that could not be deleted must not stop the Meeting. Marked as kept, it is what it
+      // is (audio on this Mac), and the retention check deletes it at the next launch or sooner.
       console.error('Could not delete the audio of Meeting', meetingId, error)
-    )
+      store.setAudioKeptAt(meetingId, now().toISOString())
+    }
   }
 
   /**

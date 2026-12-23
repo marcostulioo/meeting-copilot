@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Meeting } from '../../src/engine'
 import { fixturePath, type TestEngine } from '../support/engine'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'
@@ -22,6 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const engines: TestEngine[] = []
 let dataDir: string | undefined
 afterEach(async () => {
+  vi.restoreAllMocks()
   for (const engine of engines.reverse()) await engine.dispose()
   engines.length = 0
   if (dataDir) await rm(dataDir, { recursive: true, force: true })
@@ -69,6 +70,48 @@ describe('audio retention', () => {
     const meeting = await recordReady(t)
 
     expect(t.engine.getSettings().audioRetentionDays).toBe(0)
+    expect(await audioFilesOf(meeting.id)).toEqual([])
+    expect(t.engine.getMeeting(meeting.id)?.audioKeptAt).toBeNull()
+  })
+
+  /**
+   * Records a Meeting that reaches ready while its audio cannot be deleted (the audio folder is
+   * read-only), then makes the folder writable again.
+   */
+  async function recordReadyWithUndeletableAudio(t: TestEngine): Promise<Meeting> {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const audioDir = join(dataDir!, 'audio')
+    const meeting = await t.engine.startMeeting()
+    appendBothInFrames(t.engine, meeting.id, { microphone: tone(1_000), system: tone(1_000) })
+    await chmod(audioDir, 0o555)
+    try {
+      await t.engine.stopMeeting(meeting.id)
+      await t.waitForStage(meeting.id, 'ready')
+    } finally {
+      await chmod(audioDir, 0o755)
+    }
+    return meeting
+  }
+
+  test('audio whose deletion failed is marked as kept, and deleted at the next launch', async () => {
+    const first = await startEngine()
+    const meeting = await recordReadyWithUndeletableAudio(first)
+
+    expect(await audioFilesOf(meeting.id)).toHaveLength(2)
+    expect(first.engine.getMeeting(meeting.id)?.audioKeptAt).toBe('2026-12-01T10:00:00.000Z')
+
+    const next = await startEngine()
+
+    expect(await audioFilesOf(meeting.id)).toEqual([])
+    expect(next.engine.getMeeting(meeting.id)?.audioKeptAt).toBeNull()
+  })
+
+  test('audio whose deletion failed is deleted again by the periodic check', async () => {
+    const t = await startEngine({ inference: speech }, { audioRetentionCheckIntervalMs: 50 })
+    const meeting = await recordReadyWithUndeletableAudio(t)
+
+    await t.waitForEvent((e) => e.type === 'meeting-audio-deleted' && e.meetingId === meeting.id)
+
     expect(await audioFilesOf(meeting.id)).toEqual([])
     expect(t.engine.getMeeting(meeting.id)?.audioKeptAt).toBeNull()
   })
