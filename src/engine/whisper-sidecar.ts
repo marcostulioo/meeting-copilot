@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { get } from 'node:http'
 import { createServer } from 'node:net'
 import type { TranscriberStopReason } from './types'
 
@@ -180,6 +181,8 @@ export class WhisperSidecar {
         closedWhileStarting
       ])
     } catch (error) {
+      // Stop polling before the process goes, so no health check is left talking to it.
+      stopPolling.abort()
       child.kill('SIGKILL')
       throw error
     } finally {
@@ -221,13 +224,25 @@ function findFreePort(): Promise<number> {
 async function waitUntilReady(url: string, timeoutMs: number, signal: AbortSignal): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline && !signal.aborted) {
-    try {
-      const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1_000) })
-      if (response.ok) return
-    } catch {
-      // not listening yet
-    }
+    if (await isHealthy(url, signal)) return
     await delay(100)
   }
   throw new Error(`whisper-server did not become ready within ${timeoutMs} ms`)
+}
+
+/**
+ * Whether whisper-server answers GET /health with 200. Uses `node:http` rather than fetch:
+ * fetch (undici) can throw an uncaught EINVAL from `setTypeOfService` when the process it is
+ * connecting to is killed at that moment, e.g. when the app quits while the server starts.
+ */
+function isHealthy(url: string, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const request = get(`${url}/health`, { signal, timeout: 1_000 }, (response) => {
+      response.resume()
+      resolve(response.statusCode === 200)
+    })
+    request.on('timeout', () => request.destroy())
+    // Not listening yet, or polling stopped.
+    request.on('error', () => resolve(false))
+  })
 }
