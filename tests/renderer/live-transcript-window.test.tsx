@@ -48,6 +48,20 @@ describe('the live transcript window', () => {
     expect(shownSegments()).toEqual(['Me0:00Bom dia, pessoal.', 'Others1:05Bom dia!'])
   })
 
+  test('puts "Me" first when both sides start speaking at the same moment', async () => {
+    const meeting = recording()
+    api.provisionalTranscripts.set(meeting.id, [
+      segment(2, 'Others', 1_000, 'Oi!'),
+      segment(1, 'Me', 1_000, 'Olá!'),
+      segment(3, 'Others', 0, 'Alô?')
+    ])
+
+    render(<LiveTranscriptWindow />)
+
+    await screen.findByText('Olá!')
+    expect(shownSegments()).toEqual(['Others0:00Alô?', 'Me0:01Olá!', 'Others0:01Oi!'])
+  })
+
   test('says it is listening until the first words are transcribed', async () => {
     recording()
     render(<LiveTranscriptWindow />)
