@@ -39,7 +39,7 @@ export const UNTITLED = 'Untitled Meeting'
  * What `ipcRenderer.invoke` puts before the message of an error thrown in the main process:
  * "Error invoking remote method '<channel>': " and the error's class name, e.g. "Error: ".
  */
-const IPC_ERROR_PREFIX = /^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/
+const IPC_ERROR_PREFIX = /^Error invoking remote method '[^']*': (?:[\w$]*Error: )?/
 
 /**
  * The message of an error thrown by the preload API (or the error itself, as text), as the engine
