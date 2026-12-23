@@ -4,6 +4,9 @@
 //                                            + Speaker separation (pyannote segmentation 3.0
 //                                            and the 3D-Speaker CAM++ speaker-embedding model)
 //   npm run setup:models -- --with-test-model  also the smaller model the tests prefer
+//   npm run setup:models -- --test-models-only only what the tests need (the smaller Whisper
+//                                            model, VAD and Speaker separation), without the
+//                                            app's large model: used by CI
 //   npm run setup:models -- --dir <folder>      download somewhere else
 //
 // Files that already exist are skipped. Each download goes to a unique `.part`
@@ -24,11 +27,13 @@ interface ModelFile {
 
 const defaultModelsDir = join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
 
-function parseArgs(argv: string[]): { dir: string; withTestModel: boolean } {
+function parseArgs(argv: string[]): { dir: string; withAppModel: boolean; withTestModel: boolean } {
   const dirIndex = argv.indexOf('--dir')
+  const testModelsOnly = argv.includes('--test-models-only')
   return {
     dir: dirIndex >= 0 && argv[dirIndex + 1] ? argv[dirIndex + 1] : defaultModelsDir,
-    withTestModel: argv.includes('--with-test-model')
+    withAppModel: !testModelsOnly,
+    withTestModel: testModelsOnly || argv.includes('--with-test-model')
   }
 }
 
@@ -82,16 +87,12 @@ async function download(model: ModelFile, dir: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { dir, withTestModel } = parseArgs(process.argv.slice(2))
+  const { dir, withAppModel, withTestModel } = parseArgs(process.argv.slice(2))
   await mkdir(dir, { recursive: true })
   console.log(`Models folder: ${dir}`)
 
-  const wanted: ModelFile[] = [
-    models.whisper,
-    models.vad,
-    models.speakerSegmentation,
-    models.speakerEmbedding
-  ]
+  const wanted: ModelFile[] = [models.vad, models.speakerSegmentation, models.speakerEmbedding]
+  if (withAppModel) wanted.unshift(models.whisper)
   if (withTestModel) wanted.push(models.testWhisper)
   for (const model of wanted) {
     await download(model, dir)
