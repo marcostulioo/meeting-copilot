@@ -1,0 +1,286 @@
+// Memory benchmark (ticket 15): runs the built app through LaunchServices on a throwaway data
+// folder and drives it through idle, the history window, a recorded Meeting and its processing,
+// sampling every app process's phys_footprint and RSS each second. Writes
+// benchmarks/results/memory.json and memory.md.
+//
+//   npm run benchmark:memory               builds the app first
+//   SKIP_BUILD=1 npm run benchmark:memory  reuses out/
+//
+// It plays a pt-BR clip with `afplay` while recording, so keep the volume up and nobody
+// talking; it takes about 10 minutes. The models come from your installed ones. Close other
+// heavy work first: the report records the load average and other whisper-server processes.
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+import models from '../../src/shared/models.json'
+import {
+  checkBudget,
+  leftBehind,
+  MEMORY_BUDGET,
+  renderMemoryMarkdown,
+  summarizePhases,
+  type MemoryReport,
+  type ProcessSample
+} from '../lib/memory-report'
+import { runPhases, type Phase } from '../lib/phases'
+import { appProcessTree, parseFootprint, parsePs, processRole } from '../lib/processes'
+
+const ROOT = process.cwd()
+const TMP = process.env.TMPDIR ?? '/tmp'
+// Its own app copy and data folder, so it never clashes with check:capture or your own app.
+const STAGE = join(TMP, 'meeting-copilot-benchmark-app')
+const DATA_DIR = join(TMP, 'meeting-copilot-benchmark')
+const DB = join(DATA_DIR, 'meeting-copilot.sqlite')
+const LOG = join(STAGE, 'app.log')
+const RESULTS = join(ROOT, 'benchmarks/results')
+
+const IDLE_MS = 30_000
+const WINDOW_MS = 20_000
+const STARTUP_SETTLE_MS = 15_000
+// The engine's whisper-server idle timeout is 3 minutes; give it some slack.
+const SIDECAR_TIMEOUT_MS = 4 * 60_000
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const run = (command: string, args: string[]): string =>
+  execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+const tryRun = (command: string, args: string[]): string => {
+  try {
+    return run(command, args)
+  } catch {
+    return ''
+  }
+}
+
+const loadAverage = (): number[] =>
+  tryRun('sysctl', ['-n', 'vm.loadavg']).replace(/[{}]/g, '').trim().split(/\s+/).map(Number)
+
+function readProcesses(rootPid: number): ProcessSample[] {
+  const tree = appProcessTree(
+    parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args='])),
+    rootPid
+  )
+  if (tree.length === 0) throw new Error('the app is no longer running')
+  const pidArgs = tree.flatMap((row) => ['-p', String(row.pid)])
+  const footprints = parseFootprint(
+    tryRun('footprint', ['--noCategories', '-f', 'bytes', ...pidArgs])
+  )
+  return tree.map((row) => ({
+    pid: row.pid,
+    role: processRole(row.args),
+    rssBytes: row.rssBytes,
+    footprintBytes: footprints.get(row.pid) ?? null
+  }))
+}
+
+/** whisper-server processes on the machine that are not the app's (another app, tests, evals). */
+function otherWhisperServers(appPids: Set<number> = new Set()): number {
+  return parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args='])).filter(
+    (row) => processRole(row.args) === 'whisper-server' && !appPids.has(row.pid)
+  ).length
+}
+
+const query = (sql: string): string =>
+  existsSync(DB) ? tryRun('sqlite3', ['-readonly', DB, sql]).trim() : ''
+
+async function waitFor<T>(
+  what: string,
+  timeoutMs: number,
+  check: () => T | undefined | false
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const value = check()
+    if (value) return value
+    await sleep(1_000)
+  }
+  throw new Error(`timed out waiting for ${what}`)
+}
+
+function appPid(): number | undefined {
+  const pid = tryRun('pgrep', ['-f', `MacOS/Electron ${STAGE}`])
+    .trim()
+    .split('\n')[0]
+  return pid ? Number(pid) : undefined
+}
+
+test('memory benchmark', async () => {
+  if (appPid()) throw new Error(`The app is already running from ${STAGE}; quit it first.`)
+  rmSync(DATA_DIR, { recursive: true, force: true })
+  mkdirSync(DATA_DIR, { recursive: true })
+
+  const clip = join(DATA_DIR, 'meeting-ptbr.aiff')
+  run('say', [
+    '-v',
+    'Luciana',
+    '-o',
+    clip,
+    '-f',
+    join(ROOT, 'benchmarks/fixtures/meeting-ptbr.txt')
+  ])
+  const clipSeconds = Math.round(
+    Number(/estimated duration: ([\d.]+)/.exec(run('afinfo', [clip]))?.[1])
+  )
+
+  const loadBefore = loadAverage()
+  const whisperBefore = otherWhisperServers()
+
+  console.info(`Starting the app from ${STAGE} (log: ${LOG})`)
+  const app: ChildProcess = spawn('bash', ['scripts/start-macos.sh'], {
+    cwd: ROOT,
+    env: { ...process.env, MEETING_COPILOT_DATA_DIR: DATA_DIR, MEETING_COPILOT_STAGE: STAGE },
+    stdio: 'ignore'
+  })
+  const quit = (): void => void tryRun('pkill', ['-f', `MacOS/Electron ${STAGE}`])
+  let pid = 0
+  try {
+    pid = await waitFor('the menu bar (see app.log)', 10 * 60_000, () => {
+      const ready = existsSync(LOG) && readFileSync(LOG, 'utf8').includes('[menu bar] ready')
+      return ready && appPid()
+    })
+
+    const signal = (command?: string): void => {
+      const file = join(DATA_DIR, 'dev-command')
+      if (command) writeFileSync(file, command)
+      else rmSync(file, { force: true })
+      process.kill(pid, 'SIGUSR2')
+    }
+    const appRoles = (): string[] => readProcesses(pid).map((p) => p.role)
+    let meetingId = ''
+    const started = new Date().toISOString().slice(0, 19)
+
+    const descriptions: Record<string, string> = {
+      startup: 'launch, until the app settles',
+      idle: 'menu bar only',
+      'history-open': 'history window open',
+      'history-closed': 'history window closed',
+      recording: `recording ${clipSeconds} s of system audio (\`afplay\`), Provisional Transcript on`,
+      processing: 'Final Transcript, Speaker separation, Summary',
+      'sidecar-idle-timeout': "waiting for whisper-server's idle timeout",
+      'idle-after-meeting': 'menu bar only again, sidecars gone'
+    }
+    const phases: Phase[] = [
+      { name: 'startup', run: () => sleep(STARTUP_SETTLE_MS) },
+      { name: 'idle', run: () => sleep(IDLE_MS) },
+      {
+        name: 'history-open',
+        run: async () => {
+          signal('open-history')
+          await sleep(WINDOW_MS)
+        }
+      },
+      {
+        name: 'history-closed',
+        run: async () => {
+          signal('close-windows')
+          await sleep(WINDOW_MS)
+        }
+      },
+      {
+        name: 'recording',
+        run: async () => {
+          const logBefore = readFileSync(LOG, 'utf8').length
+          signal()
+          meetingId = await waitFor('the Meeting to start recording', 20_000, () =>
+            query(
+              `SELECT id FROM meetings WHERE source = 'live' AND stage = 'recording' AND created_at >= '${started}' LIMIT 1`
+            )
+          )
+          // Both Channels must open; a pending macOS permission prompt would record silence.
+          await waitFor('both Channels to open (is a permission prompt waiting?)', 20_000, () => {
+            const log = readFileSync(LOG, 'utf8').slice(logBefore)
+            return (
+              log.includes('[capture] system opened') && log.includes('[capture] microphone opened')
+            )
+          })
+          await sleep(2_000)
+          run('afplay', [clip])
+          await sleep(2_000)
+          signal()
+        }
+      },
+      {
+        name: 'processing',
+        run: async () => {
+          await waitFor('the Meeting to be processed', 15 * 60_000, () =>
+            ['ready', 'failed'].includes(
+              query(`SELECT stage FROM meetings WHERE id = '${meetingId}'`)
+            )
+          )
+        }
+      },
+      {
+        name: 'sidecar-idle-timeout',
+        run: async () => {
+          await waitFor('whisper-server and Speaker separation to stop', SIDECAR_TIMEOUT_MS, () =>
+            appRoles().every((role) => role !== 'whisper-server' && role !== 'speaker-separation')
+          )
+        }
+      },
+      { name: 'idle-after-meeting', run: () => sleep(IDLE_MS) }
+    ]
+
+    const result = await runPhases(phases, {
+      intervalMs: 1_000,
+      sample: async () => readProcesses(pid)
+    })
+    const appPids = new Set(result.samples.flatMap((s) => s.processes.map((p) => p.pid)))
+    const summaries = summarizePhases(result.samples)
+    const byPhase = (name: string) => summaries.find((s) => s.phase === name)
+    const compare = (phase: string, comparedWith: string) => {
+      const after = byPhase(phase)
+      const before = byPhase(comparedWith)
+      return after && before ? [{ phase, comparedWith, processes: leftBehind(before, after) }] : []
+    }
+    const stage = meetingId ? query(`SELECT stage FROM meetings WHERE id = '${meetingId}'`) : ''
+    const failure = meetingId
+      ? query(`SELECT failure_reason FROM meetings WHERE id = '${meetingId}'`)
+      : ''
+    const summaryFailure = meetingId
+      ? query(`SELECT summary_failure_reason FROM meetings WHERE id = '${meetingId}'`)
+      : ''
+    const electron = JSON.parse(
+      readFileSync(join(ROOT, 'node_modules/electron/package.json'), 'utf8')
+    ) as { version: string }
+
+    const report: MemoryReport = {
+      date: new Date().toISOString().slice(0, 10),
+      machine: {
+        chip: tryRun('sysctl', ['-n', 'machdep.cpu.brand_string']).trim(),
+        memoryGb: Math.round(Number(tryRun('sysctl', ['-n', 'hw.memsize'])) / 1024 ** 3),
+        macos: tryRun('sw_vers', ['-productVersion']).trim()
+      },
+      versions: {
+        Electron: electron.version,
+        'whisper.cpp':
+          tryRun('brew', ['list', '--versions', 'whisper-cpp']).trim().split(' ')[1] ?? '?',
+        'Whisper model': models.whisper.file
+      },
+      load: {
+        before: loadBefore,
+        after: loadAverage(),
+        otherWhisperServersBefore: whisperBefore,
+        otherWhisperServersAfter: otherWhisperServers(appPids)
+      },
+      clipSeconds,
+      phases: result.phases.map((p) => ({ ...p, description: descriptions[p.name] ?? '' })),
+      summaries,
+      budget: checkBudget(summaries, MEMORY_BUDGET),
+      leftBehind: [...compare('history-closed', 'idle'), ...compare('idle-after-meeting', 'idle')],
+      meeting: stage
+        ? { stage, failure: failure || undefined, summaryFailure: summaryFailure || undefined }
+        : undefined,
+      error: result.error
+    }
+
+    mkdirSync(RESULTS, { recursive: true })
+    writeFileSync(join(RESULTS, 'memory.json'), JSON.stringify(report, null, 2) + '\n')
+    const markdown = renderMemoryMarkdown(report)
+    writeFileSync(join(RESULTS, 'memory.md'), markdown)
+    console.info(markdown)
+    expect(result.error).toBeUndefined()
+  } finally {
+    quit()
+    app.kill()
+  }
+})

@@ -29,7 +29,8 @@
     "eval:wer": "vitest run --config vitest.evals.config.mts evals/commands/wer.eval.ts",
     "eval:vocabulary": "vitest run --config vitest.evals.config.mts evals/commands/vocabulary.eval.ts",
     "eval:summary": "node scripts/eval-summary.mts",
-    "eval:der": "vitest run --config vitest.evals.config.mts evals/commands/der.eval.ts"
+    "eval:der": "vitest run --config vitest.evals.config.mts evals/commands/der.eval.ts",
+    "benchmark:memory": "vitest run --config vitest.evals.config.mts benchmarks/commands/memory.eval.ts"
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^2.0.0",

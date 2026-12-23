@@ -1,0 +1,12 @@
+Bom dia, pessoal. Vamos começar a reunião de planejamento da sprint. Hoje eu quero revisar o backlog, falar sobre o deploy da semana passada e definir os próximos passos.
+Primeiro, o deploy. A gente subiu a nova versão do checkout na quinta-feira, mas o pipeline de CI quebrou duas vezes por causa de um teste flaky no módulo de pagamentos. O Rafael abriu um pull request para corrigir isso, e o code review ficou com a Juliana.
+Juliana, você conseguiu olhar o PR? Sim, eu olhei ontem. O fix está correto, mas eu pedi para ele adicionar um teste de integração com o gateway. Acho que hoje à tarde dá para fazer o merge.
+Ótimo. Outro ponto: o dashboard de métricas no Datadog mostrou um aumento de latência na API de pedidos. O p99 subiu de duzentos para quase oitocentos milissegundos depois do release. Alguém investigou?
+Eu dei uma olhada. Parece que é uma query sem índice no banco Postgres. Quando o cache do Redis expira, todas as requisições batem direto no banco. A solução mais simples é criar o índice e aumentar o TTL do cache.
+Beleza. Então fica decidido: vamos criar o índice ainda hoje e monitorar o p99 até amanhã. O Bruno fica responsável por isso, com prazo até sexta-feira.
+Agora, sobre o roadmap. O time de produto quer lançar o onboarding novo no próximo quarter. Isso envolve mudar o fluxo de sign up, integrar com o Stripe para o trial gratuito e mandar e-mails de boas-vindas pelo SendGrid.
+Eu tenho uma dúvida: o trial vai exigir cartão de crédito ou não? Isso muda bastante o escopo. Ninguém sabe ainda, a gente precisa confirmar com o time de growth.
+Certo, deixa isso como questão em aberto. Eu vou mandar uma mensagem no Slack para a Mariana e trago a resposta na daily de amanhã.
+Último ponto: a migração para o Kubernetes. A gente ainda tem três serviços rodando em máquinas virtuais. A ideia é migrar o serviço de notificações primeiro, porque ele é stateless e tem pouco tráfego.
+Concordo. Eu posso escrever o Helm chart e configurar o Argo CD. Acho que em duas semanas a gente tem isso rodando em staging.
+Perfeito. Resumindo: o Rafael termina o fix do teste flaky, o Bruno cria o índice no Postgres até sexta, eu falo com a Mariana sobre o trial, e a migração do serviço de notificações começa na próxima sprint. Obrigado a todos, até amanhã.
