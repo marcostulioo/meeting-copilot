@@ -338,8 +338,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const now = options.clock ?? (() => new Date())
   const summaryOptions = options.summary ?? {}
 
+  /** The Settings as stored and checked, without what `getSettings` adds for the User. */
+  const storedSettings = (): Settings => settingsFrom(store.getAllSettings())
   const currentSettings = (): SettingsState => {
-    const settings = settingsFrom(store.getAllSettings())
+    const settings = storedSettings()
     return {
       ...settings,
       vocabularyInPrompt: vocabularyPrompt(settings.vocabulary).termsInPrompt,
@@ -403,7 +405,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     vadModelPath: options.transcription.vadModelPath,
     language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
-    initialPrompt: () => vocabularyPrompt(currentSettings().vocabulary).prompt,
+    initialPrompt: () => vocabularyPrompt(storedSettings().vocabulary).prompt,
     onStarted: (url) => emit({ type: 'transcriber-started', url }),
     onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
   })
@@ -604,7 +606,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * keeps it when the audio retention Setting says to, marking the Meeting, or deletes it.
    */
   async function keepOrDeleteAudio(meetingId: string): Promise<void> {
-    if (currentSettings().audioRetentionDays !== 0) {
+    if (storedSettings().audioRetentionDays !== 0) {
       store.setAudioKeptAt(meetingId, now().toISOString())
       return
     }
@@ -786,7 +788,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
           store.setStage(meeting.id, 'ready', null)
           // The quit may have come between storing the Final Transcript and deleting the audio;
           // audio the retention Setting kept is not leftover.
-          if (meeting.audioKeptAt === null) removeLeftoverAudio(meeting.id)
+          if (meeting.audioKeptAt === null) removeAudioFiles(meeting.id)
         } else if (meeting.source === 'live') {
           interrupt(meeting.id, 'Meeting Copilot quit before the Final Transcript finished')
         } else {
@@ -796,24 +798,25 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
             'Meeting Copilot quit before the Final Transcript finished. Import the file again.'
           )
           // The decoded copy of the imported file, which the quit left behind.
-          removeLeftoverAudio(meeting.id)
+          removeAudioFiles(meeting.id)
         }
       }
     }
   }
 
   /**
-   * Audio no longer needed; a file that cannot be removed must not keep the app from starting.
-   * Returns whether every file is gone.
+   * Removes a Meeting's audio files, for audio no longer needed: left over by a crash or past
+   * its retention. A file that cannot be removed is logged, not thrown, so it never keeps the app
+   * from starting; returns whether every file is gone.
    */
-  function removeLeftoverAudio(meetingId: string): boolean {
+  function removeAudioFiles(meetingId: string): boolean {
     let removed = true
     for (const path of audioFilesOf(meetingId)) {
       try {
         rmSync(path, { force: true })
       } catch (error) {
         removed = false
-        console.error('Could not delete leftover audio', path, error)
+        console.error('Could not delete audio', path, error)
       }
     }
     return removed
@@ -826,13 +829,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * marked as kept. The Meeting stays, with its Final Transcript and Summary.
    */
   function deleteExpiredAudio(): void {
-    const days = currentSettings().audioRetentionDays
+    const days = storedSettings().audioRetentionDays
     if (days === null) return
     const cutoffMs = now().getTime() - days * DAY_MS
     for (const meeting of store.listMeetings()) {
       if (meeting.stage !== 'ready' || meeting.audioKeptAt === null) continue
       if (Date.parse(meeting.audioKeptAt) > cutoffMs) continue
-      if (!removeLeftoverAudio(meeting.id)) continue
+      if (!removeAudioFiles(meeting.id)) continue
       store.setAudioKeptAt(meeting.id, null)
       emit({ type: 'meeting-audio-deleted', meetingId: meeting.id })
     }
@@ -847,10 +850,14 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
   recoverUnfinishedMeetings()
   deleteExpiredAudio()
-  const audioRetentionTimer = setInterval(
-    deleteExpiredAudio,
-    options.audioRetentionCheckIntervalMs ?? DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS
-  )
+  const audioRetentionTimer = setInterval(() => {
+    try {
+      deleteExpiredAudio()
+    } catch (error) {
+      // A failed check must not take the app down; the next one tries again.
+      console.error('Could not check kept audio against the retention Setting', error)
+    }
+  }, options.audioRetentionCheckIntervalMs ?? DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS)
   // The check alone must not keep a process (a test, a script) alive.
   audioRetentionTimer.unref()
 
