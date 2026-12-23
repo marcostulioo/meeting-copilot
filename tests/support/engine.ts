@@ -92,6 +92,8 @@ export async function startTestEngine(
     summary?: SummaryOverrides
     /** What time it is for the engine, e.g. to give a Meeting a known date. */
     clock?: MeetingEngineOptions['clock']
+    /** How often kept audio is checked against the retention Setting (default: hourly). */
+    audioRetentionCheckIntervalMs?: number
     /**
      * Turns Speaker separation on: with the installed models (real sherpa-onnx) unless the
      * overrides say otherwise. Off by default, so other tests don't pay for it.
@@ -144,6 +146,7 @@ export async function startTestEngine(
     },
     summary,
     clock: overrides.clock,
+    audioRetentionCheckIntervalMs: overrides.audioRetentionCheckIntervalMs,
     secretEncryptor: overrides.secretEncryptor,
     ...(diarization && {
       diarization: {

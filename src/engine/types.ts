@@ -37,6 +37,11 @@ export interface Meeting {
   mainLanguage: string | null
   /** Why the last Summary attempt failed; null when it worked or was never tried. */
   summaryFailureReason: string | null
+  /**
+   * ISO 8601 timestamp of when the audio retention Setting kept this live Meeting's audio, after
+   * its Final Transcript; null when no audio is kept (deleted, never kept, or imported).
+   */
+  audioKeptAt: string | null
 }
 
 export interface Segment {
@@ -79,6 +84,12 @@ export interface Settings {
    * prompt's limit are used, first ones first (see `SettingsState.vocabularyInPrompt`).
    */
   vocabulary: string[]
+  /**
+   * What happens to a live Meeting's audio once its Final Transcript is done: 0 deletes it right
+   * away (the default), N keeps it for N days, null keeps it until the User deletes the Meeting.
+   * Applies to all kept audio, so lowering it deletes audio already kept longer than that.
+   */
+  audioRetentionDays: number | null
 }
 
 /**
@@ -196,6 +207,11 @@ export type EngineEvent =
       reason?: string
     }
   | { type: 'meeting-deleted'; meetingId: string }
+  /**
+   * The audio a Meeting kept was deleted under the audio retention Setting (it expired, or the
+   * Setting was lowered); the Meeting stays, with `audioKeptAt` back to null.
+   */
+  | { type: 'meeting-audio-deleted'; meetingId: string }
   /** Auto-export wrote the Meeting's Markdown after its Summary. */
   | { type: 'meeting-exported'; meetingId: string; filePath: string }
   /** Auto-export could not write the file; the Meeting is still ready. */

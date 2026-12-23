@@ -9,8 +9,12 @@ export const DEFAULT_SETTINGS: Settings = {
   ollamaBaseUrl: 'http://localhost:11434/v1',
   ollamaModel: 'qwen3:8b',
   summaryLanguage: null,
-  vocabulary: []
+  vocabulary: [],
+  audioRetentionDays: 0
 }
+
+/** Ten years: longer than that is keeping it, which null says. */
+const MAX_RETENTION_DAYS = 3650
 
 /** Trims `value` and throws "<what> cannot be blank" when nothing is left (or it is not text). */
 export const nonBlank =
@@ -61,7 +65,20 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     }
     return language
   },
-  vocabulary: parseVocabulary
+  vocabulary: parseVocabulary,
+  audioRetentionDays(value) {
+    if (value === null) return null
+    if (
+      !Number.isInteger(value) ||
+      (value as number) < 0 ||
+      (value as number) > MAX_RETENTION_DAYS
+    ) {
+      throw new Error(
+        `Audio retention must be a whole number of days from 0 to ${MAX_RETENTION_DAYS}, or null to keep audio`
+      )
+    }
+    return value as number
+  }
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

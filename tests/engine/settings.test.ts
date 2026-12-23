@@ -30,6 +30,7 @@ describe('Settings', () => {
       summaryLanguage: null,
       vocabulary: [],
       vocabularyInPrompt: 0,
+      audioRetentionDays: 0,
       openRouterApiKey: 'missing'
     })
   })

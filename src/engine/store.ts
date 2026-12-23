@@ -149,6 +149,11 @@ const migrations: string[] = [
   CREATE TRIGGER user_notes_fts_delete AFTER DELETE ON user_notes BEGIN
     DELETE FROM meeting_text_fts WHERE meeting_id = old.meeting_id AND field = 'user-notes';
   END;
+  `,
+  // Audio retention (ticket 11): when a live Meeting's audio was kept after its Final
+  // Transcript; NULL when none is kept.
+  `
+  ALTER TABLE meetings ADD COLUMN audio_kept_at TEXT;
   `
 ]
 
@@ -172,6 +177,7 @@ interface MeetingRow {
   duration_ms: number | null
   main_language: string | null
   summary_failure_reason: string | null
+  audio_kept_at: string | null
 }
 
 interface SummaryRow {
@@ -214,7 +220,8 @@ const toMeeting = (row: MeetingRow): Meeting => ({
   createdAt: row.created_at,
   durationMs: row.duration_ms,
   mainLanguage: row.main_language,
-  summaryFailureReason: row.summary_failure_reason
+  summaryFailureReason: row.summary_failure_reason,
+  audioKeptAt: row.audio_kept_at
 })
 
 const toSegment = (row: SegmentRow): Segment => ({
@@ -417,6 +424,11 @@ export class Store {
     if (!row) return null
     const items = JSON.parse(row.items) as SummaryItems
     return { ...items, provider: row.provider, model: row.model, createdAt: row.created_at }
+  }
+
+  /** Records when the Meeting's audio was kept, or that none is kept any more (null). */
+  setAudioKeptAt(id: string, keptAt: string | null): void {
+    this.db.prepare('UPDATE meetings SET audio_kept_at = ? WHERE id = ?').run(keptAt, id)
   }
 
   setSummaryFailure(id: string, reason: string | null): void {

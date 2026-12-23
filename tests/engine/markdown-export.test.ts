@@ -27,6 +27,7 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   durationMs: 3_723_000,
   mainLanguage: 'english',
   summaryFailureReason: null,
+  audioKeptAt: null,
   finalTranscript: [],
   speakers: [],
   summary: null,

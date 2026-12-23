@@ -63,6 +63,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     summaryLanguage: null,
     vocabulary: [],
     vocabularyInPrompt: 0,
+    audioRetentionDays: 0,
     openRouterApiKey: 'missing'
   }
   /** Every change the window asked for, in order. */
@@ -409,6 +410,7 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     durationMs: 60_000,
     mainLanguage: 'portuguese',
     summaryFailureReason: null,
+    audioKeptAt: null,
     finalTranscript: [],
     summary: null,
     userNotes: '',
