@@ -1,4 +1,5 @@
 import type { RecorderState } from './recorder'
+import { needsPermission } from './warnings'
 
 /** What a menu item does; the main process maps each to a call. */
 export type TrayAction =
@@ -110,10 +111,13 @@ export function trayView(state: RecorderState, { now, shortcut }: TrayContext): 
     case 'recording': {
       const elapsed = formatElapsed(now - state.startedAt)
       const needsUser = state.warnings.some((warning) => !warning.soft)
-      const warnings: TrayMenuEntry[] = state.warnings.map((warning) => ({
-        type: 'info',
-        label: warning.soft ? warning.message : `⚠ ${warning.message}`
-      }))
+      const warnings: TrayMenuEntry[] = state.warnings.map((warning): TrayMenuEntry => {
+        const label = warning.soft ? warning.message : `⚠ ${warning.message}`
+        // Settings explains how to allow the permission, with a link to its System Settings pane.
+        return needsPermission(warning)
+          ? { type: 'action', label, action: 'open-settings', enabled: true }
+          : { type: 'info', label }
+      })
       return {
         icon: 'recording',
         title: needsUser ? `⚠ ${elapsed}` : elapsed,

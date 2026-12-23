@@ -104,6 +104,34 @@ describe('the menu bar icon', () => {
     expect(view.menu[1]).toEqual({ type: 'info', label: expect.any(String) })
   })
 
+  test('a warning about a missing permission opens Settings, which explains how to allow it', () => {
+    const view = trayView(
+      recording(0, [
+        warningFor('permission-missing', 'microphone'),
+        warningFor('channel-ended', 'system'),
+        warningFor('capture-failed', 'microphone', 'device busy')
+      ]),
+      { now: 1_000, shortcut }
+    )
+
+    expect(view.menu.slice(1, 4)).toEqual([
+      {
+        type: 'action',
+        label:
+          "⚠ Can't record the microphone: allow it in System Settings › Privacy & Security › Microphone",
+        action: 'open-settings',
+        enabled: true
+      },
+      {
+        type: 'action',
+        label: expect.stringContaining("⚠ Can't record the system audio"),
+        action: 'open-settings',
+        enabled: true
+      },
+      { type: 'info', label: "⚠ Can't record the microphone: device busy" }
+    ])
+  })
+
   test('keeps the title unmarked when every warning is soft', () => {
     const view = trayView(recording(0, [warningFor('channel-silent', 'system')]), {
       now: 1_000,

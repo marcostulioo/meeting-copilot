@@ -3,6 +3,7 @@ import type { MeetingEngine } from '../engine'
 import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
+import { needsPermission } from '../recorder/warnings'
 import { captureWindow } from './capture-window'
 import { createTray } from './tray'
 import { openHistoryWindow, openSettingsWindow, showProvisionalTranscriptWindow } from './windows'
@@ -29,7 +30,10 @@ export function startMenuBar(engine: MeetingEngine): {
     notify: (warning) => {
       console.warn(`[recorder] ${warning.message}`)
       if (Notification.isSupported()) {
-        new Notification({ title: 'Meeting Copilot', body: warning.message }).show()
+        const notification = new Notification({ title: 'Meeting Copilot', body: warning.message })
+        // Settings explains how to allow the permission, with a link to its System Settings pane.
+        if (needsPermission(warning)) notification.on('click', () => void openSettingsWindow())
+        notification.show()
       }
     }
   })
