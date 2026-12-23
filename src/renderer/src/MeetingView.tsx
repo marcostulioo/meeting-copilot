@@ -58,14 +58,12 @@ export function MeetingView({
   const [summaryError, setSummaryError] = useState<string | null>(null)
   // A Summary written before a Speaker rename or a User Notes edit doesn't reflect it until it is
   // regenerated. Remembered by the Summary's creation time, so a new Summary clears it.
-  const [staleSummary, setStaleSummary] = useState<{
-    createdAt: string
-    speakers: boolean
-    notes: boolean
-  } | null>(null)
-  const outdated =
-    meeting.summary !== null && staleSummary?.createdAt === meeting.summary.createdAt
-      ? staleSummary
+  const [staleness, setStaleness] = useState<
+    ({ summaryCreatedAt: string } & SummaryStaleness) | null
+  >(null)
+  const summaryStaleness =
+    meeting.summary !== null && staleness?.summaryCreatedAt === meeting.summary.createdAt
+      ? staleness
       : null
   const selectedKey =
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
@@ -83,25 +81,28 @@ export function MeetingView({
   }
 
   /** Marks the Summary shown as not reflecting a change the User made since it was generated. */
-  function summaryMisses(change: 'speakers' | 'notes'): void {
-    const createdAt = meeting.summary?.createdAt
-    if (!createdAt) return
-    setStaleSummary((stale) => ({
-      createdAt,
-      speakers: stale?.createdAt === createdAt && stale.speakers,
-      notes: stale?.createdAt === createdAt && stale.notes,
-      [change]: true
-    }))
+  function markSummaryStale(change: keyof SummaryStaleness): void {
+    const summaryCreatedAt = meeting.summary?.createdAt
+    if (!summaryCreatedAt) return
+    setStaleness((stale) => {
+      const same = stale?.summaryCreatedAt === summaryCreatedAt
+      return {
+        summaryCreatedAt,
+        speakers: same && stale.speakers,
+        notes: same && stale.notes,
+        [change]: true
+      }
+    })
   }
 
   async function speakerRenamed(): Promise<void> {
-    summaryMisses('speakers')
+    markSummaryStale('speakers')
     await onChanged()
   }
 
   async function generateSummary(): Promise<void> {
     setSummaryError(null)
-    setStaleSummary(null)
+    setStaleness(null)
     try {
       await api.regenerateSummary(meeting.id)
     } catch (error) {
@@ -158,9 +159,9 @@ export function MeetingView({
         </div>
       )}
 
-      {meeting.stage === 'ready' && outdated && (
+      {meeting.stage === 'ready' && summaryStaleness && (
         <div className="summary-notice">
-          <p>Regenerate the Summary to use {missingFromSummary(outdated)}.</p>
+          <p>Regenerate the Summary to use {missingFromSummary(summaryStaleness)}.</p>
           <button type="button" onClick={generateSummary}>
             Regenerate Summary
           </button>
@@ -187,12 +188,19 @@ export function MeetingView({
 
       <section aria-labelledby="user-notes-heading">
         <h3 id="user-notes-heading">User Notes</h3>
-        <UserNotesField
-          key={meeting.id}
-          meetingId={meeting.id}
-          savedNotes={meeting.userNotes}
-          onSaved={() => summaryMisses('notes')}
-        />
+        {meeting.stage === 'recording' ? (
+          // One editor per Meeting at a time: the floating window's, until the Meeting stops.
+          <p className="empty">
+            Type them in the Provisional Transcript window while the Meeting records.
+          </p>
+        ) : (
+          <UserNotesField
+            key={meeting.id}
+            meetingId={meeting.id}
+            savedNotes={meeting.userNotes}
+            onSaved={() => markSummaryStale('notes')}
+          />
+        )}
       </section>
 
       {meeting.finalTranscript.length > 0 && (
@@ -229,8 +237,14 @@ export function MeetingView({
 
 const segmentElementId = (id: number): string => `segment-${id}`
 
-/** What an outdated Summary lacks, e.g. "the new Speaker names and your User Notes". */
-const missingFromSummary = ({ speakers, notes }: { speakers: boolean; notes: boolean }): string =>
+/** What the User changed since the Summary shown was generated, which it doesn't reflect yet. */
+interface SummaryStaleness {
+  speakers: boolean
+  notes: boolean
+}
+
+/** What a stale Summary lacks, e.g. "the new Speaker names and your User Notes". */
+const missingFromSummary = ({ speakers, notes }: SummaryStaleness): string =>
   [speakers && 'the new Speaker names', notes && 'your User Notes'].filter(Boolean).join(' and ')
 
 type SummaryListName = 'decisions' | 'actionItems' | 'openQuestions'

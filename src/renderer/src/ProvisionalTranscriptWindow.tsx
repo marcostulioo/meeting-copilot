@@ -43,7 +43,7 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
   const [stopError, setStopError] = useState<string | null>(null)
   /** The Meeting's User Notes as stored when the window found it (e.g. reopened mid-Meeting). */
   const [savedNotes, setSavedNotes] = useState('')
-  const notes = useRef<UserNotesHandle>(null)
+  const notesField = useRef<UserNotesHandle>(null)
   const following = useRef(true)
   const latest = useRef<HTMLLIElement>(null)
 
@@ -105,8 +105,13 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
     setStopping(true)
     setStopError(null)
     try {
-      // Notes typed just before stopping must not wait for a pause the closing window won't see.
-      await notes.current?.flush()
+      // Notes typed just before stopping must not wait for a pause the closing window won't see,
+      // and must not be lost with it when they could not be saved.
+      if (notesField.current && !(await notesField.current.flush())) {
+        setStopError('the User Notes were not saved. Try again.')
+        setStopping(false)
+        return
+      }
       // The engine announces the stop; this window closes then.
       await api.stopMeeting(id)
     } catch (error) {
@@ -157,7 +162,7 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
           <h2 id="live-notes-heading">User Notes</h2>
           <UserNotesField
             key={meetingId}
-            ref={notes}
+            ref={notesField}
             meetingId={meetingId}
             savedNotes={savedNotes}
             rows={3}

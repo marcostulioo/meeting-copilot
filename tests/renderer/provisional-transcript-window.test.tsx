@@ -322,6 +322,43 @@ describe('User Notes in the Provisional Transcript window', () => {
     expect(await notesField()).toHaveValue('Algo')
   })
 
+  test('does not stop the Meeting when the notes typed last could not be saved', async () => {
+    recording()
+    render(<ProvisionalTranscriptWindow />)
+    await userEvent.type(await notesField(), 'Importante')
+    api.userNotesWillThrow(new Error('disk full'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop Meeting' }))
+
+    expect(api.stopRequests).toEqual([])
+    expect(
+      screen.getByText('Could not stop: the User Notes were not saved. Try again.')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop Meeting' })).toBeEnabled()
+    expect(await notesField()).toHaveValue('Importante')
+  })
+
+  test('a save that fails after a newer one succeeded never brings back the older text', async () => {
+    const meeting = recording()
+    const saves = api.holdUserNotesSaves()
+    render(<ProvisionalTranscriptWindow />)
+    await userEvent.type(await notesField(), 'Primeiro')
+    await waitFor(() => expect(saves.count()).toBe(1))
+    await userEvent.type(await notesField(), ' e segundo')
+    await userEvent.tab()
+    expect(saves.count()).toBe(2)
+
+    await act(async () => saves.succeed(1))
+    await act(async () => saves.fail(0, new Error('timeout')))
+    act(() => {
+      window.dispatchEvent(new Event('beforeunload'))
+    })
+
+    expect(saves.count()).toBe(2)
+    expect(api.userNotesSaves).toEqual([{ meetingId: meeting.id, notes: 'Primeiro e segundo' }])
+    expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument()
+  })
+
   test('has no notes field while no Meeting is being recorded', async () => {
     render(<ProvisionalTranscriptWindow />)
 

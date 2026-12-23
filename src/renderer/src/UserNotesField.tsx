@@ -6,7 +6,8 @@ export const SAVE_NOTES_AFTER_MS = 600
 
 /** Lets the window save notes still waiting for the pause, e.g. right before the Meeting stops. */
 export interface UserNotesHandle {
-  flush(): Promise<void>
+  /** Resolves false when the notes could not be saved (the field shows why). */
+  flush(): Promise<boolean>
 }
 
 type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'failed'; reason: string }
@@ -38,34 +39,47 @@ export function UserNotesField({
   /** The text typed and not yet sent to the engine; null when there is none. */
   const unsaved = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** Numbers each save, so an older one settling late never undoes a newer one. */
+  const lastSave = useRef(0)
+  const mounted = useRef(true)
   const savedCallback = useRef(onSaved)
-  savedCallback.current = onSaved
+  useEffect(() => {
+    savedCallback.current = onSaved
+  }, [onSaved])
 
-  const flush = useCallback(async (): Promise<void> => {
+  const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current)
     const text = unsaved.current
-    if (text === null) return
+    if (text === null) return true
     unsaved.current = null
+    const save = ++lastSave.current
     setState({ kind: 'saving' })
     try {
       await api.setUserNotes(meetingId, text)
-      // Newer typing is still waiting for its own save.
-      if (unsaved.current === null) setState({ kind: 'saved' })
+      if (!mounted.current) return true
+      // Newer typing is waiting for, or already in, its own save.
+      if (save === lastSave.current && unsaved.current === null) setState({ kind: 'saved' })
       savedCallback.current?.()
+      return true
     } catch (error) {
+      // A newer save carries newer text: this one is moot.
+      if (save !== lastSave.current) return true
       // Kept for the next save (the next pause, or the window closing).
       unsaved.current ??= text
-      setState({ kind: 'failed', reason: errorText(error) })
+      if (mounted.current) setState({ kind: 'failed', reason: errorText(error) })
+      return false
     }
   }, [api, meetingId])
 
   useImperativeHandle(ref, () => ({ flush }), [flush])
 
   useEffect(() => {
+    mounted.current = true
     const beforeUnload = (): void => void flush()
     window.addEventListener('beforeunload', beforeUnload)
     return () => {
       window.removeEventListener('beforeunload', beforeUnload)
+      mounted.current = false
       void flush()
     }
   }, [flush])

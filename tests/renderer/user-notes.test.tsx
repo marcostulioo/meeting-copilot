@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail, Segment, Summary } from '../../src/engine/types'
@@ -64,6 +64,28 @@ describe('User Notes in the Meeting detail', () => {
 
     await waitFor(() =>
       expect(api.userNotesSaves).toEqual([{ meetingId: meeting.id, notes: 'Retomar depois' }])
+    )
+  })
+
+  test('while the Meeting records, are left to the floating window so two editors never overwrite each other', async () => {
+    const meeting = api.save(
+      planning({ source: 'live', stage: 'recording', finalTranscript: [], summary: null })
+    )
+    render(<HistoryWindow />)
+    await openMeeting('Planejamento')
+
+    expect(screen.queryByRole('textbox', { name: 'User Notes' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Type them in the Provisional Transcript window while the Meeting records.')
+    ).toBeInTheDocument()
+
+    // Once it stops, the field opens with what was typed in the floating window meanwhile.
+    api.save({ ...meeting, stage: 'transcribing', userNotes: 'Digitado na janela flutuante' })
+    act(() =>
+      api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'transcribing' })
+    )
+    expect(await screen.findByRole('textbox', { name: 'User Notes' })).toHaveValue(
+      'Digitado na janela flutuante'
     )
   })
 

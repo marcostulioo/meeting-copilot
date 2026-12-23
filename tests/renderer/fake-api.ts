@@ -77,6 +77,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Every User Notes save the window made, in order. */
   readonly userNotesSaves: { meetingId: string; notes: string }[] = []
   private userNotesFailure: unknown
+  /** When set, each User Notes save waits for the test to settle it, by call order. */
+  private heldNotesSaves: { settle(error?: unknown): void }[] | undefined
 
   /** Makes the next "Stop Meeting" calls fail, as the engine refuses them. */
   stopWillThrow(error: unknown): void {
@@ -86,6 +88,24 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Makes the next User Notes saves fail, as when the engine refuses them. */
   userNotesWillThrow(error: unknown): void {
     this.userNotesFailure = error
+  }
+
+  /**
+   * Makes User Notes saves wait until the test settles them, in any order: `succeed(n)` or
+   * `fail(n, error)` for the nth save (from 0). `count` says how many arrived.
+   */
+  holdUserNotesSaves(): {
+    count(): number
+    succeed(n: number): void
+    fail(n: number, error: unknown): void
+  } {
+    const held: { settle(error?: unknown): void }[] = []
+    this.heldNotesSaves = held
+    return {
+      count: () => held.length,
+      succeed: (n) => held[n].settle(),
+      fail: (n, error) => held[n].settle(error)
+    }
   }
 
   /** Makes the next Settings changes fail, as the engine refuses invalid values. */
@@ -200,7 +220,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async listMeetings(): Promise<Meeting[]> {
     return [...this.meetings.values()]
-      .map(({ finalTranscript: _, speakers: __, summary: ___, userNotes: ____, ...meeting }) => meeting)
+      .map(
+        ({ finalTranscript: _, speakers: __, summary: ___, userNotes: ____, ...meeting }) => meeting
+      )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
@@ -329,6 +351,12 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   /** Like the engine: the notes replace the Meeting's, as typed. */
   async setUserNotes(meetingId: string, notes: string): Promise<void> {
+    const held = this.heldNotesSaves
+    if (held) {
+      await new Promise<void>((resolve, reject) =>
+        held.push({ settle: (error) => (error === undefined ? resolve() : reject(error)) })
+      )
+    }
     if (this.userNotesFailure !== undefined) throw this.userNotesFailure
     this.userNotesSaves.push({ meetingId, notes })
     const meeting = this.meetings.get(meetingId)
