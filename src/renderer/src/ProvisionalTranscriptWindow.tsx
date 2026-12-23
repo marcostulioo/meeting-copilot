@@ -153,13 +153,16 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
         </div>
       )}
       {meetingId && (
-        <UserNotesField
-          key={meetingId}
-          ref={notes}
-          meetingId={meetingId}
-          savedNotes={savedNotes}
-          rows={3}
-        />
+        <section className="live-notes" aria-labelledby="live-notes-heading">
+          <h2 id="live-notes-heading">User Notes</h2>
+          <UserNotesField
+            key={meetingId}
+            ref={notes}
+            meetingId={meetingId}
+            savedNotes={savedNotes}
+            rows={3}
+          />
+        </section>
       )}
       <footer className="live-footer">
         The Final Transcript replaces it once the Meeting stops.
