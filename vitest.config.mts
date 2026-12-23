@@ -42,6 +42,15 @@ export default defineConfig(({ mode }) => {
           }
         },
         {
+          test: {
+            // Unit tests of the memory benchmark's logic (process roles, phases, budget, report).
+            // The benchmark itself runs on demand with `npm run benchmark:memory`.
+            name: 'benchmarks',
+            include: ['tests/benchmarks/**/*.test.ts'],
+            environment: 'node'
+          }
+        },
+        {
           plugins: [react()],
           test: {
             name: 'renderer',
@@ -53,8 +62,8 @@ export default defineConfig(({ mode }) => {
       ],
       coverage: {
         provider: 'v8',
-        // The eval harness's scoring logic is covered too; the eval commands that drive Whisper are not.
-        include: ['src/**/*.{ts,tsx}', 'evals/lib/**/*.ts'],
+        // The eval harness's scoring logic and the benchmark's logic are covered too; the eval commands that drive Whisper are not.
+        include: ['src/**/*.{ts,tsx}', 'evals/lib/**/*.ts', 'benchmarks/lib/**/*.ts'],
         exclude: [
           // Thin Electron wiring with no domain logic (see AGENTS.md).
           'src/main/**',
@@ -79,7 +88,8 @@ export default defineConfig(({ mode }) => {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/recorder/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },
-          'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }
+          'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'benchmarks/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }
         }
       }
     }

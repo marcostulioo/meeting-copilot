@@ -1,0 +1,288 @@
+// The memory benchmark's results: per phase and per process role, peak and steady memory in
+// phys_footprint and RSS, the budget check and the Markdown summary committed next to the JSON.
+import { ELECTRON_ROLES, PROCESS_ROLES, type ProcessRole } from './processes'
+
+const MB = 1024 * 1024
+
+/** One process at one moment. */
+export interface ProcessSample {
+  pid: number
+  role: ProcessRole
+  rssBytes: number
+  /** phys_footprint; null when `footprint` could not read the process. */
+  footprintBytes: number | null
+}
+
+/** Every app process at one moment of a phase. */
+export interface Sample {
+  phase: string
+  /** Milliseconds since the benchmark started. */
+  atMs: number
+  processes: ProcessSample[]
+}
+
+/** Over a phase's samples: the highest value and the median (what the phase settles at). */
+export interface Stat {
+  peakBytes: number
+  steadyBytes: number
+}
+
+export interface Usage {
+  footprint: Stat
+  rss: Stat
+}
+
+export interface RoleSummary extends Usage {
+  role: ProcessRole
+  /** Most processes of this role alive at once. */
+  processes: number
+}
+
+export interface PhaseSummary {
+  phase: string
+  samples: number
+  roles: RoleSummary[]
+  /** Electron's own processes (main, GPU, network, audio, renderers, utilities). */
+  electron: Usage
+  /** Every app process, sidecars included. */
+  total: Usage
+  /** How many processes of each role were alive in the phase's last sample. */
+  atEnd: Partial<Record<ProcessRole, number>>
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+const stat = (values: number[]): Stat => ({
+  peakBytes: values.length ? Math.max(...values) : 0,
+  steadyBytes: median(values)
+})
+
+/** Sums of the processes `keep` selects, one per sample. */
+function usage(samples: Sample[], keep: (process: ProcessSample) => boolean): Usage {
+  const footprints: number[] = []
+  const rss: number[] = []
+  for (const sample of samples) {
+    const kept = sample.processes.filter(keep)
+    footprints.push(kept.reduce((sum, process) => sum + (process.footprintBytes ?? 0), 0))
+    rss.push(kept.reduce((sum, process) => sum + process.rssBytes, 0))
+  }
+  return { footprint: stat(footprints), rss: stat(rss) }
+}
+
+/**
+ * Summarizes one phase. A role that is alive for part of the phase counts as 0 in the other
+ * samples, so its steady value is what the phase costs over its length.
+ */
+export function summarizePhase(phase: string, samples: Sample[]): PhaseSummary {
+  const roles: RoleSummary[] = []
+  for (const role of PROCESS_ROLES) {
+    const counts = samples.map((s) => s.processes.filter((p) => p.role === role).length)
+    const processes = Math.max(0, ...counts)
+    if (processes === 0) continue
+    roles.push({ role, processes, ...usage(samples, (p) => p.role === role) })
+  }
+  const atEnd: Partial<Record<ProcessRole, number>> = {}
+  for (const process of samples.at(-1)?.processes ?? []) {
+    atEnd[process.role] = (atEnd[process.role] ?? 0) + 1
+  }
+  return {
+    phase,
+    samples: samples.length,
+    roles,
+    electron: usage(samples, (p) => ELECTRON_ROLES.has(p.role)),
+    total: usage(samples, () => true),
+    atEnd
+  }
+}
+
+/** Summarizes every phase, in the order the phases ran. */
+export function summarizePhases(samples: Sample[]): PhaseSummary[] {
+  const phases = [...new Set(samples.map((sample) => sample.phase))]
+  return phases.map((phase) =>
+    summarizePhase(
+      phase,
+      samples.filter((sample) => sample.phase === phase)
+    )
+  )
+}
+
+/** A budget line: the app's total footprint over some phases must stay under a limit. */
+export interface BudgetRule {
+  name: string
+  phases: string[]
+  /** `steady` for states the app sits in, `peak` for work that comes and goes. */
+  measure: 'peak' | 'steady'
+  limitBytes: number
+}
+
+export interface BudgetCheck extends BudgetRule {
+  /** The worst of the rule's phases; undefined when none of them was measured. */
+  measuredBytes?: number
+  worstPhase?: string
+  met: boolean
+}
+
+/** The ticket-15 budget, in phys_footprint (what Activity Monitor shows). */
+export const MEMORY_BUDGET: BudgetRule[] = [
+  {
+    name: 'Idle (menu bar only)',
+    phases: ['idle', 'history-closed', 'idle-after-meeting'],
+    measure: 'steady',
+    limitBytes: 150 * MB
+  },
+  {
+    name: 'During a Meeting (all processes)',
+    phases: ['recording', 'processing'],
+    measure: 'peak',
+    limitBytes: 2560 * MB
+  }
+]
+
+export function checkBudget(summaries: PhaseSummary[], rules: BudgetRule[]): BudgetCheck[] {
+  return rules.map((rule) => {
+    let worst: PhaseSummary | undefined
+    const value = (summary: PhaseSummary): number =>
+      rule.measure === 'peak'
+        ? summary.total.footprint.peakBytes
+        : summary.total.footprint.steadyBytes
+    for (const summary of summaries) {
+      if (!rule.phases.includes(summary.phase)) continue
+      if (!worst || value(summary) > value(worst)) worst = summary
+    }
+    if (!worst) return { ...rule, met: false }
+    const measuredBytes = value(worst)
+    return { ...rule, measuredBytes, worstPhase: worst.phase, met: measuredBytes < rule.limitBytes }
+  })
+}
+
+/**
+ * Processes still alive at the end of `after` that were not at the end of `before`: what a
+ * closed window or an idle sidecar left behind.
+ */
+export function leftBehind(
+  before: PhaseSummary,
+  after: PhaseSummary
+): Partial<Record<ProcessRole, number>> {
+  const extra: Partial<Record<ProcessRole, number>> = {}
+  for (const role of PROCESS_ROLES) {
+    const more = (after.atEnd[role] ?? 0) - (before.atEnd[role] ?? 0)
+    if (more > 0) extra[role] = more
+  }
+  return extra
+}
+
+/** Everything one benchmark run measured, as stored in benchmarks/results/memory.json. */
+export interface MemoryReport {
+  date: string
+  machine: { chip: string; memoryGb: number; macos: string }
+  versions: Record<string, string>
+  /** Load averages (1, 5, 15 min) and other whisper-server processes, before and after. */
+  load: {
+    before: number[]
+    after: number[]
+    otherWhisperServersBefore: number
+    otherWhisperServersAfter: number
+  }
+  clipSeconds: number
+  phases: { name: string; description: string; startedAtMs: number; endedAtMs: number }[]
+  summaries: PhaseSummary[]
+  budget: BudgetCheck[]
+  /** What each phase left alive compared with the phase before it. */
+  leftBehind: {
+    phase: string
+    comparedWith: string
+    processes: Partial<Record<ProcessRole, number>>
+  }[]
+  meeting?: { stage: string; failure?: string; summaryFailure?: string }
+  error?: string
+}
+
+const mb = (bytes: number): string => String(Math.round(bytes / MB))
+const pair = ({ peakBytes, steadyBytes }: Stat): string => `${mb(steadyBytes)} / ${mb(peakBytes)}`
+const describeRoles = (roles: Partial<Record<ProcessRole, number>>): string =>
+  Object.entries(roles)
+    .map(([role, count]) => `${count} ${role}`)
+    .join(', ') || 'nothing'
+
+/** The Markdown summary: phase totals, the per-process table, the budget and the leftovers. */
+export function renderMemoryMarkdown(report: MemoryReport): string {
+  const lines: string[] = []
+  const { machine, load } = report
+  lines.push('# Memory benchmark', '')
+  lines.push(
+    `${report.date}, ${machine.chip}, ${machine.memoryGb} GB, macOS ${machine.macos}. ` +
+      Object.entries(report.versions)
+        .map(([name, version]) => `${name} ${version}`)
+        .join(', ') +
+      '.'
+  )
+  lines.push(
+    `Load average before/after: ${load.before.join(' ')} / ${load.after.join(' ')}; ` +
+      `other whisper-server processes on the machine: ${load.otherWhisperServersBefore} / ${load.otherWhisperServersAfter}. ` +
+      `Recording clip: ${report.clipSeconds} s.`,
+    ''
+  )
+  lines.push(
+    'Values are MB, **steady (median) / peak** over each phase, sampled every second. ' +
+      'phys_footprint is what Activity Monitor shows; RSS counts the shared Electron framework once per process.',
+    ''
+  )
+
+  lines.push('## Totals per phase', '')
+  lines.push(
+    '| Phase | What happens | Footprint, Electron | Footprint, all | RSS, Electron | RSS, all |',
+    '| --- | --- | --- | --- | --- | --- |'
+  )
+  for (const summary of report.summaries) {
+    const description = report.phases.find((p) => p.name === summary.phase)?.description ?? ''
+    lines.push(
+      `| ${summary.phase} | ${description} | ${pair(summary.electron.footprint)} | ${pair(summary.total.footprint)} | ${pair(summary.electron.rss)} | ${pair(summary.total.rss)} |`
+    )
+  }
+  lines.push('')
+
+  lines.push('## Per process', '')
+  lines.push('| Phase | Process (count) | Footprint | RSS |', '| --- | --- | --- | --- |')
+  for (const summary of report.summaries) {
+    for (const role of summary.roles) {
+      lines.push(
+        `| ${summary.phase} | ${role.role} (${role.processes}) | ${pair(role.footprint)} | ${pair(role.rss)} |`
+      )
+    }
+  }
+  lines.push('')
+
+  lines.push('## Budget (phys_footprint)', '')
+  lines.push('| Budget | Measured | Limit | Met |', '| --- | --- | --- | --- |')
+  for (const check of report.budget) {
+    const measured =
+      check.measuredBytes === undefined
+        ? 'not measured'
+        : `${mb(check.measuredBytes)} MB ${check.measure} (${check.worstPhase})`
+    lines.push(
+      `| ${check.name} | ${measured} | ${mb(check.limitBytes)} MB | ${check.met ? 'yes' : 'no'} |`
+    )
+  }
+  lines.push('')
+
+  lines.push('## Left behind', '')
+  for (const entry of report.leftBehind) {
+    lines.push(
+      `- End of ${entry.phase} vs. end of ${entry.comparedWith}: ${describeRoles(entry.processes)}`
+    )
+  }
+  if (report.meeting) {
+    const { stage, failure, summaryFailure } = report.meeting
+    lines.push(
+      '',
+      `Meeting reached \`${stage}\`${failure ? ` (failure: ${failure})` : ''}${summaryFailure ? ` (Summary failed: ${summaryFailure})` : ''}.`
+    )
+  }
+  if (report.error) lines.push('', `**The run stopped early:** ${report.error}`)
+  return lines.join('\n') + '\n'
+}

@@ -11,7 +11,8 @@
     "src/shared/**/*",
     "scripts/**/*",
     "tests/**/*",
-    "evals/**/*"
+    "evals/**/*",
+    "benchmarks/**/*"
   ],
   "compilerOptions": {
     "composite": true,
