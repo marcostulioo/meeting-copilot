@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
 import { AutoExportSetting } from './AutoExportSetting'
+import { RecordingPermissions } from './RecordingPermissions'
 import { ShortcutSetting } from './ShortcutSetting'
 import { errorText } from './format'
 
@@ -29,8 +30,8 @@ const retentionLabel = (days: number | null): string =>
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
- * The Settings window: summary provider and model, OpenRouter API key, summary language,
- * Vocabulary, audio retention, global shortcut and auto-export.
+ * The Settings window: how to allow recording, summary provider and model, OpenRouter API key,
+ * summary language, Vocabulary, audio retention, global shortcut and auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -44,6 +45,7 @@ export function SettingsWindow(): React.JSX.Element {
   return (
     <main className="settings">
       <h1>Settings</h1>
+      <RecordingPermissions />
       {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
       {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
     </main>

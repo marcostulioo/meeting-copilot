@@ -1,6 +1,7 @@
-import { BrowserWindow, clipboard, dialog, ipcMain } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import {
   IMPORTABLE_EXTENSIONS,
+  type Channel,
   type CopyablePart,
   type ExportSettings,
   type MeetingEngine,
@@ -8,6 +9,7 @@ import {
 } from '../engine'
 import type { Recorder } from '../recorder/recorder'
 import type { GlobalShortcut } from '../recorder/global-shortcut'
+import { privacySettingsUrl } from '../recorder/warnings'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
 import { openSettingsWindow } from './windows'
 
@@ -47,6 +49,9 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })
+  ipcMain.handle(IpcChannel.openPrivacySettings, (_event, channel: Channel) =>
+    shell.openExternal(privacySettingsUrl(channel))
+  )
   ipcMain.handle(
     IpcChannel.renameSpeaker,
     (_event, meetingId: string, label: string, name: string) =>

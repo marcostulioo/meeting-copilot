@@ -1,6 +1,7 @@
 // Contract between the renderer and the main process. The bridge only forwards
 // calls and events to the Meeting engine; it holds no domain logic.
 import type {
+  Channel,
   CopyablePart,
   EngineEvent,
   ExportSettings,
@@ -31,6 +32,7 @@ export const IpcChannel = {
   saveOpenRouterApiKey: 'settings:save-openrouter-api-key',
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
   openSettings: 'settings:open-window',
+  openPrivacySettings: 'settings:open-privacy-settings',
   renameSpeaker: 'meetings:rename-speaker',
   setUserNotes: 'meetings:set-user-notes',
   stopMeeting: 'meetings:stop',
@@ -94,6 +96,11 @@ export interface MeetingCopilotApi {
   removeOpenRouterApiKey(): Promise<SettingsState>
   /** Opens the Settings window, or focuses it if it is already open. */
   openSettings(): Promise<void>
+  /**
+   * Opens the System Settings pane where the User allows Meeting Copilot to record `channel`:
+   * Privacy & Security › Microphone, or › Screen & System Audio Recording for the system audio.
+   */
+  openPrivacySettings(channel: Channel): Promise<void>
   /** The global shortcut that starts and stops a Meeting, and whether it works. */
   getShortcut(): Promise<ShortcutStatus>
   /**

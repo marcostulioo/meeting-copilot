@@ -1,4 +1,5 @@
 import type {
+  Channel,
   CopyablePart,
   EngineEvent,
   ExportSettings,
@@ -377,6 +378,20 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async openSettings(): Promise<void> {
     this.openSettingsCount++
+  }
+
+  /** The System Settings panes the User asked to open, in order. */
+  readonly privacySettingsOpened: Channel[] = []
+  private privacySettingsFailure: unknown
+
+  /** Makes opening System Settings fail, as when macOS refuses the link. */
+  privacySettingsWillThrow(error: unknown): void {
+    this.privacySettingsFailure = error
+  }
+
+  async openPrivacySettings(channel: Channel): Promise<void> {
+    if (this.privacySettingsFailure !== undefined) throw this.privacySettingsFailure
+    this.privacySettingsOpened.push(channel)
   }
 
   /** Like the engine: the name replaces the Speaker's current one on its Segments; blank restores the label. */

@@ -276,4 +276,34 @@ describe('opening Settings from the history window', () => {
 
     expect(api.openSettingsCount).toBe(1)
   })
+
+  test('explains how to allow recording, with a link to each System Settings pane', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    const permissions = await screen.findByRole('region', { name: 'Recording permissions' })
+    expect(permissions).toHaveTextContent('Privacy & Security › Microphone')
+    expect(permissions).toHaveTextContent(
+      'Privacy & Security › Screen & System Audio Recording › System Audio Recording Only'
+    )
+    await user.click(within(permissions).getByRole('button', { name: 'Open Microphone settings' }))
+    await user.click(
+      within(permissions).getByRole('button', { name: 'Open System Audio Recording settings' })
+    )
+
+    expect(api.privacySettingsOpened).toEqual(['microphone', 'system'])
+  })
+
+  test('says why System Settings could not be opened', async () => {
+    const user = userEvent.setup()
+    api.privacySettingsWillThrow(new Error('No application knows how to open the link'))
+    render(<SettingsWindow />)
+
+    const permissions = await screen.findByRole('region', { name: 'Recording permissions' })
+    await user.click(within(permissions).getByRole('button', { name: 'Open Microphone settings' }))
+
+    expect(await within(permissions).findByRole('alert')).toHaveTextContent(
+      'Could not open System Settings: No application knows how to open the link'
+    )
+  })
 })

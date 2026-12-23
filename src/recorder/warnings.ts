@@ -47,6 +47,30 @@ const SETTINGS: Record<Channel, string> = {
     'System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only'
 }
 
+/**
+ * Links that open each Channel's pane in System Settings › Privacy & Security. The anchors are
+ * the ones System Settings lists for these panes on macOS 26 (Privacy_AudioCapture is the
+ * "System Audio Recording Only" list of the Screen & System Audio Recording pane).
+ */
+const PRIVACY_SETTINGS_URL: Record<Channel, string> = {
+  microphone: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  system: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
+}
+
+/** The link that opens the System Settings pane where the User allows recording `channel`. */
+export function privacySettingsUrl(channel: Channel): string {
+  // The renderer names the Channel: refuse anything else rather than open an unknown link.
+  if (!Object.hasOwn(PRIVACY_SETTINGS_URL, channel)) throw new Error(`Unknown Channel: ${channel}`)
+  return PRIVACY_SETTINGS_URL[channel]
+}
+
+/**
+ * Whether the warning asks the User to allow a capture permission in System Settings, which the
+ * Settings window explains, with a link to each pane.
+ */
+export const needsPermission = (warning: Warning): boolean =>
+  warning.kind === 'permission-missing' || warning.kind === 'channel-ended'
+
 /** The warning the User sees about `channel` (null: the Meeting as a whole). */
 export function warningFor(kind: WarningKind, channel: Channel | null, detail?: string): Warning {
   const name = channel ? CHANNEL_NAME[channel] : 'the Meeting'
