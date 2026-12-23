@@ -4,7 +4,9 @@
 // Imports each meeting of evals/datasets/vocabulary-meetings/ twice through the Meeting engine,
 // without and then with the Vocabulary listed for it in vocabulary.json (set through Settings,
 // as the User would), and writes the WER and term recall of both transcripts per model to
-// evals/results/vocabulary.json and vocabulary.md.
+// evals/results/vocabulary.json and vocabulary.md. Each meeting is also measured "late": after
+// three synthetic meetings that name none of its terms (~7.7 min), since Whisper decodes in
+// 30 s windows and a prompt that only reached the first ones would not help a long Meeting.
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +14,8 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 import { createMeetingEngine, type MeetingEngine } from '../../src/engine'
 import models from '../../src/shared/models.json'
+import { decodeToPcm } from '../../tests/support/pcm'
+import { encodeWav } from '../lib/audio'
 import { parseGroundTruth, referenceTranscript } from '../lib/ground-truth'
 import {
   renderVocabularyMarkdown,
@@ -26,6 +30,7 @@ import {
   REPO_DIR,
   RESULTS_DIR,
   run,
+  SYNTHETIC_MEETINGS_DIR,
   VOCABULARY_MEETINGS_DIR
 } from './environment'
 import { startRefusingSummaryProvider } from './refusing-summary-provider'
@@ -64,6 +69,48 @@ async function vocabularyMeetings(): Promise<Meeting[]> {
       }
     })
   )
+}
+
+/** Synthetic meetings with none of the Vocabulary's terms, played before a meeting to test it late. */
+const LEAD_IN_MEETINGS = [
+  '01-sprint-planning',
+  '02-incident-postmortem',
+  '08-architecture-discussion'
+]
+
+/**
+ * The meeting preceded by the lead-in meetings, as one WAV in `workDir`, with the reference of
+ * the whole: what a long Meeting whose rare names come late looks like.
+ */
+async function lateVersion(meeting: Meeting, workDir: string): Promise<Meeting> {
+  const leadIns = await Promise.all(
+    LEAD_IN_MEETINGS.map(async (id) =>
+      parseGroundTruth(
+        JSON.parse(await readFile(join(SYNTHETIC_MEETINGS_DIR, `${id}.ground-truth.json`), 'utf8'))
+      )
+    )
+  )
+  const pieces = [
+    ...(await Promise.all(
+      leadIns.map((truth) => decodeToPcm(join(SYNTHETIC_MEETINGS_DIR, truth.audio)))
+    )),
+    await decodeToPcm(meeting.path)
+  ]
+  const samples = new Int16Array(pieces.reduce((total, piece) => total + piece.length, 0))
+  let offset = 0
+  for (const piece of pieces) {
+    samples.set(piece, offset)
+    offset += piece.length
+  }
+  const path = join(workDir, `${meeting.id}-late.wav`)
+  await writeFile(path, encodeWav(samples, 16_000))
+  const leadInMinutes = (offset - pieces.at(-1)!.length) / 16_000 / 60
+  return {
+    id: `${meeting.id}, after ${leadInMinutes.toFixed(1)} min of other meetings`,
+    path,
+    reference: [...leadIns.map(referenceTranscript), meeting.reference].join(' '),
+    vocabulary: meeting.vocabulary
+  }
 }
 
 /** Imports a file and resolves with its Final Transcript as one text. */
@@ -133,7 +180,9 @@ test('WER and term recall without and with the Vocabulary', async () => {
     )
   }
 
+  const workDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-eval-'))
   const meetings = await vocabularyMeetings()
+  for (const meeting of [...meetings]) meetings.push(await lateVersion(meeting, workDir))
   const provider = await startRefusingSummaryProvider()
   const runs: VocabularyReport['runs'] = []
   try {
@@ -148,6 +197,7 @@ test('WER and term recall without and with the Vocabulary', async () => {
     }
   } finally {
     await provider.close()
+    await rm(workDir, { recursive: true, force: true })
   }
 
   const report: VocabularyReport = {
