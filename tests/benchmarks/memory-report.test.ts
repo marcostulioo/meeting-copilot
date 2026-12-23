@@ -162,6 +162,7 @@ describe('renderMemoryMarkdown', () => {
       otherWhisperServersAfter: 1
     },
     clipSeconds: 150,
+    source: 'live',
     phases: [
       { name: 'idle', description: 'menu bar only', startedAtMs: 0, endedAtMs: 30_000 },
       { name: 'recording', description: 'afplay clip', startedAtMs: 30_000, endedAtMs: 180_000 }
@@ -178,6 +179,7 @@ describe('renderMemoryMarkdown', () => {
       '2026-12-23, Apple M5, 16 GB, macOS 26.6.2. Electron 45.8.2, whisper.cpp 1.9.6.'
     )
     expect(markdown).toContain('Load average before/after: 2.1 3 4 / 5 4 3')
+    expect(markdown).toContain('Meeting: 150 s clip recorded live as system audio.')
     expect(markdown).toContain(
       '| idle | menu bar only | 40 / 40 | 40 / 40 | 120 / 120 | 120 / 120 |'
     )
@@ -199,9 +201,11 @@ describe('renderMemoryMarkdown', () => {
       budget: checkBudget([], MEMORY_BUDGET),
       leftBehind: [{ phase: 'history-closed', comparedWith: 'idle', processes: {} }],
       meeting: { stage: 'failed', failure: 'no audio' },
-      error: 'recording: the Meeting did not start'
+      error: 'recording: the Meeting did not start',
+      source: 'import'
     })
     expect(markdown).toContain('| Idle (menu bar only) | not measured | 150 MB | no |')
+    expect(markdown).toContain('Meeting: 150 s clip imported as a file (no live recording).')
     expect(markdown).toContain('- End of history-closed vs. end of idle: nothing')
     expect(markdown).toContain('Meeting reached `failed` (failure: no audio).')
     expect(markdown).toContain('**The run stopped early:** recording: the Meeting did not start')

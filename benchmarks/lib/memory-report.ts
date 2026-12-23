@@ -189,6 +189,8 @@ export interface MemoryReport {
     otherWhisperServersAfter: number
   }
   clipSeconds: number
+  /** How the clip became a Meeting: recorded live through the capture, or imported as a file. */
+  source: 'live' | 'import'
   phases: { name: string; description: string; startedAtMs: number; endedAtMs: number }[]
   summaries: PhaseSummary[]
   budget: BudgetCheck[]
@@ -224,7 +226,9 @@ export function renderMemoryMarkdown(report: MemoryReport): string {
   lines.push(
     `Load average before/after: ${load.before.join(' ')} / ${load.after.join(' ')}; ` +
       `other whisper-server processes on the machine: ${load.otherWhisperServersBefore} / ${load.otherWhisperServersAfter}. ` +
-      `Recording clip: ${report.clipSeconds} s.`,
+      (report.source === 'live'
+        ? `Meeting: ${report.clipSeconds} s clip recorded live as system audio.`
+        : `Meeting: ${report.clipSeconds} s clip imported as a file (no live recording).`),
     ''
   )
   lines.push(

@@ -3,8 +3,11 @@
 // sampling every app process's phys_footprint and RSS each second. Writes
 // benchmarks/results/memory.json and memory.md.
 //
-//   npm run benchmark:memory               builds the app first
-//   SKIP_BUILD=1 npm run benchmark:memory  reuses out/
+//   npm run benchmark:memory                       builds the app first
+//   SKIP_BUILD=1 npm run benchmark:memory          reuses out/
+//   BENCHMARK_SOURCE=import npm run benchmark:memory
+//       imports the clip instead of recording it: no capture permissions needed, and the
+//       processing phase (Final Transcript, Speaker separation) is the same pipeline
 //
 // It plays a pt-BR clip with `afplay` while recording, so keep the volume up and nobody
 // talking; it takes about 10 minutes. The models come from your installed ones. Close other
@@ -35,6 +38,7 @@ const DB = join(DATA_DIR, 'meeting-copilot.sqlite')
 const LOG = join(STAGE, 'app.log')
 const RESULTS = join(ROOT, 'benchmarks/results')
 
+const SOURCE = process.env.BENCHMARK_SOURCE === 'import' ? 'import' : 'live'
 const IDLE_MS = 30_000
 const WINDOW_MS = 20_000
 const STARTUP_SETTLE_MS = 15_000
@@ -155,9 +159,35 @@ test('memory benchmark', async () => {
       'history-open': 'history window open',
       'history-closed': 'history window closed',
       recording: `recording ${clipSeconds} s of system audio (\`afplay\`), Provisional Transcript on`,
-      processing: 'Final Transcript, Speaker separation, Summary',
+      processing:
+        SOURCE === 'live'
+          ? 'Final Transcript, Speaker separation, Summary'
+          : `importing the ${clipSeconds} s clip: Final Transcript, Speaker separation, Summary`,
       'sidecar-idle-timeout': "waiting for whisper-server's idle timeout",
       'idle-after-meeting': 'menu bar only again, sidecars gone'
+    }
+    const recording: Phase = {
+      name: 'recording',
+      run: async () => {
+        const logBefore = readFileSync(LOG, 'utf8').length
+        signal()
+        meetingId = await waitFor('the Meeting to start recording', 20_000, () =>
+          query(
+            `SELECT id FROM meetings WHERE source = 'live' AND stage = 'recording' AND created_at >= '${started}' LIMIT 1`
+          )
+        )
+        // Both Channels must open; a pending macOS permission prompt would record silence.
+        await waitFor('both Channels to open (is a permission prompt waiting?)', 20_000, () => {
+          const log = readFileSync(LOG, 'utf8').slice(logBefore)
+          return (
+            log.includes('[capture] system opened') && log.includes('[capture] microphone opened')
+          )
+        })
+        await sleep(2_000)
+        run('afplay', [clip])
+        await sleep(2_000)
+        signal()
+      }
     }
     const phases: Phase[] = [
       { name: 'startup', run: () => sleep(STARTUP_SETTLE_MS) },
@@ -176,32 +206,20 @@ test('memory benchmark', async () => {
           await sleep(WINDOW_MS)
         }
       },
-      {
-        name: 'recording',
-        run: async () => {
-          const logBefore = readFileSync(LOG, 'utf8').length
-          signal()
-          meetingId = await waitFor('the Meeting to start recording', 20_000, () =>
-            query(
-              `SELECT id FROM meetings WHERE source = 'live' AND stage = 'recording' AND created_at >= '${started}' LIMIT 1`
-            )
-          )
-          // Both Channels must open; a pending macOS permission prompt would record silence.
-          await waitFor('both Channels to open (is a permission prompt waiting?)', 20_000, () => {
-            const log = readFileSync(LOG, 'utf8').slice(logBefore)
-            return (
-              log.includes('[capture] system opened') && log.includes('[capture] microphone opened')
-            )
-          })
-          await sleep(2_000)
-          run('afplay', [clip])
-          await sleep(2_000)
-          signal()
-        }
-      },
+      ...(SOURCE === 'live' ? [recording] : []),
       {
         name: 'processing',
         run: async () => {
+          if (SOURCE === 'import') {
+            const wav = join(DATA_DIR, 'meeting-ptbr.wav')
+            run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', clip, wav])
+            signal(`import ${wav}`)
+            meetingId = await waitFor('the import to start', 20_000, () =>
+              query(
+                `SELECT id FROM meetings WHERE source = 'imported' AND created_at >= '${started}' LIMIT 1`
+              )
+            )
+          }
           await waitFor('the Meeting to be processed', 15 * 60_000, () =>
             ['ready', 'failed'].includes(
               query(`SELECT stage FROM meetings WHERE id = '${meetingId}'`)
@@ -263,6 +281,7 @@ test('memory benchmark', async () => {
         otherWhisperServersAfter: otherWhisperServers(appPids)
       },
       clipSeconds,
+      source: SOURCE,
       phases: result.phases.map((p) => ({ ...p, description: descriptions[p.name] ?? '' })),
       summaries,
       budget: checkBudget(summaries, MEMORY_BUDGET),
