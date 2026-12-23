@@ -4,7 +4,7 @@ import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { captureWindow } from './capture-window'
 import { createTray } from './tray'
-import { openHistoryWindow, openSettingsWindow } from './windows'
+import { openHistoryWindow, openSettingsWindow, showLiveTranscriptWindow } from './windows'
 
 /** Starts and stops a Meeting from anywhere. Making it configurable is ticket 11. */
 const SHORTCUT = 'Alt+Command+R'
@@ -35,6 +35,7 @@ export function startMenuBar(engine: MeetingEngine): Recorder {
   const toggle = (): void => void recorder.toggle()
   const actions: Record<TrayAction, () => void> = {
     toggle,
+    'show-live-transcript': () => void showLiveTranscriptWindow(),
     'open-history': () => void openHistoryWindow(),
     'open-settings': () => void openSettingsWindow(),
     quit: () => app.quit()

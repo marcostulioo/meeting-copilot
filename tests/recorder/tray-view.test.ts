@@ -60,6 +60,7 @@ describe('the menu bar icon', () => {
     expect(labels(view.menu)).toEqual([
       'Recording',
       'Stop Meeting',
+      'Show Live Transcript',
       '---',
       'Open History',
       'Settings…',
@@ -67,6 +68,22 @@ describe('the menu bar icon', () => {
       'Quit Meeting Copilot'
     ])
     expect(view.menu[1]).toMatchObject({ action: 'toggle', enabled: true })
+    expect(view.menu[2]).toEqual({
+      type: 'action',
+      label: 'Show Live Transcript',
+      action: 'show-live-transcript',
+      enabled: true
+    })
+  })
+
+  test.each([
+    [{ status: 'idle' } as RecorderState],
+    [{ status: 'starting' } as RecorderState],
+    [{ status: 'stopping', meetingId: 'm1' } as RecorderState]
+  ])('offers the live transcript only while recording, not while %o', (state) => {
+    const view = trayView(state, { now: 0, shortcut })
+
+    expect(labels(view.menu)).not.toContain('Show Live Transcript')
   })
 
   test('lists the warnings and marks the title when one needs the User', () => {

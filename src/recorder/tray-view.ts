@@ -1,7 +1,12 @@
 import type { RecorderState } from './recorder'
 
 /** What a menu item does; the main process maps each to a call. */
-export type TrayAction = 'toggle' | 'open-history' | 'open-settings' | 'quit'
+export type TrayAction =
+  | 'toggle'
+  | 'show-live-transcript'
+  | 'open-history'
+  | 'open-settings'
+  | 'quit'
 
 export type TrayMenuEntry =
   | { type: 'action'; label: string; action: TrayAction; enabled: boolean; accelerator?: string }
@@ -119,6 +124,13 @@ export function trayView(state: RecorderState, { now, shortcut }: TrayContext): 
           { type: 'info', label: 'Recording' },
           ...warnings,
           toggle('Stop Meeting', true),
+          // Reopens the floating window after the User closed it.
+          {
+            type: 'action',
+            label: 'Show Live Transcript',
+            action: 'show-live-transcript',
+            enabled: true
+          },
           ...shortcutProblem,
           ...windows
         ]
