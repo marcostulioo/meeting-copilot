@@ -63,5 +63,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # One test file at a time: the runner has 5 vCPUs, and several whisper-servers transcribing
+      # at once (one per engine test file) oversubscribe them so badly that each inference takes
+      # minutes instead of seconds. Locally the files still run in parallel.
       - name: Test with coverage
-        run: npm run test:coverage
+        run: npm run test:coverage -- --no-file-parallelism
