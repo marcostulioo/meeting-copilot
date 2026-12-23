@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { appendBothInFrames, tone } from '../support/pcm'
+import { appendBothInFrames, appendInFrames, concat, tone, zeros } from '../support/pcm'
 import {
   importReady,
   startWithFakeWhisperServer,
@@ -41,6 +41,24 @@ describe('the Vocabulary', () => {
 
     const prompts = (await t.whisperRequests()).map((request) => request.prompt)
     expect(prompts).toEqual(['Thaynara, Zabbix.', 'Thaynara, Zabbix.'])
+  })
+
+  test('reaches whisper-server for the Provisional Transcript, changed mid-Meeting too', async () => {
+    t = await startWithFakeWhisperServer({ describeSound: {} })
+    t.engine.updateSettings({ vocabulary: ['Thaynara'] })
+    const meeting = await t.engine.startMeeting()
+    const provisionalCount = (): number =>
+      t!.events.filter((event) => event.type === 'provisional-segments').length
+
+    // A phrase and a pause: the pause ends a chunk, which is transcribed while recording.
+    appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(3_000, 440), zeros(2_000)))
+    await t.waitForEvent(() => provisionalCount() === 1)
+    t.engine.updateSettings({ vocabulary: ['Thaynara', 'Zabbix'] })
+    appendInFrames(t.engine, meeting.id, 'microphone', concat(tone(3_000, 660), zeros(2_000)))
+    await t.waitForEvent(() => provisionalCount() === 2)
+
+    const prompts = (await t.whisperRequests()).map((request) => request.prompt)
+    expect(prompts).toEqual(['Thaynara.', 'Thaynara, Zabbix.'])
   })
 
   test('sends no prompt while it is empty', async () => {
