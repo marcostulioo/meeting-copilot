@@ -63,6 +63,7 @@ describe('runPhases', () => {
     )
 
     expect(result.error).toBeUndefined()
+    expect(result.failedPhase).toBeUndefined()
     expect(result.samples.map((sample) => sample.phase)).toEqual([
       'idle',
       'idle',
@@ -111,6 +112,7 @@ describe('runPhases', () => {
 
     expect(ran).toEqual(['idle', 'recording'])
     expect(result.error).toBe('recording: the Meeting did not start')
+    expect(result.failedPhase).toBe('recording')
     expect(result.samples.map((sample) => sample.phase)).toEqual(['idle', 'recording'])
     expect(result.phases.map((phase) => phase.name)).toEqual(['idle', 'recording'])
   })

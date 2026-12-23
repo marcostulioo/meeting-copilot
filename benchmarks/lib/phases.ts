@@ -29,6 +29,8 @@ export interface PhaseRun {
   phases: PhaseTiming[]
   /** Set when a phase (or the sampler) failed: the phases after it never ran. */
   error?: string
+  /** The phase that failed. */
+  failedPhase?: string
 }
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -68,6 +70,7 @@ export async function runPhases(phases: Phase[], options: PhaseRunOptions): Prom
     } catch (error) {
       await Promise.allSettled([work, sampling])
       run.phases.push({ name: phase.name, startedAtMs, endedAtMs: now() - origin })
+      run.failedPhase = phase.name
       run.error = `${phase.name}: ${error instanceof Error ? error.message : String(error)}`
       return run
     }

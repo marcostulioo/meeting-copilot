@@ -1,7 +1,7 @@
 // Memory benchmark (ticket 15): runs the built app through LaunchServices on a throwaway data
 // folder and drives it through idle, the history window, a recorded Meeting and its processing,
 // sampling every app process's phys_footprint and RSS each second. Writes
-// benchmarks/results/memory.json and memory.md.
+// benchmarks/results/memory-live.json and memory-live.md (memory-import.* with an import).
 //
 //   npm run benchmark:memory                       builds the app first
 //   SKIP_BUILD=1 npm run benchmark:memory          reuses out/
@@ -135,7 +135,13 @@ test('memory benchmark', async () => {
     env: { ...process.env, MEETING_COPILOT_DATA_DIR: DATA_DIR, MEETING_COPILOT_STAGE: STAGE },
     stdio: 'ignore'
   })
-  const quit = (): void => void tryRun('pkill', ['-f', `MacOS/Electron ${STAGE}`])
+  // Quits the app (it stops whisper-server and closes the database first), then makes sure.
+  const quit = async (): Promise<void> => {
+    tryRun('pkill', ['-f', `MacOS/Electron ${STAGE}`])
+    await waitFor('the app to quit', 15_000, () => !appPid()).catch(() =>
+      tryRun('pkill', ['-KILL', '-f', `MacOS/Electron ${STAGE}`])
+    )
+  }
   let pid = 0
   try {
     pid = await waitFor('the menu bar (see app.log)', 10 * 60_000, () => {
@@ -151,6 +157,8 @@ test('memory benchmark', async () => {
     }
     const appRoles = (): string[] => readProcesses(pid).map((p) => p.role)
     let meetingId = ''
+    const notes: string[] = []
+    let captureBlocked = false
     const started = new Date().toISOString().slice(0, 19)
 
     const descriptions: Record<string, string> = {
@@ -176,13 +184,28 @@ test('memory benchmark', async () => {
             `SELECT id FROM meetings WHERE source = 'live' AND stage = 'recording' AND created_at >= '${started}' LIMIT 1`
           )
         )
-        // Both Channels must open; a pending macOS permission prompt would record silence.
-        await waitFor('both Channels to open (is a permission prompt waiting?)', 20_000, () => {
+        // Both Channels must open; a pending macOS permission prompt leaves them waiting. Then
+        // the Meeting still records (silence) and stops, so the teardown is measured anyway.
+        const opened = await waitFor('both Channels to open', 20_000, () => {
           const log = readFileSync(LOG, 'utf8').slice(logBefore)
           return (
             log.includes('[capture] system opened') && log.includes('[capture] microphone opened')
           )
-        })
+        }).then(
+          () => true,
+          () => false
+        )
+        if (!opened) {
+          captureBlocked = true
+          notes.push(
+            'the capture never opened (a macOS permission prompt was waiting), so the Meeting recorded ' +
+              'no audio: the recording phase has no provisional transcription and processing had nothing ' +
+              'to transcribe. Window and sidecar teardown were still measured.'
+          )
+          await sleep(30_000)
+          signal()
+          return
+        }
         await sleep(2_000)
         run('afplay', [clip])
         await sleep(2_000)
@@ -282,27 +305,34 @@ test('memory benchmark', async () => {
       },
       clipSeconds,
       source: SOURCE,
-      phases: result.phases.map((p) => ({ ...p, description: descriptions[p.name] ?? '' })),
+      phases: result.phases.map((p) => ({
+        ...p,
+        description:
+          (descriptions[p.name] ?? '') +
+          (p.name === result.failedPhase ? ' (**stopped early**, see below)' : '') +
+          (p.name === 'recording' && captureBlocked ? ' (**capture blocked**, see below)' : '')
+      })),
       summaries,
       budget: checkBudget(summaries, MEMORY_BUDGET),
       leftBehind: [...compare('history-closed', 'idle'), ...compare('idle-after-meeting', 'idle')],
       meeting: stage
         ? { stage, failure: failure || undefined, summaryFailure: summaryFailure || undefined }
         : undefined,
+      notes: notes.length ? notes : undefined,
       error: result.error
     }
 
     mkdirSync(RESULTS, { recursive: true })
-    writeFileSync(join(RESULTS, 'memory.json'), JSON.stringify(report, null, 2) + '\n')
+    writeFileSync(join(RESULTS, `memory-${SOURCE}.json`), JSON.stringify(report, null, 2) + '\n')
     const markdown = renderMemoryMarkdown(report)
-    writeFileSync(join(RESULTS, 'memory.md'), markdown)
+    writeFileSync(join(RESULTS, `memory-${SOURCE}.md`), markdown)
     // Every sample, for digging into a phase; too big and noisy to commit.
     const samplesFile = join(DATA_DIR, 'samples.json')
     writeFileSync(samplesFile, JSON.stringify(result.samples))
     console.info(`${markdown}\nEvery sample: ${samplesFile}`)
     expect(result.error).toBeUndefined()
   } finally {
-    quit()
+    await quit()
     app.kill()
   }
 })

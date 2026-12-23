@@ -201,6 +201,8 @@ export interface MemoryReport {
     processes: Partial<Record<ProcessRole, number>>
   }[]
   meeting?: { stage: string; failure?: string; summaryFailure?: string }
+  /** What made this run differ from a normal one (e.g. capture blocked), without stopping it. */
+  notes?: string[]
   error?: string
 }
 
@@ -287,6 +289,7 @@ export function renderMemoryMarkdown(report: MemoryReport): string {
       `Meeting reached \`${stage}\`${failure ? ` (failure: ${failure})` : ''}${summaryFailure ? ` (Summary failed: ${summaryFailure})` : ''}.`
     )
   }
+  for (const note of report.notes ?? []) lines.push('', `**Note:** ${note}`)
   if (report.error) lines.push('', `**The run stopped early:** ${report.error}`)
   return lines.join('\n') + '\n'
 }

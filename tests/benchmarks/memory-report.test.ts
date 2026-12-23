@@ -191,6 +191,7 @@ describe('renderMemoryMarkdown', () => {
     expect(markdown).toContain('- End of recording vs. end of idle: 1 whisper-server')
     expect(markdown).toContain('Meeting reached `ready` (Summary failed: no API key).')
     expect(markdown).not.toContain('stopped early')
+    expect(markdown).not.toContain('**Note:**')
   })
 
   it('says when a budget was not measured, nothing was left behind or the run stopped early', () => {
@@ -202,12 +203,14 @@ describe('renderMemoryMarkdown', () => {
       leftBehind: [{ phase: 'history-closed', comparedWith: 'idle', processes: {} }],
       meeting: { stage: 'failed', failure: 'no audio' },
       error: 'recording: the Meeting did not start',
+      notes: ['both Channels stayed pending'],
       source: 'import'
     })
     expect(markdown).toContain('| Idle (menu bar only) | not measured | 150 MB | no |')
     expect(markdown).toContain('Meeting: 150 s clip imported as a file (no live recording).')
     expect(markdown).toContain('- End of history-closed vs. end of idle: nothing')
     expect(markdown).toContain('Meeting reached `failed` (failure: no audio).')
+    expect(markdown).toContain('**Note:** both Channels stayed pending')
     expect(markdown).toContain('**The run stopped early:** recording: the Meeting did not start')
   })
 })
