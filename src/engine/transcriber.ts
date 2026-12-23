@@ -22,13 +22,19 @@ export interface Transcription {
  * A piece of live audio transcribed on its own (see `Transcriber.transcribeSamples`), with what
  * it takes to join a word split between it and the piece before.
  */
+/**
+ * The start of a piece of audio that finishes the previous piece's last word ("ine" after
+ * "pipel"), to be appended to the previous piece's last Segment; `endMs` is set when nothing
+ * else came with it, so that Segment now ends there.
+ */
+export interface CarriedWord {
+  text: string
+  endMs: number | null
+}
+
 export interface ChunkTranscription extends Transcription {
-  /**
-   * The start of the audio that finishes the previous piece's last word ("ine" after "pipel"),
-   * to be appended to the previous piece's last Segment; `endMs` is set when nothing else came
-   * with it, so that Segment now ends there. Only when `previousText` was given.
-   */
-  carried: { text: string; endMs: number | null } | null
+  /** The end of the previous piece's last word, if any. Only when `previousText` was given. */
+  carried: CarriedWord | null
   /** What this piece's transcript ends with, to pass as `previousText` with the next piece. */
   lastText: string
 }

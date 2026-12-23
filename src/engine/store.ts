@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
+import type { CarriedWord } from './transcriber'
 import type {
   Channel,
   Meeting,
@@ -303,7 +304,7 @@ export class Store {
     id: string,
     channel: Channel,
     speaker: string,
-    carried: { text: string; endMs: number | null } | null,
+    carried: CarriedWord | null,
     segments: Omit<NewSegment, 'channel' | 'speaker'>[]
   ): Segment[] {
     return this.transaction(() => {

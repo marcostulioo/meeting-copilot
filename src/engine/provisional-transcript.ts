@@ -1,9 +1,8 @@
-import { CHANNELS } from './live-recording'
+import { CHANNELS, LIVE_SAMPLE_RATE } from './live-recording'
 import type { ChunkTranscription, TranscribedSegment } from './transcriber'
 import type { Channel } from './types'
 
-/** Live audio is 16 kHz mono 16-bit PCM: 16 samples per millisecond. */
-const SAMPLES_PER_MS = 16
+const SAMPLES_PER_MS = LIVE_SAMPLE_RATE / 1000
 const samplesToMs = (samples: number): number => Math.round(samples / SAMPLES_PER_MS)
 
 /**

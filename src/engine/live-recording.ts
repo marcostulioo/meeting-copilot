@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import type { Channel } from './types'
 
 /** Live audio arrives as 16 kHz mono 16-bit PCM, the format whisper-server expects. */
-const LIVE_SAMPLE_RATE = 16_000
+export const LIVE_SAMPLE_RATE = 16_000
 const BYTES_PER_SAMPLE = 2
 const BYTE_RATE = LIVE_SAMPLE_RATE * BYTES_PER_SAMPLE
 const HEADER_BYTES = 44
