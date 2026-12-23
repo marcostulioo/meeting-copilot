@@ -50,6 +50,7 @@ import type {
   SettingsState,
   Speaker
 } from './types'
+import { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
 
@@ -231,6 +232,17 @@ export interface MeetingEngine {
    * Throws when turning it on without an absolute folder.
    */
   setExportSettings(settings: ExportSettings): void
+  /**
+   * The global shortcut that starts and stops a Meeting, as an Electron accelerator
+   * ("Alt+Command+R" until the User changes it). The engine only stores it; registering it
+   * with macOS is up to the menu bar.
+   */
+  getGlobalShortcut(): string
+  /**
+   * Stores a new global shortcut and returns it as stored (see `normalizeShortcut`). Throws a
+   * reason the User can read for one that is not a valid shortcut, keeping the one it had.
+   */
+  setGlobalShortcut(accelerator: string): string
   /** The User's Settings, with where the OpenRouter API key comes from (never the key itself). */
   getSettings(): SettingsState
   /**
@@ -261,6 +273,7 @@ const CLOSED_MID_SEPARATION = 'Meeting Copilot was closed before its Speakers we
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
+const GLOBAL_SHORTCUT_KEY = 'globalShortcut'
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
 /** A live Meeting's transcription: the Segments of all its Channels, merged in time order. */
@@ -964,6 +977,24 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         throw new Error('The export folder must be an absolute path')
       }
       store.setSetting(EXPORT_SETTINGS_KEY, { autoExport: enabled, folder })
+    },
+
+    getGlobalShortcut() {
+      assertOpen()
+      const stored = store.getSetting<unknown>(GLOBAL_SHORTCUT_KEY)
+      // Checked again, as Settings are: a value only a hand-edited database could hold is dropped.
+      try {
+        return typeof stored === 'string' ? normalizeShortcut(stored) : DEFAULT_GLOBAL_SHORTCUT
+      } catch {
+        return DEFAULT_GLOBAL_SHORTCUT
+      }
+    },
+
+    setGlobalShortcut(accelerator) {
+      assertOpen()
+      const shortcut = normalizeShortcut(accelerator)
+      store.setSetting(GLOBAL_SHORTCUT_KEY, shortcut)
+      return shortcut
     },
 
     async regenerateSummary(id) {
