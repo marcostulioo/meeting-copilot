@@ -94,10 +94,11 @@ export function startMenuBar(engine: MeetingEngine): {
   // the data folder's command file: scripts/check-capture.sh and the memory benchmark use it,
   // since nothing else can press the shortcut or click the menu bar (see dev-command.ts).
   if (!app.isPackaged) {
-    const devActions: Record<DevCommand, () => void> = {
-      toggle,
-      'open-history': () => void openHistoryWindow(),
-      'close-windows': closeAllWindows
+    const runDevCommand = (command: DevCommand): void => {
+      if (command.type === 'toggle') toggle()
+      else if (command.type === 'open-history') openHistoryWindow()
+      else if (command.type === 'close-windows') closeAllWindows()
+      else engine.importFile(command.path).catch((error) => console.warn(`[menu bar] ${error}`))
     }
     process.on('SIGUSR2', () => {
       const file = join(app.getPath('userData'), DEV_COMMAND_FILE)
@@ -109,8 +110,10 @@ export function startMenuBar(engine: MeetingEngine): {
         contents = undefined
       }
       const command = parseDevCommand(contents)
-      console.info(`[menu bar] SIGUSR2: ${command ?? `unknown command "${contents?.trim()}"`}`)
-      if (command) devActions[command]()
+      console.info(
+        `[menu bar] SIGUSR2: ${command?.type ?? `unknown command "${contents?.trim()}"`}`
+      )
+      if (command) runDevCommand(command)
     })
   }
 
