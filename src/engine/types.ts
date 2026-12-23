@@ -73,6 +73,12 @@ export interface Settings {
    * null writes each Summary in its Meeting's main language.
    */
   summaryLanguage: string | null
+  /**
+   * Names and terms transcription should spell as written here (people, products, jargon), in
+   * the User's order. Passed to Whisper as its initial prompt; only the terms that fit the
+   * prompt's limit are used, first ones first (see `SettingsState.vocabularyInPrompt`).
+   */
+  vocabulary: string[]
 }
 
 /**
@@ -84,6 +90,11 @@ export type ApiKeyStatus = 'saved' | 'environment' | 'missing'
 /** Settings as the Settings window shows them. */
 export interface SettingsState extends Settings {
   openRouterApiKey: ApiKeyStatus
+  /**
+   * How many of the Vocabulary's terms (the first ones) fit Whisper's initial prompt and are
+   * used; the rest are kept but not sent.
+   */
+  vocabularyInPrompt: number
 }
 
 /** A Decision or Open Question, linked to the Segments that serve as its evidence. */

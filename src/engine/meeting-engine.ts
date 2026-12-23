@@ -50,6 +50,7 @@ import type {
   SettingsState,
   Speaker
 } from './types'
+import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
 
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
@@ -313,14 +314,18 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const now = options.clock ?? (() => new Date())
   const summaryOptions = options.summary ?? {}
 
-  const currentSettings = (): SettingsState => ({
-    ...settingsFrom(store.getAllSettings()),
-    openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
-      ? 'saved'
-      : summaryOptions.environmentApiKey
-        ? 'environment'
-        : 'missing'
-  })
+  const currentSettings = (): SettingsState => {
+    const settings = settingsFrom(store.getAllSettings())
+    return {
+      ...settings,
+      vocabularyInPrompt: vocabularyPrompt(settings.vocabulary).termsInPrompt,
+      openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
+        ? 'saved'
+        : summaryOptions.environmentApiKey
+          ? 'environment'
+          : 'missing'
+    }
+  }
 
   /** The saved API key, decrypted, or else the environment one. */
   async function openRouterApiKey(): Promise<string | undefined> {
@@ -374,6 +379,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     vadModelPath: options.transcription.vadModelPath,
     language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
+    initialPrompt: () => vocabularyPrompt(currentSettings().vocabulary).prompt,
     onStarted: (url) => emit({ type: 'transcriber-started', url }),
     onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
   })
@@ -706,7 +712,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     let recorded: RecordedChannel[]
     try {
       const channels = await Promise.all(
-        CHANNELS.map((channel) => readRecordedChannel(channel, channelAudioPath(meetingId, channel)))
+        CHANNELS.map((channel) =>
+          readRecordedChannel(channel, channelAudioPath(meetingId, channel))
+        )
       )
       recorded = channels.filter((channel) => channel !== undefined)
     } catch (error) {
@@ -789,7 +797,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       const extension = extname(filePath).toLowerCase()
       if (!(IMPORTABLE_EXTENSIONS as readonly string[]).includes(extension)) {
-        throw new Error(`Unsupported audio file "${extension}". Use ${IMPORTABLE_EXTENSIONS.join(', ')}.`)
+        throw new Error(
+          `Unsupported audio file "${extension}". Use ${IMPORTABLE_EXTENSIONS.join(', ')}.`
+        )
       }
       if (!existsSync(filePath)) throw new Error(`Audio file not found: ${filePath}`)
 

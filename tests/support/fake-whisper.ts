@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Meeting } from '../../src/engine'
@@ -42,6 +43,15 @@ type InferenceAnswers = FakeInferenceAnswer | FakeInferenceAnswer[]
 /** Answers chosen by the uploaded WAV's duration in ms, e.g. one per live Channel. */
 type AnswersByDuration = Record<number, FakeInferenceAnswer>
 
+/** A test engine whose whisper-server is the fake one. */
+export interface FakeWhisperTestEngine extends TestEngine {
+  /**
+   * The form fields of every request the fake whisper-server got so far, in order (all but the
+   * audio file), e.g. `{ response_format: 'verbose_json', prompt: '…' }`.
+   */
+  whisperRequests(): Promise<Record<string, string>[]>
+}
+
 /**
  * Starts an engine whose whisper-server behaves as `behavior` says; `overrides` sets up the rest
  * of it (e.g. Speaker separation). Its data folder is a new one the engine owns, unless
@@ -50,16 +60,25 @@ type AnswersByDuration = Record<number, FakeInferenceAnswer>
 export async function startWithFakeWhisperServer(
   behavior: FakeWhisperBehavior,
   overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'transcription' | 'ownsDataDir'> = {}
-): Promise<TestEngine> {
+): Promise<FakeWhisperTestEngine> {
   const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
   const modelPath = join(dataDir, `fake-model-${randomUUID()}.json`)
   await writeFile(modelPath, JSON.stringify(behavior))
-  return startTestEngine({
+  const t = await startTestEngine({
     ...overrides,
     dataDir,
     ownsDataDir: !overrides.dataDir,
     transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
   })
+  const requestsFile = `${modelPath}.requests.jsonl`
+  return {
+    ...t,
+    async whisperRequests() {
+      if (!existsSync(requestsFile)) return []
+      const lines = (await readFile(requestsFile, 'utf8')).split('\n').filter(Boolean)
+      return lines.map((line) => JSON.parse(line) as Record<string, string>)
+    }
+  }
 }
 
 /**
@@ -77,7 +96,9 @@ export const transcriptAnswer = (
  * Starts an engine whose whisper-server transcribes the nth import as the nth transcript,
  * so tests can choose what each Meeting says.
  */
-export function startWithTranscripts(...transcripts: FakeSegment[][]): Promise<TestEngine> {
+export function startWithTranscripts(
+  ...transcripts: FakeSegment[][]
+): Promise<FakeWhisperTestEngine> {
   return startWithFakeWhisperServer({ inference: transcripts.map((s) => transcriptAnswer(s)) })
 }
 

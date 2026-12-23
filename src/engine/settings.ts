@@ -1,5 +1,6 @@
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
 import type { Settings } from './types'
+import { parseVocabulary } from './vocabulary'
 
 /** What a Setting is until the User changes it. */
 export const DEFAULT_SETTINGS: Settings = {
@@ -7,7 +8,8 @@ export const DEFAULT_SETTINGS: Settings = {
   openRouterModel: DEFAULT_SUMMARY_MODEL,
   ollamaBaseUrl: 'http://localhost:11434/v1',
   ollamaModel: 'qwen3:8b',
-  summaryLanguage: null
+  summaryLanguage: null,
+  vocabulary: []
 }
 
 /** Trims `value` and throws "<what> cannot be blank" when nothing is left (or it is not text). */
@@ -58,7 +60,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
       throw new Error('The summary language must be a language name in letters, e.g. "portuguese"')
     }
     return language
-  }
+  },
+  vocabulary: parseVocabulary
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

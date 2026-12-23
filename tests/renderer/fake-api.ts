@@ -61,6 +61,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     ollamaBaseUrl: 'http://localhost:11434/v1',
     ollamaModel: 'qwen3:8b',
     summaryLanguage: null,
+    vocabulary: [],
+    vocabularyInPrompt: 0,
     openRouterApiKey: 'missing'
   }
   /** Every change the window asked for, in order. */

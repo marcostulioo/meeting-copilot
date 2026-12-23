@@ -66,12 +66,22 @@ interface VerboseJson {
   error?: string
 }
 
+export interface WhisperServerTranscriberOptions extends WhisperSidecarOptions {
+  /**
+   * The initial prompt for the next request (the Vocabulary), read for each one so a change in
+   * Settings applies at once; null for none.
+   */
+  initialPrompt?: () => string | null
+}
+
 /** Transcriber backed by whisper.cpp's `whisper-server`, run as an on-demand sidecar. */
 export class WhisperServerTranscriber implements Transcriber {
   private readonly sidecar: WhisperSidecar
+  private readonly initialPrompt: () => string | null
 
-  constructor(options: WhisperSidecarOptions) {
+  constructor({ initialPrompt, ...options }: WhisperServerTranscriberOptions) {
     this.sidecar = new WhisperSidecar(options)
+    this.initialPrompt = initialPrompt ?? (() => null)
   }
 
   async transcribe(wavPath: string): Promise<Transcription> {
@@ -93,7 +103,8 @@ export class WhisperServerTranscriber implements Transcriber {
     const result = (await this.sidecar.use((url) =>
       postInference(`${url}/inference`, wav, {
         response_format: 'verbose_json',
-        temperature: '0.0'
+        temperature: '0.0',
+        ...this.promptFields()
       })
     )) as VerboseJson
 
@@ -103,6 +114,16 @@ export class WhisperServerTranscriber implements Transcriber {
 
   close(): Promise<void> {
     return this.sidecar.close()
+  }
+
+  /**
+   * The initial prompt, carried: whisper.cpp otherwise conditions only the first 30 s window
+   * on it, and later windows on the text transcribed before them, so a name said after the
+   * first half-minute of a Meeting would never see the Vocabulary.
+   */
+  private promptFields(): Record<string, string> {
+    const prompt = this.initialPrompt()
+    return prompt === null ? {} : { prompt, carry_initial_prompt: 'true' }
   }
 }
 

@@ -19,7 +19,7 @@ afterEach(async () => {
 })
 
 describe('Settings', () => {
-  test('start with OpenRouter, the default model and the Meeting language', async () => {
+  test('start with OpenRouter, the default model, the Meeting language and no Vocabulary', async () => {
     t = await startTestEngine({ summary: { environmentApiKey: undefined } })
 
     expect(t.engine.getSettings()).toEqual({
@@ -28,6 +28,8 @@ describe('Settings', () => {
       ollamaBaseUrl: 'http://localhost:11434/v1',
       ollamaModel: 'qwen3:8b',
       summaryLanguage: null,
+      vocabulary: [],
+      vocabularyInPrompt: 0,
       openRouterApiKey: 'missing'
     })
   })

@@ -18,7 +18,9 @@
 //                                                             so tests know what any chunk says
 //                                                             ("inferenceByDurationMs" goes first)
 // A string body is sent as is (to simulate invalid JSON); anything else is sent as JSON.
-import { readFileSync } from 'node:fs'
+// Each POST /inference appends its form fields (all but the audio file) as a line of JSON to
+// `<model file>.requests.jsonl`, so tests can check what the engine asked for (e.g. the prompt).
+import { appendFileSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
 const flag = (name) => process.argv[process.argv.indexOf(name) + 1]
@@ -45,6 +47,7 @@ if (behavior.exitOnStart) {
       req.on('data', (chunk) => chunks.push(chunk))
       req.on('end', () => {
         const upload = Buffer.concat(chunks)
+        appendFileSync(`${flag('--model')}.requests.jsonl`, `${JSON.stringify(formFields(upload))}\n`)
         const byDuration = behavior.inferenceByDurationMs?.[String(wavDurationMs(upload))]
         const described = behavior.describeSound && {
           body: { language: 'portuguese', segments: describeSound(wavSamples(upload)) },
@@ -105,4 +108,14 @@ function describeSound(samples) {
   })
   if (start >= 0) close()
   return segments
+}
+
+/** The text fields of a multipart body, which the engine sends before the audio file. */
+function formFields(body) {
+  const head = body.subarray(0, body.indexOf('name="file"')).toString('utf8')
+  const fields = {}
+  for (const [, name, value] of head.matchAll(/name="([^"]+)"\r\n\r\n([\s\S]*?)\r\n--/g)) {
+    fields[name] = value
+  }
+  return fields
 }

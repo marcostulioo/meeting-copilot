@@ -6,8 +6,12 @@ import { errorText } from './format'
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
 const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'italian']
 
-/** What the form edits: everything but the API key status, which the engine would refuse. */
-const editableSettings = ({ openRouterApiKey: _, ...settings }: SettingsState): Settings => settings
+/** What the form edits: everything but what the engine reports and would refuse. */
+const editableSettings = ({
+  openRouterApiKey: _,
+  vocabularyInPrompt: __,
+  ...settings
+}: SettingsState): Settings => settings
 
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
