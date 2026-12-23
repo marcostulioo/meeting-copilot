@@ -11,6 +11,12 @@
 //   { "inferenceByDurationMs": { "2000": answer, ... } }      answer by the uploaded WAV's duration
 //                                                             (falls back to "inference"), so tests
 //                                                             can tell a live Meeting's Channels apart
+//   { "describeSound": { "delayMs": 0 } }                     transcribe each stretch of sound in the
+//                                                             uploaded WAV (runs of non-zero samples
+//                                                             apart by 300 ms of zeros) as a segment
+//                                                             "<frequency> Hz" at its time in the WAV,
+//                                                             so tests know what any chunk says
+//                                                             ("inferenceByDurationMs" goes first)
 // A string body is sent as is (to simulate invalid JSON); anything else is sent as JSON.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -38,9 +44,13 @@ if (behavior.exitOnStart) {
       const chunks = []
       req.on('data', (chunk) => chunks.push(chunk))
       req.on('end', () => {
-        const byDuration = behavior.inferenceByDurationMs?.[String(wavDurationMs(Buffer.concat(chunks)))]
-        const { status = 200, body = {}, delayMs = 0 } =
-          byDuration ?? answer
+        const upload = Buffer.concat(chunks)
+        const byDuration = behavior.inferenceByDurationMs?.[String(wavDurationMs(upload))]
+        const described = behavior.describeSound && {
+          body: { language: 'portuguese', segments: describeSound(wavSamples(upload)) },
+          delayMs: behavior.describeSound.delayMs
+        }
+        const { status = 200, body = {}, delayMs = 0 } = byDuration ?? described ?? answer
         setTimeout(() => {
           res
             .writeHead(status, { 'Content-Type': 'application/json' })
@@ -57,4 +67,42 @@ if (behavior.exitOnStart) {
 function wavDurationMs(body) {
   const data = body.indexOf('data', body.indexOf('WAVE'))
   return data < 0 ? -1 : Math.round((body.readUInt32LE(data + 4) / 32_000) * 1000)
+}
+
+/** The 16-bit samples of the WAV inside a multipart body. */
+function wavSamples(body) {
+  const data = body.indexOf('data', body.indexOf('WAVE'))
+  const size = body.readUInt32LE(data + 4)
+  const samples = []
+  for (let i = 0; i < size; i += 2) samples.push(body.readInt16LE(data + 8 + i))
+  return samples
+}
+
+/**
+ * One segment per stretch of sound: from its first to its last non-zero sample, named after its
+ * frequency (zero crossings), rounded to 10 Hz. Text starts with a space, as whisper's does.
+ */
+function describeSound(samples) {
+  const rate = 16_000
+  const gap = rate * 0.3
+  const segments = []
+  let start = -1
+  let last = -1
+  const close = () => {
+    let crossings = 0
+    for (let i = start + 1; i <= last; i++) {
+      if (samples[i - 1] < 0 !== samples[i] < 0) crossings++
+    }
+    const seconds = (last + 1 - start) / rate
+    const hz = Math.round(crossings / 2 / seconds / 10) * 10
+    segments.push({ start: start / rate, end: (last + 1) / rate, text: ` ${hz} Hz` })
+  }
+  samples.forEach((sample, i) => {
+    if (sample === 0) return
+    if (start >= 0 && i - last > gap) close()
+    if (start < 0 || i - last > gap) start = i
+    last = i
+  })
+  if (start >= 0) close()
+  return segments
 }

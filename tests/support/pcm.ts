@@ -15,11 +15,11 @@ const FRAME_SAMPLES = 1_600
 /** `ms` of digital silence: what a Channel delivers when its capture is broken. */
 export const zeros = (ms: number): Int16Array => new Int16Array((ms * SAMPLE_RATE) / 1000)
 
-/** `ms` of a quiet 440 Hz tone: audio that is not silence, though not speech either. */
-export function tone(ms: number): Int16Array {
+/** `ms` of a quiet tone (440 Hz unless given): audio that is not silence, though not speech either. */
+export function tone(ms: number, hz = 440): Int16Array {
   const samples = new Int16Array((ms * SAMPLE_RATE) / 1000)
   for (let i = 0; i < samples.length; i++) {
-    samples[i] = Math.round(3_000 * Math.sin((2 * Math.PI * 440 * i) / SAMPLE_RATE))
+    samples[i] = Math.round(3_000 * Math.sin((2 * Math.PI * hz * i) / SAMPLE_RATE))
   }
   return samples
 }

@@ -226,11 +226,12 @@ export class Store {
     }
   }
 
-  private transaction(work: () => void): void {
+  private transaction<T>(work: () => T): T {
     this.db.exec('BEGIN')
     try {
-      work()
+      const result = work()
       this.db.exec('COMMIT')
+      return result
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error
@@ -275,10 +276,13 @@ export class Store {
     this.db.prepare('UPDATE meetings SET duration_ms = ? WHERE id = ?').run(durationMs, id)
   }
 
-  /** Replaces the Meeting's Final Transcript and records its main language in one transaction. */
+  /**
+   * Replaces the Meeting's Final Transcript, and its Provisional Transcript with it, and records
+   * its main language in one transaction.
+   */
   saveFinalTranscript(id: string, mainLanguage: string | null, segments: NewSegment[]): void {
     this.transaction(() => {
-      this.db.prepare(`DELETE FROM segments WHERE meeting_id = ? AND kind = 'final'`).run(id)
+      this.db.prepare(`DELETE FROM segments WHERE meeting_id = ?`).run(id)
       const insert = this.db.prepare(
         `INSERT INTO segments (meeting_id, kind, channel, speaker, start_ms, end_ms, text)
          VALUES (?, 'final', ?, ?, ?, ?, ?)`
@@ -288,6 +292,63 @@ export class Store {
       }
       this.db.prepare('UPDATE meetings SET main_language = ? WHERE id = ?').run(mainLanguage, id)
     })
+  }
+
+  /**
+   * Adds Provisional Transcript Segments of one Channel. `carried` text is first appended to
+   * the Channel's last provisional Segment (a word split between two pieces of live audio),
+   * whose end moves to `carried.endMs` when given. Returns the Segments added or changed.
+   */
+  addProvisionalSegments(
+    id: string,
+    channel: Channel,
+    speaker: string,
+    carried: { text: string; endMs: number | null } | null,
+    segments: Omit<NewSegment, 'channel' | 'speaker'>[]
+  ): Segment[] {
+    return this.transaction(() => {
+      const ids: number[] = []
+      const last =
+        carried &&
+        (this.db
+          .prepare(
+            `SELECT id FROM segments WHERE meeting_id = ? AND kind = 'provisional' AND channel = ?
+             ORDER BY start_ms DESC, id DESC LIMIT 1`
+          )
+          .get(id, channel) as { id: number } | undefined)
+      if (carried && last) {
+        this.db
+          .prepare(
+            `UPDATE segments SET text = text || ?, end_ms = MAX(end_ms, COALESCE(?, end_ms))
+             WHERE id = ?`
+          )
+          .run(carried.text, carried.endMs, last.id)
+        ids.push(last.id)
+      }
+      const insert = this.db.prepare(
+        `INSERT INTO segments (meeting_id, kind, channel, speaker, start_ms, end_ms, text)
+         VALUES (?, 'provisional', ?, ?, ?, ?, ?) RETURNING id`
+      )
+      for (const s of segments) {
+        const row = insert.get(id, channel, speaker, s.startMs, s.endMs, s.text) as { id: number }
+        ids.push(row.id)
+      }
+      const select = this.db.prepare(
+        'SELECT id, channel, speaker, start_ms, end_ms, text FROM segments WHERE id = ?'
+      )
+      return ids.map((segmentId) => toSegment(select.get(segmentId) as unknown as SegmentRow))
+    })
+  }
+
+  /** The Provisional Transcript, until the Final Transcript replaces it. */
+  getProvisionalTranscript(id: string): Segment[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, channel, speaker, start_ms, end_ms, text FROM segments
+         WHERE meeting_id = ? AND kind = 'provisional' ORDER BY start_ms, id`
+      )
+      .all(id)
+    return (rows as unknown as SegmentRow[]).map(toSegment)
   }
 
   /**

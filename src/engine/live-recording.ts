@@ -19,7 +19,7 @@ const SILENCE_WARNING_SAMPLES = (SILENCE_WARNING_MS * LIVE_SAMPLE_RATE) / 1000
 const LATE_START_TOLERANCE_SAMPLES = LIVE_SAMPLE_RATE
 
 /** A canonical 44-byte WAV header for 16 kHz mono 16-bit PCM with `dataBytes` of audio. */
-function wavHeader(dataBytes: number): Buffer {
+export function wavHeader(dataBytes: number): Buffer {
   const header = Buffer.alloc(HEADER_BYTES)
   header.write('RIFF', 0, 'ascii')
   header.writeUInt32LE(36 + dataBytes, 4)
@@ -41,7 +41,7 @@ function wavHeader(dataBytes: number): Buffer {
  * The samples' bytes as WAV stores them (little-endian). An Int16Array uses the CPU's byte
  * order, which is little-endian on Apple Silicon, the only platform the app supports.
  */
-const littleEndianBytes = (samples: Int16Array): Buffer =>
+export const littleEndianBytes = (samples: Int16Array): Buffer =>
   Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)
 
 /**
@@ -184,7 +184,9 @@ export class LiveRecording {
 
   constructor(
     private readonly pathOf: (channel: Channel) => string,
-    private readonly onSilent: (channel: Channel) => void
+    private readonly onSilent: (channel: Channel) => void,
+    /** Every sample written to a Channel, padding included: the Channel on the Meeting's timeline. */
+    private readonly onWritten: (channel: Channel, samples: Int16Array) => void = () => {}
   ) {}
 
   append(channel: Channel, samples: Int16Array): void {
@@ -192,9 +194,9 @@ export class LiveRecording {
     if (!state.file) {
       state.file = new WavFileWriter(this.pathOf(channel))
       const late = this.furthestSamples()
-      if (late > LATE_START_TOLERANCE_SAMPLES) this.write(state, new Int16Array(late))
+      if (late > LATE_START_TOLERANCE_SAMPLES) this.write(channel, state, new Int16Array(late))
     }
-    this.write(state, samples)
+    this.write(channel, state, samples)
     this.warnSilentChannels()
   }
 
@@ -207,8 +209,9 @@ export class LiveRecording {
     })
   }
 
-  private write(state: ChannelState, samples: Int16Array): void {
+  private write(channel: Channel, state: ChannelState, samples: Int16Array): void {
     state.file!.append(samples)
+    this.onWritten(channel, samples)
     state.samples += samples.length
     const lastSound = samples.findLastIndex((sample) => sample !== 0)
     if (lastSound >= 0) {

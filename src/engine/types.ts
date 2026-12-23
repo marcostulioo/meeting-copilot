@@ -188,6 +188,14 @@ export type EngineEvent =
    * or a broken capture. Raised once per silent stretch; audio with sound re-arms it.
    */
   | { type: 'channel-silent'; meetingId: string; channel: Channel }
+  /**
+   * Provisional Transcript Segments of the recording Meeting, as each short piece of a Channel's
+   * audio is transcribed: Speaker "Me" (microphone) or "Others" (system audio), times from the
+   * Meeting's start. A Segment already announced comes again, with the same id, when a word
+   * split between two pieces is joined: the latest version of each id replaces the earlier one.
+   * The Final Transcript replaces them all after the Meeting stops.
+   */
+  | { type: 'provisional-segments'; meetingId: string; segments: Segment[] }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 

@@ -30,6 +30,12 @@ export type FakeWhisperBehavior =
   | { neverReady: true }
   | { inference: InferenceAnswers; inferenceByDurationMs?: AnswersByDuration }
   | { inference?: InferenceAnswers; inferenceByDurationMs: AnswersByDuration }
+  /**
+   * Transcribes each stretch of sound in the audio (non-zero samples apart by 300 ms of zeros) as
+   * a segment "<frequency> Hz" at its time in the uploaded audio, e.g. " 440 Hz" for `tone(ms)`.
+   * Audio of a duration in `inferenceByDurationMs` gets that answer instead.
+   */
+  | { describeSound: { delayMs?: number }; inferenceByDurationMs?: AnswersByDuration }
 
 /** The nth request gets the nth answer (the last one repeats). */
 type InferenceAnswers = FakeInferenceAnswer | FakeInferenceAnswer[]

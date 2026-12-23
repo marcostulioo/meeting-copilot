@@ -19,6 +19,7 @@ import {
   type Diarizer,
   type StartDiarizationProcess
 } from './diarizer'
+import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import { labelSegments } from './speaker-labels'
 import { Store } from './store'
 import {
@@ -44,6 +45,7 @@ import type {
   MeetingSource,
   MeetingStage,
   SearchHit,
+  Segment,
   Settings,
   SettingsState,
   Speaker
@@ -131,9 +133,17 @@ export interface MeetingEngine {
   /**
    * Appends 16 kHz mono 16-bit PCM samples to a Channel of the recording Meeting. They are on
    * disk, in a valid WAV file per Channel, when this returns. Emits "channel-silent" when a
-   * Channel delivers only zeros for a few seconds.
+   * Channel delivers only zeros for a few seconds. In the background, each Channel's audio is
+   * cut at pauses into short pieces that are transcribed into the Provisional Transcript,
+   * announced in "provisional-segments" events.
    */
   appendAudio(meetingId: string, channel: Channel, samples: Int16Array): void
+  /**
+   * The Provisional Transcript of a live Meeting so far (Speaker "Me" or "Others", in time
+   * order), e.g. for a window opened in the middle of the Meeting. Empty once the Final
+   * Transcript has replaced it. It is never searched, exported or summarized.
+   */
+  getProvisionalTranscript(meetingId: string): Segment[]
   /**
    * Stops recording and, in the background, produces the Final Transcript of each Channel
    * (Speaker "Me" for the microphone, "Others" for the system audio, merged in time order),
@@ -285,6 +295,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const inFlight = new Set<Promise<void>>()
   /** Live Meetings being recorded, by Meeting id. */
   const recordings = new Map<string, LiveRecording>()
+  /** The Provisional Transcript of each Meeting being recorded, by Meeting id. */
+  const provisionals = new Map<string, ProvisionalTranscription>()
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
@@ -578,6 +590,25 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     await summarizeOrFinish(meetingId, transcript.length)
   }
 
+  /** Stops producing a Meeting's Provisional Transcript: it stopped recording or was deleted. */
+  const stopProvisional = (meetingId: string): void => {
+    provisionals.get(meetingId)?.stop()
+    provisionals.delete(meetingId)
+  }
+
+  /** Stores and announces what a piece of a live Meeting's audio was transcribed to. */
+  function addProvisional(meetingId: string, update: ProvisionalUpdate): void {
+    if (closed || !provisionals.has(meetingId)) return
+    const segments = store.addProvisionalSegments(
+      meetingId,
+      update.channel,
+      liveChannels[update.channel].speaker,
+      update.carried,
+      update.segments
+    )
+    if (segments.length > 0) emit({ type: 'provisional-segments', meetingId, segments })
+  }
+
   const recordingOf = (meetingId: string): LiveRecording => {
     const recording = recordings.get(meetingId)
     if (!recording) throw new Error(`No Meeting is recording with id ${meetingId}`)
@@ -763,12 +794,29 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       if (recordings.size > 0) throw new Error('A Meeting is already being recorded')
       const meeting = newMeeting('live', 'recording', now())
       store.insertMeeting(meeting)
+      const provisional = new ProvisionalTranscription({
+        transcribe: (samples, previousText) => transcriber.transcribeSamples(samples, previousText),
+        onUpdate: (update) => addProvisional(meeting.id, update),
+        onError: (error) =>
+          console.warn(`Provisional Transcript of Meeting ${meeting.id}: ${errorMessage(error)}`),
+        track
+      })
+      provisionals.set(meeting.id, provisional)
       recordings.set(
         meeting.id,
         new LiveRecording(
           (channel) => channelAudioPath(meeting.id, channel),
-          (channel) => emit({ type: 'channel-silent', meetingId: meeting.id, channel })
+          (channel) => emit({ type: 'channel-silent', meetingId: meeting.id, channel }),
+          (channel, samples) => provisional.append(channel, samples)
         )
+      )
+      // The first piece of audio should not wait for whisper-server to load its model.
+      track(
+        transcriber
+          .warmUp()
+          .catch((error: unknown) =>
+            console.warn(`whisper-server did not start ahead: ${errorMessage(error)}`)
+          )
       )
       emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
       return meeting
@@ -783,6 +831,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       const recording = recordingOf(meetingId)
       recordings.delete(meetingId)
+      // The Final Transcript covers the audio still waiting to be transcribed live.
+      stopProvisional(meetingId)
       const recorded = recording.finish()
       store.setDuration(meetingId, Math.max(0, ...recorded.map((r) => r.durationMs)))
       moveToStage(meetingId, 'transcribing')
@@ -805,6 +855,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const transcribed = store.getFinalTranscript(meetingId).length > 0
       moveToStage(meetingId, transcribed ? 'separating-speakers' : 'transcribing')
       track(finishFromSavedAudio(meetingId, transcribed))
+    },
+
+    getProvisionalTranscript(meetingId) {
+      assertOpen()
+      return store.getProvisionalTranscript(meetingId)
     },
 
     listMeetings: () => store.listMeetings(),
@@ -872,6 +927,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       if (!store.deleteMeeting(id)) return
       separations.get(id)?.abort()
+      stopProvisional(id)
       const recording = recordings.get(id)
       recordings.delete(id)
       recording?.finish()
@@ -925,6 +981,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       // as interrupted and finished later.
       for (const recording of recordings.values()) recording.finish()
       recordings.clear()
+      for (const meetingId of [...provisionals.keys()]) stopProvisional(meetingId)
       await transcriber.close()
       await Promise.allSettled([...inFlight])
       listeners.clear()

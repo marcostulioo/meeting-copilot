@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { request } from 'node:http'
 import { Readable } from 'node:stream'
+import { littleEndianBytes, wavHeader } from './live-recording'
 import { WhisperSidecar, type WhisperSidecarOptions } from './whisper-sidecar'
 
 export interface TranscribedSegment {
@@ -17,9 +18,32 @@ export interface Transcription {
   segments: TranscribedSegment[]
 }
 
-/** Turns a 16 kHz mono WAV file into timed text. */
+/**
+ * A piece of live audio transcribed on its own (see `Transcriber.transcribeSamples`), with what
+ * it takes to join a word split between it and the piece before.
+ */
+export interface ChunkTranscription extends Transcription {
+  /**
+   * The start of the audio that finishes the previous piece's last word ("ine" after "pipel"),
+   * to be appended to the previous piece's last Segment; `endMs` is set when nothing else came
+   * with it, so that Segment now ends there. Only when `previousText` was given.
+   */
+  carried: { text: string; endMs: number | null } | null
+  /** What this piece's transcript ends with, to pass as `previousText` with the next piece. */
+  lastText: string
+}
+
+/** Turns 16 kHz mono audio into timed text. */
 export interface Transcriber {
+  /** Transcribes a WAV file. */
   transcribe(wavPath: string): Promise<Transcription>
+  /**
+   * Transcribes 16 kHz mono 16-bit samples (no file involved). `previousText` is the `lastText`
+   * of the piece of audio that came right before, so a word split between them is joined.
+   */
+  transcribeSamples(samples: Int16Array, previousText?: string): Promise<ChunkTranscription>
+  /** Starts whisper-server ahead of the first request, so that one does not wait for it. */
+  warmUp(): Promise<void>
   close(): Promise<void>
 }
 
@@ -45,18 +69,30 @@ export class WhisperServerTranscriber implements Transcriber {
   }
 
   async transcribe(wavPath: string): Promise<Transcription> {
+    const { size } = await stat(wavPath)
+    const { language, segments } = await this.infer({ size, read: () => createReadStream(wavPath) })
+    return { language, segments }
+  }
+
+  async transcribeSamples(samples: Int16Array, previousText = ''): Promise<ChunkTranscription> {
+    const wav = Buffer.concat([wavHeader(samples.byteLength), littleEndianBytes(samples)])
+    return this.infer({ size: wav.length, read: () => [wav] }, previousText)
+  }
+
+  async warmUp(): Promise<void> {
+    await this.sidecar.use(async () => undefined)
+  }
+
+  private async infer(wav: WavBody, previousText = ''): Promise<ChunkTranscription> {
     const result = (await this.sidecar.use((url) =>
-      postInference(`${url}/inference`, wavPath, {
+      postInference(`${url}/inference`, wav, {
         response_format: 'verbose_json',
         temperature: '0.0'
       })
     )) as VerboseJson
 
     if (result.error) throw new Error(`whisper-server could not transcribe: ${result.error}`)
-    return {
-      language: result.language ?? null,
-      segments: toSegments(result.segments ?? [])
-    }
+    return { language: result.language ?? null, ...toSegments(result.segments ?? [], previousText) }
   }
 
   close(): Promise<void> {
@@ -74,24 +110,41 @@ export class WhisperServerTranscriber implements Transcriber {
  * segments instead would make Segments longer and coarser for Speaker separation, which labels
  * each Segment by its time range. A segment left with nothing but the fragment is dropped and
  * its end time goes to the Segment that took it.
+ *
+ * Live audio is transcribed in pieces, and a word can be split between two of them: with the
+ * previous piece's last text as `previousText`, a fragment that finishes its word is `carried`
+ * back to it by the same rule.
  */
-function toSegments(raw: WhisperSegment[]): TranscribedSegment[] {
-  const segments: TranscribedSegment[] = []
-  let previousText = ''
+function toSegments(
+  raw: WhisperSegment[],
+  previousText = ''
+): Pick<ChunkTranscription, 'segments' | 'carried' | 'lastText'> {
+  // Stands for the previous piece's last Segment, so its word can be finished like any other.
+  const previousPiece: TranscribedSegment = { startMs: 0, endMs: -1, text: '' }
+  const segments: TranscribedSegment[] = previousText ? [previousPiece] : []
+  let lastText = previousText
   for (const { start, end, text } of raw) {
     const last = segments.at(-1)
     const fragment = /^\S+/.exec(text)?.[0]
     const joined =
-      last !== undefined && fragment !== undefined && continuesWord(previousText, fragment)
+      last !== undefined && fragment !== undefined && continuesWord(lastText, fragment)
     if (joined) last.text += fragment
-    previousText = text
+    lastText = text
 
     const rest = (joined ? text.slice(fragment.length) : text).trim()
     const endMs = Math.round(end * 1000)
     if (rest.length > 0) segments.push({ startMs: Math.round(start * 1000), endMs, text: rest })
     else if (joined) last.endMs = Math.max(last.endMs, endMs)
   }
-  return segments
+  const carried =
+    previousPiece.text === ''
+      ? null
+      : { text: previousPiece.text, endMs: previousPiece.endMs < 0 ? null : previousPiece.endMs }
+  return {
+    segments: segments.filter((segment) => segment !== previousPiece),
+    carried,
+    lastText: raw.length > 0 ? lastText : ''
+  }
 }
 
 /**
@@ -118,12 +171,17 @@ function continuesWord(previousText: string, fragment: string): boolean {
   )
 }
 
+/** A WAV file's bytes: how many, and a way to read them (streamed from disk, or from memory). */
+interface WavBody {
+  size: number
+  read(): AsyncIterable<Buffer> | Iterable<Buffer>
+}
+
 /**
- * POSTs the WAV file as multipart/form-data, streaming it from disk. Uses `node:http`
- * rather than fetch because transcribing a long Meeting can take longer than fetch's
- * default headers timeout.
+ * POSTs the WAV as multipart/form-data, streaming it. Uses `node:http` rather than fetch
+ * because transcribing a long Meeting can take longer than fetch's default headers timeout.
  */
-async function postInference(url: string, wavPath: string, fields: Record<string, string>): Promise<unknown> {
+async function postInference(url: string, wav: WavBody, fields: Record<string, string>): Promise<unknown> {
   const boundary = `meeting-copilot-${randomUUID()}`
   const head =
     Object.entries(fields)
@@ -131,12 +189,12 @@ async function postInference(url: string, wavPath: string, fields: Record<string
       .join('') +
     `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`
   const tail = `\r\n--${boundary}--\r\n`
-  const { size } = await stat(wavPath)
+  const { size } = wav
 
   const body = Readable.from(
     (async function* () {
       yield Buffer.from(head)
-      yield* createReadStream(wavPath)
+      yield* wav.read()
       yield Buffer.from(tail)
     })()
   )
