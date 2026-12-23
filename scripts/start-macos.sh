@@ -10,13 +10,17 @@
 # reading files under ~/Desktop (or ~/Documents, ~/Downloads) blocks on a "Files and Folders"
 # prompt. The copy holds out/, package.json, the tray icons and the one runtime dependency.
 #
-# Usage: npm run start:mac            (Ctrl-C quits the app)
+# macOS ties the Microphone and System Audio Recording grants of this ad-hoc signed Electron.app
+# to its path, so a second checkout (a git worktree) asks again. MEETING_COPILOT_ELECTRON_APP
+# points at an Electron.app that already holds the grants, e.g. the main checkout's.
+#
+# Usage: npm run start:mac            (Ctrl-C quits the app; MEETING_COPILOT_STAGE moves the copy)
 #        SKIP_BUILD=1 npm run start:mac
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -n "${SKIP_BUILD:-}" ] || npm run build
-STAGE="${TMPDIR:-/tmp}/meeting-copilot-app"
+STAGE="${MEETING_COPILOT_STAGE:-${TMPDIR:-/tmp}/meeting-copilot-app}"
 mkdir -p "$STAGE/node_modules"
 rsync -a --delete out package.json resources "$STAGE/"
 rsync -a --delete node_modules/sherpa-onnx-node node_modules/sherpa-onnx-darwin-arm64 "$STAGE/node_modules/"
@@ -40,5 +44,5 @@ tail -n +1 -f "$LOG" &
 TAIL=$!
 trap 'kill $TAIL 2>/dev/null; pkill -f "MacOS/Electron $STAGE" 2>/dev/null || true' INT TERM
 open -n -W --stdout "$LOG" --stderr "$LOG" ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
-  node_modules/electron/dist/Electron.app --args "$STAGE" || true
+  "${MEETING_COPILOT_ELECTRON_APP:-node_modules/electron/dist/Electron.app}" --args "$STAGE" || true
 kill $TAIL 2>/dev/null || true

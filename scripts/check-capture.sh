@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-STAGE="${TMPDIR:-/tmp}/meeting-copilot-app"
+STAGE="${MEETING_COPILOT_STAGE:-${TMPDIR:-/tmp}/meeting-copilot-app}"
 export MEETING_COPILOT_DATA_DIR="${MEETING_COPILOT_DATA_DIR:-${TMPDIR:-/tmp}/meeting-copilot-check}"
 DB="$MEETING_COPILOT_DATA_DIR/meeting-copilot.sqlite"
 TEXT="${CLIP_TEXT:-Bom dia a todos. Hoje vamos revisar o orçamento do projeto e definir quem fica responsável pela apresentação de sexta-feira.}"
