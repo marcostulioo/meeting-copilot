@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -n "${SKIP_BUILD:-}" ] || npm run build
-STAGE="${MEETING_COPILOT_STAGE:-${TMPDIR:-/tmp}/meeting-copilot-app}"
+STAGE="${TMPDIR:-/tmp}/meeting-copilot-app"
 mkdir -p "$STAGE/node_modules"
 rsync -a --delete out package.json resources "$STAGE/"
 rsync -a --delete node_modules/sherpa-onnx-node node_modules/sherpa-onnx-darwin-arm64 "$STAGE/node_modules/"

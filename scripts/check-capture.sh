@@ -26,13 +26,19 @@ if pgrep -f "MacOS/Electron $STAGE" >/dev/null; then
 fi
 bash scripts/start-macos.sh >/dev/null 2>&1 &
 APP_SCRIPT=$!
-for _ in $(seq 1 60); do
-  PID="$(pgrep -f "MacOS/Electron $STAGE" || true)"
-  [ -n "$PID" ] && break
+# Quit the app however this script ends.
+trap 'pkill -f "MacOS/Electron $STAGE" 2>/dev/null || true; wait "$APP_SCRIPT" 2>/dev/null || true' EXIT
+# The build comes first; then wait for the menu bar, which installs the SIGUSR2 handler (a
+# SIGUSR2 sent before it would kill the app).
+PID=""
+for _ in $(seq 1 300); do
+  if grep -q '^\[menu bar\] ready' "$STAGE/app.log" 2>/dev/null; then
+    PID="$(pgrep -f "MacOS/Electron $STAGE" || true)"
+    [ -n "$PID" ] && break
+  fi
   sleep 1
 done
-[ -n "${PID:-}" ] || { echo "The app did not start (see $STAGE/app.log)" >&2; exit 1; }
-sleep 3
+[ -n "$PID" ] || { echo "The app did not start (see $STAGE/app.log)" >&2; exit 1; }
 mkdir -p "$MEETING_COPILOT_DATA_DIR"
 say -v Luciana -o "$CLIP" "$TEXT"
 STARTED="$(date -u +%Y-%m-%dT%H:%M:%S)"
@@ -44,7 +50,7 @@ afplay "$CLIP"
 sleep 2
 kill -USR2 "$PID"
 
-query() { sqlite3 -readonly "$DB" "$1"; }
+query() { sqlite3 -readonly "$DB" "$1" 2>/dev/null || true; }
 ID=""
 for _ in $(seq 1 180); do
   ID="$(query "SELECT id FROM meetings WHERE source = 'live' AND created_at >= '$STARTED' ORDER BY created_at DESC LIMIT 1")"
@@ -62,5 +68,3 @@ echo "Meeting: ${ID:-none} (${STAGE_NOW:-no stage})"
 echo "Recorder and capture log ($STAGE/app.log):"
 grep -E '^\[(recorder|capture)\]' "$STAGE/app.log" || true
 
-pkill -f "MacOS/Electron $STAGE" || true
-wait "$APP_SCRIPT" 2>/dev/null || true
