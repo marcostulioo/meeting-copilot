@@ -53,7 +53,8 @@ export interface Recorder {
   /**
    * Stops this Meeting, e.g. from the live transcript window's stop button: as `toggle` would
    * when it is the one recording (capture closed first, then the engine), so the menu bar
-   * follows; otherwise the engine is asked directly and its refusal is thrown. Never starts one.
+   * follows; nothing when it is already stopping it; otherwise the engine is asked directly
+   * and its refusal is thrown. Never starts one.
    */
   stopMeeting(meetingId: string): Promise<void>
   /** A 16 kHz mono frame from the capture; dropped unless a Meeting is recording. */
@@ -205,8 +206,10 @@ export function createRecorder({
       else if (state.status === 'recording') await stop(state.meetingId)
     },
     async stopMeeting(meetingId) {
-      if (state.status === 'recording' && state.meetingId === meetingId) await stop(meetingId)
-      else await engine.stopMeeting(meetingId)
+      const ours = 'meetingId' in state && state.meetingId === meetingId
+      if (ours && state.status === 'recording') await stop(meetingId)
+      // Already stopping it (e.g. from the menu bar): that stop is enough.
+      else if (!ours) await engine.stopMeeting(meetingId)
     },
     appendFrame(channel, samples) {
       if (state.status !== 'recording') return

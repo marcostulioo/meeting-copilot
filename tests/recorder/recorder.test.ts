@@ -338,6 +338,19 @@ describe('stopping a given Meeting (the live transcript window’s stop button)'
     expect(clock.activeTimers).toBe(0)
   })
 
+  test('does nothing when the menu bar is already stopping that Meeting', async () => {
+    const { recorder, notified } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+
+    const menuBarStop = recorder.toggle()
+    await expect(recorder.stopMeeting(meetingId)).resolves.toBeUndefined()
+    await menuBarStop
+
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(notified).toEqual([])
+  })
+
   test('never starts a Meeting, and leaves one it is not recording to the engine', async () => {
     const { t, recorder, capture } = await setUp()
 
