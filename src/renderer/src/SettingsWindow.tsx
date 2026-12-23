@@ -16,8 +16,8 @@ const editableSettings = ({
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
- * The Settings window: summary provider and model, OpenRouter API key, summary language and
- * auto-export.
+ * The Settings window: summary provider and model, OpenRouter API key, summary language,
+ * Vocabulary and auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -151,6 +151,25 @@ function SummarySettings({
       </fieldset>
 
       <fieldset>
+        <legend>Transcription</legend>
+        <label className="field">
+          Vocabulary
+          <textarea
+            rows={5}
+            placeholder={'One name or term per line, e.g.\nAna Beatriz\nKubernetes'}
+            // Lines are kept as typed, blank ones too, so Enter starts a new line; the engine
+            // trims them and drops the blank ones and repeats when saving.
+            value={draft.vocabulary.join('\n')}
+            onChange={(event) => change({ vocabulary: event.target.value.split('\n') })}
+          />
+        </label>
+        <p className="hint">
+          Names and terms (people, products, jargon) transcription should spell as written here.
+        </p>
+        <VocabularyLimit settings={settings} />
+      </fieldset>
+
+      <fieldset>
         <legend>Export</legend>
         <AutoExportSetting />
         <p className="hint">Saved as soon as you change it.</p>
@@ -166,6 +185,19 @@ function SummarySettings({
         </p>
       )}
     </form>
+  )
+}
+
+/** Says which saved terms do not fit Whisper's prompt, when some do not. */
+function VocabularyLimit({ settings }: { settings: SettingsState }): React.JSX.Element | null {
+  const { vocabulary, vocabularyInPrompt: fitting } = settings
+  if (fitting >= vocabulary.length) return null
+  return (
+    <p className="hint warning">
+      Only the first {fitting} of {vocabulary.length} terms fit in Whisper&apos;s prompt: &quot;
+      {vocabulary[fitting]}&quot; and the ones after it are not used. Put the terms that matter most
+      first.
+    </p>
   )
 }
 

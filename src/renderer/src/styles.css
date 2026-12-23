@@ -530,7 +530,8 @@ h3 {
 }
 
 .settings input:not([type='radio'], [type='checkbox']),
-.settings select {
+.settings select,
+.settings textarea {
   font: inherit;
   font-size: 14px;
   color: var(--text);
@@ -544,6 +545,14 @@ h3 {
   color: var(--muted);
   font-size: 12px;
   margin: 0;
+}
+
+.settings textarea {
+  resize: vertical;
+}
+
+.settings .hint.warning {
+  color: var(--danger);
 }
 
 .settings .error {

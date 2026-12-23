@@ -224,6 +224,49 @@ describe('the OpenRouter API key in Settings', () => {
   })
 })
 
+describe('the Vocabulary in Settings', () => {
+  test('shows the terms one per line and saves the edited list', async () => {
+    api.settings = {
+      ...api.settings,
+      vocabulary: ['Ana Beatriz', 'Kubernetes'],
+      vocabularyInPrompt: 2
+    }
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    const vocabulary = await screen.findByRole('textbox', { name: 'Vocabulary' })
+    expect(vocabulary).toHaveValue('Ana Beatriz\nKubernetes')
+    await user.type(vocabulary, '{Enter}Thaynara')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await screen.findByRole('status')
+    expect(api.settingsChanges.at(-1)?.vocabulary).toEqual([
+      'Ana Beatriz',
+      'Kubernetes',
+      'Thaynara'
+    ])
+    expect(api.settingsChanges.at(-1)).not.toHaveProperty('vocabularyInPrompt')
+  })
+
+  test('says which terms are left out of the prompt when they do not all fit', async () => {
+    const terms = Array.from({ length: 30 }, (_, i) => `Termo ${i + 1}`)
+    api.settings = { ...api.settings, vocabulary: terms, vocabularyInPrompt: 22 }
+    render(<SettingsWindow />)
+
+    expect(
+      await screen.findByText(/Only the first 22 of 30 terms fit in Whisper's prompt/)
+    ).toHaveTextContent('"Termo 23" and the ones after it are not used')
+  })
+
+  test('says nothing about the limit while every term fits', async () => {
+    api.settings = { ...api.settings, vocabulary: ['Kubernetes'], vocabularyInPrompt: 1 }
+    render(<SettingsWindow />)
+
+    await screen.findByRole('textbox', { name: 'Vocabulary' })
+    expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument()
+  })
+})
+
 describe('opening Settings from the history window', () => {
   test('the Settings button opens the Settings window', async () => {
     const user = userEvent.setup()
