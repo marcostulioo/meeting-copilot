@@ -1,12 +1,20 @@
 import { app, globalShortcut, Notification, systemPreferences } from 'electron'
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import type { MeetingEngine } from '../engine'
 import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
+import { DEV_COMMAND_FILE, parseDevCommand, type DevCommand } from '../recorder/dev-command'
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { needsPermission } from '../recorder/warnings'
 import { captureWindow } from './capture-window'
 import { createTray } from './tray'
-import { openHistoryWindow, openSettingsWindow, showProvisionalTranscriptWindow } from './windows'
+import {
+  closeAllWindows,
+  openHistoryWindow,
+  openSettingsWindow,
+  showProvisionalTranscriptWindow
+} from './windows'
 
 /**
  * The menu bar: the tray icon and its menu, the global shortcut and the notifications, all
@@ -82,9 +90,29 @@ export function startMenuBar(engine: MeetingEngine): {
   })
   render()
 
-  // Running from source, `kill -USR2 <pid>` toggles recording: the scripted manual capture
-  // check (scripts/check-capture.sh) uses it, since nothing else can press the shortcut.
-  if (!app.isPackaged) process.on('SIGUSR2', toggle)
+  // Running from source, `kill -USR2 <pid>` toggles recording, or runs the command written in
+  // the data folder's command file: scripts/check-capture.sh and the memory benchmark use it,
+  // since nothing else can press the shortcut or click the menu bar (see dev-command.ts).
+  if (!app.isPackaged) {
+    const devActions: Record<DevCommand, () => void> = {
+      toggle,
+      'open-history': () => void openHistoryWindow(),
+      'close-windows': closeAllWindows
+    }
+    process.on('SIGUSR2', () => {
+      const file = join(app.getPath('userData'), DEV_COMMAND_FILE)
+      let contents: string | undefined
+      try {
+        contents = readFileSync(file, 'utf8')
+        rmSync(file, { force: true })
+      } catch {
+        contents = undefined
+      }
+      const command = parseDevCommand(contents)
+      console.info(`[menu bar] SIGUSR2: ${command ?? `unknown command "${contents?.trim()}"`}`)
+      if (command) devActions[command]()
+    })
+  }
 
   app.on('will-quit', () => globalShortcut.unregisterAll())
   // scripts/check-capture.sh waits for this line before sending SIGUSR2.

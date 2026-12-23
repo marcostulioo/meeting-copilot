@@ -107,6 +107,11 @@ export function showProvisionalTranscriptWindow(): BrowserWindow {
   )
 }
 
+/** Closes every window, as the User clicking each close button would. */
+export function closeAllWindows(): void {
+  for (const window of openWindows.values()) window.close()
+}
+
 export function openSettingsWindow(): BrowserWindow {
   return openWindow('settings', {
     title: 'Settings',
