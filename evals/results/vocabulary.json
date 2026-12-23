@@ -1,0 +1,670 @@
+{
+  "generatedAt": "2026-12-23T23:18:06.342Z",
+  "commit": "b38e86e",
+  "machine": "Apple M5, 16 GB",
+  "os": "macOS 26.6.2 (25G83)",
+  "runs": [
+    {
+      "model": "large-v3-turbo-q5_0",
+      "clips": [
+        {
+          "id": "01-observability-vendors",
+          "vocabulary": [
+            "Thaynara",
+            "Ygor",
+            "Wesley",
+            "Kowalczyk",
+            "Szpak",
+            "Zanforlin",
+            "Nubrasil",
+            "Vexxhost",
+            "Zabbix",
+            "Grafana Tempo",
+            "Quarkus",
+            "Tekton",
+            "Kubeflow"
+          ],
+          "reference": "Bom dia, Wesley. Bom dia, Ygor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Ygor, quantos alertas do Zabbix a gente recebe por semana da Nubrasil? Uns trezentos. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz. E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é: o Grafana Tempo para os serviços novos em Quarkus, e o Zabbix fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vexxhost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida: a Vexxhost guarda os dados no Brasil? Sem isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido: Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Ygor.",
+          "without": {
+            "transcript": "Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com os ABICS ou se migra o monitoramento para o Grafana Tempo. Bom dia, Tainara. Eu conversei com a Vesost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que os ABICS ainda monitoram os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos ABICS a gente recebe por semana no Brasil? Uns 300. E metade é falso positivo. O Kowalkizik, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os ABICS não faz. E os pipelines? Hoje o Tecton dispara os testes, e o Cubeflow treina os modelos de recomendação. O Tecton e o Cubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O Grafana Tempo para os serviços novos em Quarkus, e os ABICS fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vesost um orçamento com 3 meses de teste? Consigo, mando até sexta. Vou copiar o SPAC, que assina os contratos com a Vesost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Koukizik hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida, a Vesost guarda os dados no Brasil? Sem isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido, Grafana Tempo para os serviços em Quarkus, Zabic só para a Nubrasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.10320284697508897,
+            "termRecall": 0.4634146341463415,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 6
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 0
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 5
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 0
+              }
+            ]
+          },
+          "with": {
+            "transcript": "Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafan na Tempo. Bom dia, Tainara. Eu conversei com a Vesost ontem. Eles hospedam o Grafan na Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos Zabbix a gente recebe por semana no Brasil? Uns 300. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafan na Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz. E os Pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O Grafan é tempo para os serviços novos em Quarkus, e o Zabbix fica só com a no Brasil até março. Gostei. Wesley, você consegue pedir para a Vesost um orçamento com 3 meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vesost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da no Brasil. Fica uma dúvida, a Vesost guarda os dados no Brasil? Sem isso a no Brasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido, Grafan na Tempo para os serviços em Quarkus, Zabbix só para a no Brasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.10320284697508897,
+            "termRecall": 0.5609756097560976,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 1
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 2
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 6
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 0
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "01-observability-vendors, after 7.7 min of other meetings",
+          "vocabulary": [
+            "Thaynara",
+            "Ygor",
+            "Wesley",
+            "Kowalczyk",
+            "Szpak",
+            "Zanforlin",
+            "Nubrasil",
+            "Vexxhost",
+            "Zabbix",
+            "Grafana Tempo",
+            "Quarkus",
+            "Tekton",
+            "Kubeflow"
+          ],
+          "reference": "Bom dia, pessoal. Vamos começar o planejamento da sprint 42. A gente tem duas semanas e o backlog está bem cheio, então preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse ticket. O problema parece estar no callback do OAuth, quando o token expira. Acho que é a coisa mais urgente. Concordo. Então fica decidido: o bug do login entra como prioridade número um da sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40%, e toda vez que mexemos no carrinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso: a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa: alguém sabe se vamos migrar o banco para o Postgres 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar em aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram. E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack. Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês. Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira? Consigo. Fica comigo, runbook pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes. Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes. É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo. Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de billing, que é o mais isolado. Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing. Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline. Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando. Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaky. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema? Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho. Bom dia, Wesley. Bom dia, Ygor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Ygor, quantos alertas do Zabbix a gente recebe por semana da Nubrasil? Uns trezentos. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz. E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é: o Grafana Tempo para os serviços novos em Quarkus, e o Zabbix fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vexxhost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida: a Vexxhost guarda os dados no Brasil? Sem isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido: Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Ygor.",
+          "without": {
+            "transcript": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42. A gente tem ido há semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com o Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse tiquete. O problema parece estar no calmaque do out, quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido, o bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o check-out? A cobertura de testes lá está em 40%, e toda vez que mexemos no carinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última Sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso, a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o poste Gris 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de Infra, e eles ainda não o responderam. Vamos deixar ele aberto por enquanto. Então eu mando uma mensagem para o pessoal de Infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal. Até amanhã na daily. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na P de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às 2h10 da tarde o alerta de erro 500 disparou. Em 5 minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às 3h da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migração que criou um índice na tabela de transações sem usar o modo concorrente UI. A tabela ficou travada e as conexões do Paul esgotaram. E o pior é que o rollback deu o o o, porque ninguém sabia se podia reverter a migração com segurança. Ficamos os 20 minutos discutidos lá aqui. Entendi. Então temos dois problemas. A migração em si é o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migração em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migração em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever o rollback com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o rollback até a próxima sexta-feira? Consigo. Fica comigo, rollback pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no P99, teria visto o problema uns 10 minutos antes. Concordo. Decidido. Vamos criar um alerta de latência no P99 da API de pagamentos. Elisa, você configura no datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou. A gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reboçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migrações que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipelino de si falha em média duas vezes por dia por causa de testes flaque. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só 8 pessoas de engenharia. Manter 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o C só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de building, que é o mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo módulo de building. Tudo bem para mim. E os testes flaque? Mesmo com o C mais rápido, eles continuam quebrando o pipelino. Eu posso fazer o levantamento dos testes flaque. Tem um script que roda a switch dez vezes e marca os que falham de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaque. Eu fico com a proposta das fronteiras dos módulos. Escrevo no RFC e mando para revisão até o fim da sprint. Eu configuro o caixa de dependências no YouTube aqui de 11. Só isso deve cortar uns 5 minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema. Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa. O rediz que usamos como caixa está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal. Bom trabalho. Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com os abixos ou se migra o monitoramento para o Grafana Tempo. Bom dia, Tainara. Eu conversei com a Vesoste ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que os abixos ainda monitoram os servidores da Anubrasil, e Anubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos abixos a gente recebe por semana no Brasil? Uns 300. E metade é falso positivo. O Kowal Kizik, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os abixos não fazem. E os pipelines? Hoje o Tecton dispara os testes, e o Cubeflow treina os modelos de recomendação. O Tecton e o Cubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O Grafana Tempo para os serviços novos em Quarkus, e os abixos ficam só com Anubrasil até março. Gostei. Wesley, você consegue pedir para a Vesoste um orçamento com 3 meses de teste? Consigo. Mando até sexta. Vou copiar o SPAC, que assina os contratos com a Vesoste. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowal Kizik hoje à tarde, para alinhar a migração da Anubrasil. Fica uma dúvida, a Vesoste guarda os dados no Brasil? Se isso a Anubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido. Grafana Tempo para os serviços em Quarkus, Zabik só para Anubrasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.08385744234800839,
+            "termRecall": 0.3170731707317073,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 0
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 0
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 5
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 0
+              }
+            ]
+          },
+          "with": {
+            "transcript": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42. A gente tem ido há semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com o Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse tiquete. O problema parece estar no calmaque do alt quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido, o bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40% e toda vez que mexemos no carinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso. A partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o poste Gris 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de Infra, e eles ainda não o responderam. Vamos deixar ele aberto por enquanto. Então eu mando uma mensagem para o pessoal de Infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal. Até amanhã na daily. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na PID de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às 2h10 da tarde o alerta de erro 500 disparou. Em 5 minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às 3h da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migração que criou um índice na tabela de transações sem usar o modo concorrente UI. A tabela ficou travada e as conexões do Paul esgotaram. E o pior é que o rollback deu o o, porque ninguém sabia se podia reverter a migração com segurança. Ficamos uns 20 minutos discutindo o Slack. Entendi. Então temos dois problemas. A migração em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migração em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes o staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Sua estorage daria uns 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migração em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o Roblox, eu posso escrever o Roblox com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o Roblox até a próxima sexta-feira? Consigo. Fica comigo, Roblox pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no P99, teria visto o problema uns 10 minutos antes. Concordo. Decidido. Vamos criar um alerta de latência no P99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou. A gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reboçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipelinho de si falha em média duas vezes por dia por causa de testes flaque. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coordenado. Eu concordo com Zeca. Somos só 8 pessoas de engenharia. Manter 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CIS só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de building, que é o mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo módulo de building. Tudo bem para mim. E os testes Flaque? Mesmo com o C mais rápido, eles continuam quebrando o pipeline. Eu posso fazer o levantamento dos testes Flaque. Tem um script que roda a switch dez vezes e marca os que falham de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes Flaque. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. Eu configuro o caixa de dependências no YouTube Akitions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o manuelito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema. Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa. O rediz que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal. Bom trabalho. Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com os abixos ou se migra o monitoramento para o Grafan na Tempo. Bom dia, Tainara. Eu conversei com a Vesost ontem. Eles hospedam o Grafan a Tempo para a gente e cuidam das atualizações. O problema é que os abixos ainda monitoram os servidores da Anubrasil, e a Anubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos abixos a gente recebe por semana da Anubrasil? Uns 300. E metade é falso positivo. O Koalczyk, do time deles, reclamou disso na reunião passada. Grafan a Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os abixos não fazem. E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é o Grafan a Tempo para os serviços novos em Quarkus, e os abixos ficam só com Anubrasil até março. Gostei. Wesley, você consegue pedir para a Vesoste um orçamento com três meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vesoste. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração no Brasil. Fica uma dúvida, a Vesoste guarda os dados no Brasil? Se isso a no Brasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido, Grafan na Tempo para os serviços e Quarkus, Zabix só para a no Brasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.07966457023060797,
+            "termRecall": 0.34146341463414637,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 1
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 1
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 0
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 0
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 0
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "model": "small",
+      "clips": [
+        {
+          "id": "01-observability-vendors",
+          "vocabulary": [
+            "Thaynara",
+            "Ygor",
+            "Wesley",
+            "Kowalczyk",
+            "Szpak",
+            "Zanforlin",
+            "Nubrasil",
+            "Vexxhost",
+            "Zabbix",
+            "Grafana Tempo",
+            "Quarkus",
+            "Tekton",
+            "Kubeflow"
+          ],
+          "reference": "Bom dia, Wesley. Bom dia, Ygor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Ygor, quantos alertas do Zabbix a gente recebe por semana da Nubrasil? Uns trezentos. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz. E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é: o Grafana Tempo para os serviços novos em Quarkus, e o Zabbix fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vexxhost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida: a Vexxhost guarda os dados no Brasil? Sem isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido: Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Ygor.",
+          "without": {
+            "transcript": "Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com os abicos ou se migra o monitoramento para o grafã na tempo. Bom dia, Tainara. Eu conversei com a Vesosti ontem. Eles hospedam o grafã na tempo para a gente e cuidam das atualizações. O problema é que os abiquis ainda monitoram os servidores da No Brasil, e a No Brasil não aceita mudar nada antes de março. Igor, quantos alertas dos abicos a gente recebe por semana na No Brasil? Uns 300. E metade a falso positivo. O Koalik Zike, do time deles, reclamou disso na reunião passada. Koalik Zike, com o grafã na tempo, a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os abiquis não fazem. E os Pipelinis? Hoje o Tekuton dispara os testes, e o Kubiflow treina os modelos de recomendação. O Tekuton e o Kubiflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O grafã na tempo para os serviços novos em Quarkus, e os abiquis ficam só com a No Brasil até março. Gostei. Uesley, você consegue pedir para a Vesosti um orçamento com três meses de teste? Consegui, mando até sexta. Vou copiar os pack, que assina os contratos com a Vesosti. Ótimo. E o Zanfolin precisa saber disso, porque ele cuida o orçamento de infraestrutura. Eu falo com o Zanfolin e com o Koalik Zike hoje à tarde, para alinhar a migração da No Brasil. Fica uma dúvida, a Vesosti guarda os dados no Brasil? Se isso a No Brasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então o está decidido, grafã na tempo para os serviços em Quarkus, Zabik só para a No Brasil. Obrigada, Uesley. Obrigada, Igor.",
+            "wer": 0.24555160142348753,
+            "termRecall": 0.0975609756097561,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 1
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 0
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 0
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 0
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 0
+              }
+            ]
+          },
+          "with": {
+            "transcript": "Bom dia, Wesley, Bom dia, Igor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos Zabbix a gente recebe por semana na Nubrasil? Uns 300. E metade a falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os Zabbix não faz. E os Pipelinis? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O Grafana Tempo para os serviços novos em Quarkus, e os Zabbix fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Consegui, mando até sexta. Vou copiar os Spak, que assina os contratos com a Vexxhost. Ótimo. E o Zaanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zaanforlin e Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida, a Vexxhost guarda os dados no Brasil? Se isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então o está decidido, Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.06405693950177936,
+            "termRecall": 0.8536585365853658,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 1
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 7
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 4
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 6
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 5
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "01-observability-vendors, after 7.7 min of other meetings",
+          "vocabulary": [
+            "Thaynara",
+            "Ygor",
+            "Wesley",
+            "Kowalczyk",
+            "Szpak",
+            "Zanforlin",
+            "Nubrasil",
+            "Vexxhost",
+            "Zabbix",
+            "Grafana Tempo",
+            "Quarkus",
+            "Tekton",
+            "Kubeflow"
+          ],
+          "reference": "Bom dia, pessoal. Vamos começar o planejamento da sprint 42. A gente tem duas semanas e o backlog está bem cheio, então preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o bug do login com Google ainda está aberto. Tem cliente reclamando no suporte desde segunda-feira. Eu vi esse ticket. O problema parece estar no callback do OAuth, quando o token expira. Acho que é a coisa mais urgente. Concordo. Então fica decidido: o bug do login entra como prioridade número um da sprint. Bruno, você consegue pegar isso? Consigo, sim. Eu corrijo o login até quarta-feira e já abro o pull request para a Carla revisar. Combinado. E o checkout? A cobertura de testes lá está em 40%, e toda vez que mexemos no carrinho alguma coisa quebra em produção. Verdade. Carla, você pode escrever os testes de integração do checkout? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do checkout até quinta-feira e subo a cobertura para pelo menos 80%. E o deploy? Na última sprint a gente fez deploy na sexta à tarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso: a partir de agora, deploy só de segunda a quinta, nunca na sexta. Faz sentido. Outra coisa: alguém sabe se vamos migrar o banco para o Postgres 17 nessa sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar em aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na daily. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na API de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. Às duas e dez da tarde o alerta de erro 500 disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar às três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migration que criou um índice na tabela de transações sem usar o modo concurrently. A tabela ficou travada e as conexões do pool esgotaram. E o pior é que o rollback demorou, porque ninguém sabia se podia reverter a migration com segurança. Ficamos uns vinte minutos discutindo no Slack. Entendi. Então temos dois problemas: a migration em si e o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migrations? Sugiro que toda migration em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes em staging com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção em staging custa caro. Só o storage daria uns R$ 8 mil por mês. Então vamos decidir só a primeira parte: a partir de hoje, migration em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção em staging fica para depois. E sobre o rollback, eu posso escrever um runbook com o passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o runbook até a próxima sexta-feira? Consigo. Fica comigo, runbook pronto até sexta-feira que vem. Também precisamos melhorar o alerta. O alerta de erro só disparou quando já estava ruim. Se a gente tivesse um alerta de latência no p99, teria visto o problema uns dez minutos antes. Concordo. Decidido: vamos criar um alerta de latência no p99 da API de pagamentos. Elisa, você configura no Datadog? Configuro, sim. Até quarta-feira o alerta está no ar. Uma dúvida que ficou: a gente deveria avisar os clientes afetados por e-mail? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos reembolsar automaticamente quem pagou duas vezes. É verdade, e eu não tenho essa resposta hoje. Vou levar a pergunta do reembolso para a diretoria e a gente volta nesse assunto. E eu fico responsável por revisar as outras migrations que estão na fila, para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microservices. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de CI falha em média duas vezes por dia por causa de testes flaky. O time está perdendo muito tempo. Mas será que microservices resolvem isso? Na minha experiência, a gente troca um problema de build por dez problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Somos só oito pessoas de engenharia. Manter vinte serviços com esse time seria um pesadelo. Justo. Mas então o que vocês propõem para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o CI só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de billing, que é o mais isolado. Então vamos decidir: não vamos migrar para microservices agora. Vamos evoluir para um monolito modular, começando pelo módulo de billing. Tudo bem para mim. E os testes flaky? Mesmo com o CI mais rápido, eles continuam quebrando o pipeline. Eu posso fazer um levantamento dos testes flaky. Tenho um script que roda a suíte dez vezes e marca os que falham de vez em quando. Ótimo, Bia. Consegue trazer essa lista na próxima segunda-feira? Consigo. Segunda-feira eu trago a lista com os testes flaky. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim da sprint. E eu configuro o cache de dependências no GitHub Actions. Só isso deve cortar uns cinco minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com um banco só, ou cada módulo ganha o próprio schema? Essa é difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os relatórios. Não precisamos decidir isso hoje. Vamos ver como o RFC do Zeca trata o assunto e voltamos nisso. Uma última coisa: o Redis que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta em aberto para a próxima reunião. Obrigado, pessoal, bom trabalho. Bom dia, Wesley. Bom dia, Ygor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Ygor, quantos alertas do Zabbix a gente recebe por semana da Nubrasil? Uns trezentos. E metade é falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que o Zabbix não faz. E os pipelines? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é: o Grafana Tempo para os serviços novos em Quarkus, e o Zabbix fica só com a Nubrasil até março. Gostei. Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Consigo, mando até sexta. Vou copiar o Szpak, que assina os contratos com a Vexxhost. Ótimo. E o Zanforlin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanforlin e com o Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida: a Vexxhost guarda os dados no Brasil? Sem isso a Nubrasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então está decidido: Grafana Tempo para os serviços em Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Ygor.",
+          "without": {
+            "transcript": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42. A gente tem ido a semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o Google Ideologin com Google ainda está aberto. Tem cliente reclamado no suporte desde segunda-feira. Eu vi esse etiquete. O problema parece estar no callback do Alt quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido. O bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consegui, sim. Eu corri o Login até quarta-feira e já abro o puricast para a Carla revisar. Combinado. Eu checko-te. A cobertura de testes lá está em 40% e toda vez que mexemos no carri alguma coisa quebra a introdução. Verdade, Carla, você pode escrever os testes de integração do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. Eu deploy? Na última Sprint a gente fez deploy na sexta-atarde e deu problema no fim de semana. Boa lembrança. Vamos mudar isso. A partir de agora, deploy só de segunda à quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o postgres 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de infra e eles ainda não responderam. Vamos deixar e aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na dele. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na P de pagamentos sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. As duas e dez da tarde o alerta de erro que a entus disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar as três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migratão que criou um índice na tabela de transações sem usar o modo concorrente. A tabela ficou travada e as conexões do pólis voltaram. E o pior é que o rollback deu ou porque ninguém sabia se podia reverter a migratão com segurança. Ficamos os 20 minutos discutidos no ZLAC. Entendi. Então temos dois problemas. A migratão ensina o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migratiões? Sugiro que toda migratião em tabela grande passe pela revisão de alguém do time de dados e que a gente rode antes estáginga com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção estáginga custa caro. Só os toragens dariam 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migratião em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção estáginga fica para depois. E sobre o rollback, eu posso escrever o rollback com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o rollback até a próxima sexta-feira? Consegui. Fica comigo, rollback pronto até sexta-feira que vem. Também precisamos melhorar a alerta. O alerta de eco só disparou quando já estava ruim. Se a gente tivesse alerta de latência no P99, teria visto o problema nos 10 minutos antes. Concordo. Decidindo. Vamos criar alerta de latência no P99 da P de pagamentos. Elisa, você configura no datalog? Configuro? Sim. Até quarta-feira o alerta está do ar. Uma dúvida que picou. A gente deveria avisar os clientes apetados por em maio? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos ter o sal automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do jremboço para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migratiões que estão na fila para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a falta de hoje é a proposta de quebrar o monolito em microserviços. A IA trouxe uns números para a gente discutir. Isso. O meu de do monolito hoje leva 25 minutos, e o PPLNDC faz a imediatua às vezes por dia por causa de testes flakê. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Soubo só 8 pessoas de engenharia. Mater 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês trocam em para o tempo de build? Um monolito modular. A gente separa o código em módulos com fronteiras claras, e o si só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de Bilingue, que é mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular, começando pelo módulo de Bilingue. Tudo bem para mim. E os testes Flakie? Mesmo com o CIM mais rápido, eles continuam quebrando o Bilingue. Eu posso fazer o levantamento dos testes Flakie. Tem um script que roda a Switch das vezes e marca os que fazem de vez e quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda-feira? Consego. Segunda-feira eu trago a lista com os testes Flakie. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim das print. Eu configuro o cache de dependências no G-Tube a Kitchons. Só isso deve cortar uns 5 minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o monolito modular, a gente continua com banco só, ou cada módulo ganha o próprio schema. É só difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os filatórios. Não precisamos decidir isso hoje. Vamos ver como RFC dos ECA trata o assunto e voltamos nisso. Uma última coisa. O G diz que os ambos com o cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta aberta para a próxima reunião. Obrigado, pessoal, bom trabalho. Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com os abics ou se migra o monitoramento para o grafano a tempo. Bom dia, Tainara. Eu conversei com a Vessos de ontem. Eles hospedam o grafano a tempo para a gente e cuidam das atualizações. O problema é que os abics ainda monitoram os servidores da No Brasil, e a No Brasil não aceita mudar nada antes de março. Igor, quantos alertas dos abics a gente recebe por semana da No Brasil? Uns 300. E metade é falso positivo. O Koalck Zike, do time deles, reclamou disso na reunião passada. Com o grafano a tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os abics não fazem. E os Pipelinis? Hoje o Tekiton dispara os testes, e o Koalck Zike treina os modelos de recomendação. O Tekiton e o Koalck Zike mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O grafano a tempo para os serviços novos em Quarkus e os abics fica só com a No Brasil até março. Gostei, Wesley. Você consegue pedir para a Vessos de um orçamento com três meses de teste? Consegui, mando até sexta. Vou copiar os SPAC que assina os contratos com a Vessos-T. Ótimo. E o Zanfolin precisa saber disso, porque ele cuida do orçamento de infraestrutura. Eu falo com o Zanfolin e com o Koalck Zike hoje à tarde, para alinhar a migração da No Brasil. Fica uma dúvida, a Vessos ostiguar daos dados no Brasil? Sem isso a No Brasil não aprova. Não sei. Vou perguntar junto com o orçamento. Então o está decidido, grafano a tempo para os serviços em Quarkus, Zabik só para a No Brasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.15164220824598182,
+            "termRecall": 0.14634146341463414,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 0
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 0
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 0
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 0
+              }
+            ]
+          },
+          "with": {
+            "transcript": "Bom dia, pessoal. Vamos começar o planejamento da Sprint 42. A gente tem ido a semanas e o backlog está bem cheio, então eu preciso que a gente priorize com cuidado. Bom dia, Ana. Antes de tudo, o Google Ideologin com Google ainda está aberto. Tem cliente reclamado no suporte desde segunda-feira. Eu vi esse etiquete. O problema parece estar no callback do Alt quando o toque espera. Acho que é a coisa mais urgente. Concordo. Então fica decidido. O bug do login entra como prioridade número 1 da Sprint. Bruno, você consegue pegar isso? Consego, sim. Eu corri o Login até quarta-feira e já abro o puricast para a Carla revisar. Combinado. Eu checko-te. A cobertura de testes lá está em 40% e toda vez que mexemos no carri alguma coisa quebra a introdução. Verdade, Carla, você pode escrever os testes de integração ou do check-out? Seria bom ter isso pronto até quinta. Posso. Eu escrevo os testes do check-out até quinta-feira e subo a cobertura para pelo menos 80%. Eu deploy? Na última Sprint a gente fez deploy na sexta-atarde e deu problema no fim de semana. Boa lembrança, vamos mudar isso, a partir de agora, deploy só de segunda à quinta, nunca na sexta. Faz sentido. Outra coisa. Alguém sabe se vamos migrar o banco para o postgres 17 nessa Sprint ou só na próxima? Boa pergunta. Isso depende do time de infra, e eles ainda não responderam. Vamos deixar e aberto por enquanto. Então eu mando uma mensagem para o pessoal de infra hoje, só para saber o prazo deles. Perfeito. Acho que é isso. Obrigada, pessoal, até amanhã na dele. Pessoal, obrigado por entrarem. O objetivo hoje é entender o incidente de ontem na P de pagamentos, sem procurar culpados. Elisa, você pode começar com a linha do tempo? Claro. As duas e dez da tarde o alerta de erro que a entus disparou. Em cinco minutos, a taxa de erro chegou a 30% das transações. A gente só conseguiu estabilizar as três da tarde, então foram uns 50 minutos de impacto. A causa raiz foi uma migratião que criou um índice na tabela de transações sem usar o modo concorrente. A tabela ficou travada e as conexões do pól escoltaram. E o pior é que o rollback deu ouro, porque ninguém sabia se podia reverter a migratião com segurança. Ficamos os 20 minutos discutidos no Zlack. Entendi. Então temos dois problemas. A migratião ensina o processo de rollback. Vamos por partes. Fábio, o que você sugere para as migratiões? Sugiro que toda migratião em tabela grande passe pela revisão de alguém do time de dados, e que a gente rode antes estágingue com uma cópia do volume de produção. Eu concordo com a revisão, mas a cópia do volume de produção estágingue custa caro. Só os toragens dariam 8 mil reais por mês. Então vamos decidir só a primeira parte. A partir de hoje, migratião em tabela com mais de um milhão de linhas precisa de revisão do time de dados. A cópia de produção estágingue fica para depois. E sobre o robóque, eu posso escrever o robóque com passo a passo, incluindo quem tem permissão para reverter. Ótimo, Gabi. Você consegue entregar o robóque até a próxima sexta-feira? Consegui. Fica comigo, robóque pronto até sexta-feira que vem. Também precisamos melhorar a alerta. A alerta de eco só disparou quando já estava ruim. Se a gente tivesse uma alerta de latência no P99, teria visto o problema uns 10 minutos antes. Concordo. Decidindo. Vamos criar alerta de latência no P99 da P de pagamentos. Elisa, você configura no datadogue? Configuro? Sim. Até quarta-feira o alerta está doar. Uma dúvida que ficou. A gente deveria avisar os clientes apetados por em maio? Teve gente que pagou duas vezes. Isso não é com a gente, é com o time de atendimento. Mas alguém precisa decidir se vamos fegçar automaticamente quem pagou duas vezes. É verdade, eu não tenho essa resposta hoje. Vou levar a pergunta do jremboço para a diretoria e a gente volta nesse assunto. Eu fico responsável por revisar as outras migratiões que estão na fila para ver se alguma tem o mesmo risco. Perfeito. Obrigado a todos. Vou mandar o resumo no canal do incidente ainda hoje. Pessoal, a pauta de hoje é a proposta de quebrar o monolito em microserviços. A Yara trouxe uns números para a gente discutir. Isso. O build do monolito hoje leva 25 minutos, e o pipeline de C faz a imediatua às vezes por dia por causa de testes flakê. O time está perdendo muito tempo. Mas será que microserviços resolvem isso? Na minha experiência, a gente troca um problema de build por 10 problemas de rede, observabilidade e deploy coordenado. Eu concordo com o Zeca. Soubo só 8 pessoas de engenharia. Mater 20 serviços com esse time seria um pesadelo. Justo. Mas então o que vocês trocam em para o tempo de build? O monolito modular. A gente separa o código em módulos com fronteiras claras, e o si só roda os testes dos módulos que mudaram. Gosto dessa ideia. É reversível, e se um dia precisarmos extrair um serviço, os módulos já estão prontos. E dá para começar pelo módulo de build que é mais isolado. Então vamos decidir. Não vamos migrar para microserviços agora. Vamos evoluir para o monolito modular começando pelo módulo de build. Tudo bem para mim. E os testes flakie? Mesmo com o si mais rápido, eles continuam quebrando o build. Eu posso fazer o levantamento dos testes flakie. Tenho um script que roda a switch 10 vezes e marca os que fazem de vez em quando. Ótimo, Mia. Consegue trazer essa lista na próxima segunda-feira? Consego. Segunda-feira eu trago a lista com os testes flakie. Eu fico com a proposta das fronteiras dos módulos. Escrevo um RFC e mando para revisão até o fim das print. Eu configuro o cache de dependências no G-Tube a Kitchons. Só isso deve cortar uns 5 minutos do build. Perfeito. Mais algum ponto? Tem, sim. Com o mangolito modular, a gente continua com banco só, ou cada módulo ganha o próprio schema. É só difícil. Separar o schema deixa as fronteiras mais claras, mas complica as consultas entre módulos e os filatórios. Não precisamos decidir isso hoje. Vamos ver como é que é a Fc dos ECA trata o assunto e voltamos nisso. Uma última coisa. Você diz que usamos como cache está na versão 6, que perde suporte esse ano. Alguém sabe se a migração para a versão 7 quebra alguma coisa? Ninguém aqui testou ainda, né? Fica como pergunta aberto para a próxima reunião. Obrigado, pessoal, bom trabalho. Bom dia, Wesley. Bom dia, Igor. Hoje a gente precisa decidir se fica com o Zabbix ou se migra o monitoramento para o Grafana Tempo. Bom dia, Thaynara. Eu conversei com a Vexxhost ontem. Eles hospedam o Grafana Tempo para a gente e cuidam das atualizações. O problema é que o Zabbix ainda monitora os servidores da Nubrasil, e a Nubrasil não aceita mudar nada antes de março. Igor, quantos alertas dos Zabbix a gente recebe por semana da Nubrasil? Uns 300. E metade a falso positivo. O Kowalczyk, do time deles, reclamou disso na reunião passada. Com o Grafana Tempo a gente consegue rastrear as chamadas entre os serviços em Quarkus, o que os Zabbix não faz. E os Pipelinis? Hoje o Tekton dispara os testes, e o Kubeflow treina os modelos de recomendação. O Tekton e o Kubeflow mandam métricas para qualquer um dos dois. Isso não muda a decisão. Então a minha proposta é... O Grafana Tempo para os serviços novos em Quarkus, e os Zabbix fica só com a Nubrasil até março. Gostei, Wesley, você consegue pedir para a Vexxhost um orçamento com três meses de teste? Conseguo, mando até sexta. Vou copiar os Spak, que assina os contratos com a Vexxhost. Ótimo. E o Zaanforlin precisa saber disso, porque ele cuida o orçamento de infraestrutura. Eu falo com o Zaanforlin e Kowalczyk hoje à tarde, para alinhar a migração da Nubrasil. Fica uma dúvida, a Vexxhost guarda os dados no Brasil? Se isso a Nubrasil não aprova? Não sei. Vou perguntar junto com o orçamento. Então o está decidido, Grafana Tempo para os serviços e Quarkus, Zabbix só para a Nubrasil. Obrigada, Wesley. Obrigada, Igor.",
+            "wer": 0.11180992313067785,
+            "termRecall": 0.8536585365853658,
+            "terms": [
+              {
+                "term": "Thaynara",
+                "inReference": 1,
+                "inTranscript": 1
+              },
+              {
+                "term": "Ygor",
+                "inReference": 3,
+                "inTranscript": 0
+              },
+              {
+                "term": "Wesley",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Kowalczyk",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Szpak",
+                "inReference": 1,
+                "inTranscript": 0
+              },
+              {
+                "term": "Zanforlin",
+                "inReference": 2,
+                "inTranscript": 0
+              },
+              {
+                "term": "Nubrasil",
+                "inReference": 7,
+                "inTranscript": 7
+              },
+              {
+                "term": "Vexxhost",
+                "inReference": 4,
+                "inTranscript": 4
+              },
+              {
+                "term": "Zabbix",
+                "inReference": 6,
+                "inTranscript": 6
+              },
+              {
+                "term": "Grafana Tempo",
+                "inReference": 5,
+                "inTranscript": 5
+              },
+              {
+                "term": "Quarkus",
+                "inReference": 3,
+                "inTranscript": 3
+              },
+              {
+                "term": "Tekton",
+                "inReference": 2,
+                "inTranscript": 2
+              },
+              {
+                "term": "Kubeflow",
+                "inReference": 2,
+                "inTranscript": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
