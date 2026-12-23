@@ -322,6 +322,36 @@ describe('capture reports', () => {
   })
 })
 
+describe('stopping a given Meeting (the live transcript window’s stop button)', () => {
+  test('stops the Meeting it is recording as its own stop does, closing the capture', async () => {
+    const { t, recorder, capture, clock, states } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+    recorder.appendFrame('microphone', tone(100))
+
+    await recorder.stopMeeting(meetingId)
+
+    expect(t.engine.getMeeting(meetingId)?.stage).not.toBe('recording')
+    expect(states.map((s) => s.status)).toContain('stopping')
+    expect(recorder.state).toEqual({ status: 'idle' })
+    expect(capture.isOpen).toBe(false)
+    expect(clock.activeTimers).toBe(0)
+  })
+
+  test('never starts a Meeting, and leaves one it is not recording to the engine', async () => {
+    const { t, recorder, capture } = await setUp()
+
+    await expect(recorder.stopMeeting('unknown')).rejects.toThrow(/No Meeting is recording/)
+    expect(t.engine.listMeetings()).toEqual([])
+
+    // Recording without the recorder (nothing in the app does, but the engine allows it).
+    const meeting = await t.engine.startMeeting()
+    await recorder.stopMeeting(meeting.id)
+    expect(t.engine.getMeeting(meeting.id)?.stage).not.toBe('recording')
+    expect(capture.isOpen).toBe(false)
+  })
+})
+
 describe('when something else ends the Meeting', () => {
   test('goes back to idle and closes the capture when the Meeting is stopped elsewhere', async () => {
     const { t, recorder, capture, clock } = await setUp()

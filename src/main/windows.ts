@@ -7,13 +7,19 @@ type Page = 'history' | 'settings' | 'live'
 const openWindows = new Map<Page, BrowserWindow>()
 
 /**
- * The dock icon shows only while a window is open. Idle, the app lives in the menu bar alone;
- * with a window open the dock icon (and so Cmd-Tab and Mission Control) is how the User gets
- * back to it, as any window they opened expects.
+ * The dock icon shows only while the history or Settings window is open. Idle, the app lives in
+ * the menu bar alone; with one of those open the dock icon (and so Cmd-Tab and Mission Control)
+ * is how the User gets back to it, as any window they opened expects. The floating live
+ * transcript window doesn't count: it opens by itself during a call and stays on top anyway.
  */
 function updateDockIcon(): void {
-  if (openWindows.size > 0) void app.dock?.show()
+  if (isAppWindowOpen()) void app.dock?.show()
   else app.dock?.hide()
+}
+
+/** Whether the history or Settings window is open (the live transcript window aside). */
+export function isAppWindowOpen(): boolean {
+  return [...openWindows.keys()].some((page) => page !== 'live')
 }
 
 /**

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
@@ -9,7 +9,7 @@ import { startDiarizationUtilityProcess } from './diarization-process'
 import { registerIpc } from './ipc'
 import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
-import { openHistoryWindow, showLiveTranscriptWindow } from './windows'
+import { isAppWindowOpen, openHistoryWindow, showLiveTranscriptWindow } from './windows'
 
 // Running from source, read optional overrides from .env (see .env.example).
 if (!app.isPackaged && existsSync('.env')) process.loadEnvFile('.env')
@@ -57,8 +57,8 @@ app.dock?.hide()
 void app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return
   engine = startEngine()
-  registerIpc(engine)
   recorder = startMenuBar(engine)
+  registerIpc(engine, recorder)
   if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its live transcript window opens.
   engine.subscribe((event) => {
@@ -67,9 +67,10 @@ void app.whenReady().then(() => {
     }
   })
 
-  // macOS: opening the app again (Finder, Spotlight) with no window open shows the history window.
+  // macOS: opening the app again (Finder, Spotlight) with no window open shows the history
+  // window, even while the floating live transcript window is up.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().every((window) => !window.isVisible())) openHistoryWindow()
+    if (!isAppWindowOpen()) openHistoryWindow()
   })
 })
 

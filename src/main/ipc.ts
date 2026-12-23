@@ -6,11 +6,12 @@ import {
   type MeetingEngine,
   type Settings
 } from '../engine'
+import type { Recorder } from '../recorder/recorder'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
 import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
-export function registerIpc(engine: MeetingEngine): void {
+export function registerIpc(engine: MeetingEngine, recorder: Recorder): void {
   ipcMain.handle(IpcChannel.listMeetings, () => engine.listMeetings())
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string) => engine.searchMeetings(query))
@@ -36,8 +37,9 @@ export function registerIpc(engine: MeetingEngine): void {
     (_event, meetingId: string, label: string, name: string) =>
       engine.renameSpeaker(meetingId, label, name)
   )
+  // Through the recorder, so the menu bar and the capture follow the stop.
   ipcMain.handle(IpcChannel.stopMeeting, (_event, meetingId: string) =>
-    engine.stopMeeting(meetingId)
+    recorder.stopMeeting(meetingId)
   )
   ipcMain.handle(IpcChannel.getProvisionalTranscript, (_event, meetingId: string) =>
     engine.getProvisionalTranscript(meetingId)
