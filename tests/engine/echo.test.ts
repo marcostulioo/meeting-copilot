@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { dropEchoes } from '../../src/engine/echo'
-import type { Channel } from '../../src/engine'
+import { dropEchoes, type Channel } from '../../src/engine'
 
 /** A transcribed Segment of a live Meeting, from `start` to `end` seconds. */
 const said = (channel: Channel, start: number, end: number, text: string) => ({
@@ -43,6 +42,19 @@ describe('dropping "Me" Segments that echo the system audio', () => {
         'A causa raiz foi uma migration que criou um índice sem usar o modo concorrente.'
       ),
       me(4, 6, 'Sem o modo concorrente, claro.')
+    ]
+
+    expect(dropEchoes(transcript)).toEqual(transcript)
+  })
+
+  test('keeps a reply of common words that a long "Others" Segment only says far apart', () => {
+    const transcript = [
+      others(
+        1,
+        11,
+        'Eu fiz a revisão ontem e acho importante que a gente deixe o deploy para quando não tiver ninguém de plantão.'
+      ),
+      me(5, 6.5, 'Eu acho que não.')
     ]
 
     expect(dropEchoes(transcript)).toEqual(transcript)

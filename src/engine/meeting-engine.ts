@@ -356,7 +356,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * Recording Meetings whose last provisional "Me" Segment was dropped as echo: a word it was
    * cut in the middle of, finished by the next piece of audio, is echo too.
    */
-  const echoEndsMicrophone = new Set<string>()
+  const meetingsEndingInEcho = new Set<string>()
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
@@ -695,7 +695,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const stopProvisional = (meetingId: string): void => {
     provisionals.get(meetingId)?.stop()
     provisionals.delete(meetingId)
-    echoEndsMicrophone.delete(meetingId)
+    meetingsEndingInEcho.delete(meetingId)
   }
 
   /**
@@ -704,13 +704,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * an echo transcribed first stays until the Final Transcript replaces it.
    */
   function withoutEcho(meetingId: string, update: ProvisionalUpdate): ProvisionalUpdate {
-    if (update.channel !== 'microphone' || !storedSettings().removeEcho) return update
+    if (update.channel !== 'microphone') return update
+    if (!storedSettings().removeEcho) {
+      meetingsEndingInEcho.delete(meetingId)
+      return update
+    }
     const system = store.getProvisionalTranscript(meetingId).filter((s) => s.channel === 'system')
-    const carried = echoEndsMicrophone.has(meetingId) ? null : update.carried
-    const echoes = update.segments.map((s) => isEcho({ ...s, channel: 'microphone' }, system))
+    const carried = meetingsEndingInEcho.has(meetingId) ? null : update.carried
+    const echoes = update.segments.map((s) => isEcho(s, system))
     if (echoes.length > 0) {
-      if (echoes.at(-1)) echoEndsMicrophone.add(meetingId)
-      else echoEndsMicrophone.delete(meetingId)
+      if (echoes.at(-1)) meetingsEndingInEcho.add(meetingId)
+      else meetingsEndingInEcho.delete(meetingId)
     }
     return { ...update, carried, segments: update.segments.filter((_, i) => !echoes[i]) }
   }

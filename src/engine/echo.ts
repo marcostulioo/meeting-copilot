@@ -1,11 +1,15 @@
 import type { Channel } from './types'
 
-/** What the echo rule needs of a transcribed Segment of a live Meeting. */
-export interface ChannelSegment {
-  channel: Channel | null
+/** Text said over a time range of the Meeting: a Segment, or a line of a script. */
+export interface TimedText {
   startMs: number
   endMs: number
   text: string
+}
+
+/** A transcribed Segment of a live Meeting, with the Channel it came from. */
+export interface ChannelSegment extends TimedText {
+  channel: Channel | null
 }
 
 /** When a "Me" Segment counts as an echo of the system audio (see `dropEchoes`). */
@@ -47,20 +51,35 @@ function commonWordsInOrder(a: string[], b: string[]): number {
   return previous[b.length]
 }
 
+/**
+ * The most of `words` that some stretch of `around` twice as long says in the same order. An
+ * echo repeats a stretch of what was said; a reply made of common words ("eu acho que não")
+ * would otherwise find each of them, far apart, in a long Segment.
+ */
+function commonWordsInAStretch(words: string[], around: string[]): number {
+  const stretch = Math.min(around.length, 2 * words.length)
+  let best = 0
+  for (let start = 0; start + stretch <= around.length && best < words.length; start++) {
+    best = Math.max(best, commonWordsInOrder(words, around.slice(start, start + stretch)))
+  }
+  return best
+}
+
 /** How much a "Me" Segment repeats the system audio around it. */
 export interface EchoSimilarity {
   /** Words of the "Me" Segment. */
   words: number
   /**
    * Share of them (0 to 1) that the system audio's Segments overlapping it in time (within
-   * `toleranceMs`) say in the same order; 0 when it has no words.
+   * `toleranceMs`) say in the same order, within a stretch at most twice as long as the "Me"
+   * Segment; 0 when it has no words.
    */
   similarity: number
 }
 
 export function echoSimilarity(
-  segment: ChannelSegment,
-  systemSegments: ChannelSegment[],
+  segment: TimedText,
+  systemSegments: TimedText[],
   toleranceMs: number
 ): EchoSimilarity {
   const words = wordsOf(segment.text)
@@ -69,14 +88,14 @@ export function echoSimilarity(
       (s) => s.startMs < segment.endMs + toleranceMs && s.endMs > segment.startMs - toleranceMs
     )
     .flatMap((s) => wordsOf(s.text))
-  const similarity = words.length === 0 ? 0 : commonWordsInOrder(words, around) / words.length
+  const similarity = words.length === 0 ? 0 : commonWordsInAStretch(words, around) / words.length
   return { words: words.length, similarity }
 }
 
 /** Whether a "Me" Segment is an echo of `systemSegments` under `rule`. */
 export function isEcho(
-  segment: ChannelSegment,
-  systemSegments: ChannelSegment[],
+  segment: TimedText,
+  systemSegments: TimedText[],
   rule: EchoRule = ECHO_RULE
 ): boolean {
   const { words, similarity } = echoSimilarity(segment, systemSegments, rule.toleranceMs)

@@ -11,6 +11,8 @@ export type {
   SecretEncryptor
 } from './meeting-engine'
 export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
+export { dropEchoes, ECHO_RULE, echoSimilarity, isEcho } from './echo'
+export type { EchoRule, EchoSimilarity, TimedText } from './echo'
 export { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
