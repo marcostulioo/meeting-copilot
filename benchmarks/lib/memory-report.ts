@@ -28,7 +28,8 @@ export interface Stat {
 }
 
 export interface Usage {
-  footprint: Stat
+  /** null when `footprint` could read no sample of the phase in full. */
+  footprint: Stat | null
   rss: Stat
 }
 
@@ -77,7 +78,7 @@ function usage(samples: Sample[], keep: (process: ProcessSample) => boolean): Us
       footprints.push(kept.reduce((sum, process) => sum + (process.footprintBytes ?? 0), 0))
     }
   }
-  return { footprint: stat(footprints), rss: stat(rss) }
+  return { footprint: footprints.length ? stat(footprints) : null, rss: stat(rss) }
 }
 
 /**
@@ -163,16 +164,21 @@ export const MEMORY_BUDGET: BudgetRule[] = [
 export function checkBudget(summaries: PhaseSummary[], rules: BudgetRule[]): BudgetCheck[] {
   return rules.map((rule) => {
     let worst: PhaseSummary | undefined
-    const value = (summary: PhaseSummary): number =>
+    const value = (summary: PhaseSummary): number | undefined =>
       rule.measure === 'peak'
-        ? summary.total.footprint.peakBytes
-        : summary.total.footprint.steadyBytes
+        ? summary.total.footprint?.peakBytes
+        : summary.total.footprint?.steadyBytes
+    let measuredBytes: number | undefined
     for (const summary of summaries) {
       if (!(rule.phases as string[]).includes(summary.phase)) continue
-      if (!worst || value(summary) > value(worst)) worst = summary
+      const bytes = value(summary)
+      if (bytes === undefined) continue
+      if (measuredBytes === undefined || bytes > measuredBytes) {
+        worst = summary
+        measuredBytes = bytes
+      }
     }
-    if (!worst) return { ...rule, met: false }
-    const measuredBytes = value(worst)
+    if (!worst || measuredBytes === undefined) return { ...rule, met: false }
     return { ...rule, measuredBytes, worstPhase: worst.phase, met: measuredBytes < rule.limitBytes }
   })
 }
@@ -224,7 +230,8 @@ export interface MemoryReport {
 }
 
 const mb = (bytes: number): string => String(Math.round(bytes / MB))
-const pair = ({ peakBytes, steadyBytes }: Stat): string => `${mb(steadyBytes)} / ${mb(peakBytes)}`
+const pair = (stat: Stat | null): string =>
+  stat ? `${mb(stat.steadyBytes)} / ${mb(stat.peakBytes)}` : 'n/a'
 const describeRoles = (roles: Partial<Record<ProcessRole, number>>): string =>
   Object.entries(roles)
     .map(([role, count]) => `${count} ${role}`)

@@ -81,18 +81,21 @@ describe('summarizePhase', () => {
       footprint: { peakBytes: 50 * MB, steadyBytes: 50 * MB },
       rss: { peakBytes: 180 * MB, steadyBytes: 180 * MB }
     })
-    expect(summary.roles.find((role) => role.role === 'main')?.footprint.steadyBytes).toBe(40 * MB)
+    expect(summary.roles.find((role) => role.role === 'main')?.footprint?.steadyBytes).toBe(40 * MB)
   })
 
-  it('has no footprint at all when no sample could be read', () => {
-    const summary = summarizePhase('idle', [sample('idle', proc('gpu', null, 60))])
-    expect(summary.total.footprint).toEqual({ peakBytes: 0, steadyBytes: 0 })
+  it('has no footprint at all when no sample could be read, and the report says so', () => {
+    const summaries = summarizePhases([sample('processing', proc('gpu', null, 60))])
+    expect(summaries[0].total.footprint).toBeNull()
+    const [, meeting] = checkBudget(summaries, MEMORY_BUDGET)
+    expect(meeting.measuredBytes).toBeUndefined()
+    expect(meeting.met).toBe(false)
   })
 
   it('has nothing to report for a phase without samples', () => {
     const summary = summarizePhase('idle', [])
     expect(summary).toMatchObject({ samples: 0, roles: [], atEnd: {} })
-    expect(summary.total.footprint).toEqual({ peakBytes: 0, steadyBytes: 0 })
+    expect(summary.total.footprint).toBeNull()
   })
 })
 
@@ -206,7 +209,7 @@ describe('renderMemoryMarkdown', () => {
   it('says when a budget was not measured, nothing was left behind or the run stopped early', () => {
     const markdown = renderMemoryMarkdown({
       ...report,
-      summaries: [],
+      summaries: summarizePhases([sample('processing', proc('main', null, 0))]),
       phases: [],
       budget: checkBudget([], MEMORY_BUDGET),
       leftBehind: [{ phase: 'history-closed', comparedWith: 'idle', processes: {} }],
@@ -220,6 +223,7 @@ describe('renderMemoryMarkdown', () => {
     expect(markdown).toContain('- End of history-closed vs. end of idle: nothing')
     expect(markdown).toContain('Meeting reached `failed` (failure: no audio).')
     expect(markdown).toContain('**Note:** both Channels stayed pending')
+    expect(markdown).toContain('| processing |  | n/a | n/a | 0 / 0 | 0 / 0 |')
     expect(markdown).toContain('**The run stopped early:** recording: the Meeting did not start')
   })
 })
