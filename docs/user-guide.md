@@ -4,7 +4,7 @@ How Meeting Copilot behaves, screen by screen. The [README](../README.md) has th
 
 ## First run
 
-The installed app (see the README's Install section) opens a setup window while whisper.cpp or a model is missing. Install whisper.cpp with the `brew install whisper.cpp` command it shows, then press **Check again**. **Download models** fetches the missing ones (~580 MB) with a progress bar and checks each against its SHA-256. Closing the window cancels the download, and the next launch offers it again. When everything is in place the window says so. Press **Done**, and the app stays in the menu bar.
+The installed app (see the README's Install section) opens a setup window while whisper.cpp or a model is missing. Install whisper.cpp with the `brew install whisper.cpp` command it shows, then press **Check again**. **Download models** fetches the missing ones (~580 MB with the default Whisper model, or the model picked in Settings) with a progress bar and checks each against its SHA-256. Closing the window cancels the download, and the next launch offers it again. When everything is in place the window says so. Press **Done**, and the app stays in the menu bar.
 
 ## Recording from the menu bar
 

@@ -59,7 +59,7 @@ function startEngine(): MeetingEngine {
  * a model is missing, and the history window otherwise.
  */
 function openMainWindow(): void {
-  if (!setupStatus(modelsDir).ready) openSetupWindow()
+  if (engine && !setupStatus(engine, modelsDir).ready) openSetupWindow()
   else openHistoryWindow()
 }
 
@@ -77,8 +77,8 @@ void app.whenReady().then(() => {
   const menuBar = startMenuBar(engine)
   recorder = menuBar.recorder
   registerIpc(engine, recorder, menuBar.shortcut)
-  registerSetupIpc(modelsDir)
-  if (!setupStatus(modelsDir).ready) openSetupWindow()
+  registerSetupIpc(engine, modelsDir)
+  if (!setupStatus(engine, modelsDir).ready) openSetupWindow()
   else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.
   engine.subscribe((event) => {

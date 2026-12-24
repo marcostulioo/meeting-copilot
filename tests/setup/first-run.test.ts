@@ -133,16 +133,20 @@ describe('downloadMissingModels', () => {
 })
 
 describe('requiredModels', () => {
+  const turbo = server.missing('whisper.bin')
+  const small = server.missing('small.bin')
   const manifest = {
-    whisper: server.missing('whisper.bin'),
+    whisper: turbo,
     vad: server.missing('vad.bin'),
-    testWhisper: server.missing('small.bin'),
+    testWhisper: small,
     speakerSegmentation: server.missing('segmentation.onnx'),
-    speakerEmbedding: server.missing('embedding.onnx')
+    speakerEmbedding: server.missing('embedding.onnx'),
+    whisperModels: [turbo, small]
   }
+  const files = (models: { file: string }[]): string[] => models.map((model) => model.file)
 
-  it('is Whisper, VAD and the two Speaker separation models, never the test model', () => {
-    expect(requiredModels(manifest, {}).map((model) => model.file)).toEqual([
+  it('is the default Whisper model, VAD and the two Speaker separation models', () => {
+    expect(files(requiredModels(manifest, { env: {}, pickedWhisperModel: null }))).toEqual([
       'whisper.bin',
       'vad.bin',
       'segmentation.onnx',
@@ -150,10 +154,25 @@ describe('requiredModels', () => {
     ])
   })
 
+  it('needs the Whisper model picked in Settings instead of the default', () => {
+    expect(files(requiredModels(manifest, { env: {}, pickedWhisperModel: 'small.bin' }))).toEqual([
+      'small.bin',
+      'vad.bin',
+      'segmentation.onnx',
+      'embedding.onnx'
+    ])
+  })
+
+  it('falls back to the default for a picked model it does not know', () => {
+    expect(files(requiredModels(manifest, { env: {}, pickedWhisperModel: 'unknown.bin' }))[0]).toBe(
+      'whisper.bin'
+    )
+  })
+
   it('leaves Whisper out when MEETING_COPILOT_WHISPER_MODEL points at another model', () => {
     const env = { MEETING_COPILOT_WHISPER_MODEL: '/models/other.bin' }
 
-    expect(requiredModels(manifest, env).map((model) => model.file)).toEqual([
+    expect(files(requiredModels(manifest, { env, pickedWhisperModel: null }))).toEqual([
       'vad.bin',
       'segmentation.onnx',
       'embedding.onnx'
