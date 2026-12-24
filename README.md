@@ -42,7 +42,7 @@ The Meetings in these images are the project's **synthetic eval meetings** (scri
 
 ![Searching "deploy": hits in three Meetings, and the opened one scrolled to its highlighted Segment](docs/images/search.png)
 
-**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Vocabulary of names Whisper should spell right, the audio retention, the global shortcut and auto-export.
+**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, the global shortcut and auto-export. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
 
 <p align="center"><img src="docs/images/settings-window.png" width="420" alt="Settings window"></p>
 
@@ -62,7 +62,7 @@ Eight scripted meetings in Portuguese with English tech terms (16.7 min, 2 to 4 
 | large-v3-turbo (f16)              |                    5.6% |              3.6% |                          0.061 |
 | small                             |                   11.2% |              7.4% |                          0.035 |
 
-The 5-bit quantized model matches the f16 build at less than half the memory (~0.8 GB vs 1.8 GB). Most remaining errors are English terms read by a Portuguese voice and proper names. Joining words that whisper-server splits across segments took the default from 6.7% to 5.0% on the meetings and from 7.0% to 3.7% on FLEURS. **Vocabulary:** on a meeting full of rare names, giving Whisper the names as its prompt raised term recall from 10% to 85% with `small` and from 46% to 56% with the default model ([details](evals/results/vocabulary.md); one meeting, so a direction rather than a measurement).
+The 5-bit quantized model matches the f16 build at less than half the memory (~0.8 GB vs 1.9 GB while transcribing). All three can be picked in Settings, which shows these numbers next to each one. Most remaining errors are English terms read by a Portuguese voice and proper names. Joining words that whisper-server splits across segments took the default from 6.7% to 5.0% on the meetings and from 7.0% to 3.7% on FLEURS. **Vocabulary:** on a meeting full of rare names, giving Whisper the names as its prompt raised term recall from 10% to 85% with `small` and from 46% to 56% with the default model ([details](evals/results/vocabulary.md); one meeting, so a direction rather than a measurement).
 
 ### Speaker separation (DER)
 
@@ -216,7 +216,7 @@ npm install                # also downloads the Electron binary
 npm run setup:models       # Whisper large-v3-turbo (q5_0) + Silero VAD + Speaker separation models
 ```
 
-`setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/` and skips files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer, or `-- --test-models-only` for just what the tests need.
+`setup:models` downloads into `~/Library/Application Support/Meeting Copilot/models/` and skips files that are already there. Add `-- --with-test-model` to also fetch the smaller `ggml-small.bin` the tests prefer, or `-- --test-models-only` for just what the tests need. `-- --whisper <file>` fetches another Whisper model to pick in Settings (`ggml-large-v3-turbo.bin` or `ggml-small.bin`; Settings shows the exact command for each model that is missing).
 
 ### Run
 
@@ -321,7 +321,8 @@ What building it taught:
 ## What's next
 
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
-- **Near term:** pick the transcription model in Settings, re-transcribe a Meeting from its kept audio, drop "Me" Segments that echo the system audio when using speakers, and package a signed app.
+- **Near term:** drop "Me" Segments that echo the system audio when using speakers, and package a signed app.
+- **Re-transcription:** re-transcribing an imported file needs the file again (the app never keeps a copy), so only recorded Meetings with kept audio can be transcribed again for now.
 - **v1.1:** ask questions across Meetings with cited sources, a local read-only MCP server exposing Meetings to assistant apps, detecting calls to offer recording and stop automatically, and folders.
 - **v2:** link what was said in a Meeting to the code repository it was about.
 

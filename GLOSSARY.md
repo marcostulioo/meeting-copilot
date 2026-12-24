@@ -60,6 +60,14 @@ _Avoid_: full transcript
 A continuous stretch of a transcript with one Speaker and a time range.
 _Avoid_: line, sentence, chunk
 
+**Transcription model**:
+The Whisper model that produces every transcript, picked by the User in Settings among the known models downloaded to this Mac.
+_Avoid_: engine, ASR, speech model
+
+**Re-transcription**:
+Producing a recorded Meeting's Final Transcript again from its kept audio, with the current Transcription model, Vocabulary and Speaker separation. Speaker names follow their voices; the Summary stays, marked stale, until the User regenerates it. Only possible while the Meeting's audio is kept.
+_Avoid_: reprocessing, redo
+
 ### Summary
 
 **Summary**:
