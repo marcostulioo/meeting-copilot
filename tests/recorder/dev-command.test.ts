@@ -2,7 +2,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { DEV_COMMAND_FILE, parseDevCommand, takeDevCommand } from '../../src/recorder/dev-command'
+import {
+  DEV_COMMAND_FILE,
+  devCommandsEnabled,
+  parseDevCommand,
+  takeDevCommand
+} from '../../src/recorder/dev-command'
 
 describe('a SIGUSR2 from a script', () => {
   test('toggles recording when no command file says otherwise', () => {
@@ -71,5 +76,21 @@ describe('taking the command file', () => {
     const taken = takeDevCommand(folder)
     expect(taken.command).toBeUndefined()
     expect(taken.contents).toMatch(/^unreadable: /)
+  })
+})
+
+describe('who listens for SIGUSR2', () => {
+  test('the app run from source does', () => {
+    expect(devCommandsEnabled({ isPackaged: false, env: {} })).toBe(true)
+  })
+
+  test('the packaged app does not, unless MEETING_COPILOT_DEV_COMMANDS=1 asks for it', () => {
+    expect(devCommandsEnabled({ isPackaged: true, env: {} })).toBe(false)
+    expect(
+      devCommandsEnabled({ isPackaged: true, env: { MEETING_COPILOT_DEV_COMMANDS: '0' } })
+    ).toBe(false)
+    expect(
+      devCommandsEnabled({ isPackaged: true, env: { MEETING_COPILOT_DEV_COMMANDS: '1' } })
+    ).toBe(true)
   })
 })

@@ -15,6 +15,21 @@ export type DevCommand =
   /** Imports an audio file, as dropping it on the history window would. */
   | { type: 'import'; path: string }
 
+/**
+ * Whether the app listens for SIGUSR2: always when run from source; in the packaged app only
+ * with MEETING_COPILOT_DEV_COMMANDS=1, so the scripted checks (capture, memory benchmark, import)
+ * can drive the installed app too, while an everyday launch from Finder ignores the signal.
+ */
+export function devCommandsEnabled({
+  isPackaged,
+  env
+}: {
+  isPackaged: boolean
+  env: Record<string, string | undefined>
+}): boolean {
+  return !isPackaged || env.MEETING_COPILOT_DEV_COMMANDS === '1'
+}
+
 /** Name of the command file, in the app's data folder. */
 export const DEV_COMMAND_FILE = 'dev-command'
 

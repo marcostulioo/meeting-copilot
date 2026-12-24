@@ -1,7 +1,7 @@
 import { app, globalShortcut, Notification, systemPreferences } from 'electron'
 import type { MeetingEngine } from '../engine'
 import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
-import { takeDevCommand, type DevCommand } from '../recorder/dev-command'
+import { devCommandsEnabled, takeDevCommand, type DevCommand } from '../recorder/dev-command'
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { needsPermission } from '../recorder/warnings'
@@ -88,10 +88,11 @@ export function startMenuBar(engine: MeetingEngine): {
   })
   render()
 
-  // Running from source, `kill -USR2 <pid>` toggles recording, or runs the command written in
-  // the data folder's command file: scripts/check-capture.sh and the memory benchmark use it,
-  // since nothing else can press the shortcut or click the menu bar (see dev-command.ts).
-  if (!app.isPackaged) {
+  // Running from source (or packaged, with MEETING_COPILOT_DEV_COMMANDS=1), `kill -USR2 <pid>`
+  // toggles recording, or runs the command written in the data folder's command file:
+  // scripts/check-capture.sh and the memory benchmark use it, since nothing else can press the
+  // shortcut or click the menu bar (see dev-command.ts).
+  if (devCommandsEnabled({ isPackaged: app.isPackaged, env: process.env })) {
     const runDevCommand = (command: DevCommand): void => {
       if (command.type === 'toggle') toggle()
       else if (command.type === 'open-history') openHistoryWindow()
