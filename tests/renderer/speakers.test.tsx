@@ -35,7 +35,8 @@ const summary: Summary = {
   openQuestions: [],
   provider: 'openrouter',
   model: 'deepseek/deepseek-v4.1-flash',
-  createdAt: '2026-12-20T15:30:00.000Z'
+  createdAt: '2026-12-20T15:30:00.000Z',
+  stale: false
 }
 
 async function open(meeting: MeetingDetail): Promise<MeetingDetail> {

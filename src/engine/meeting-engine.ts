@@ -20,6 +20,7 @@ import {
   type StartDiarizationProcess
 } from './diarizer'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
+import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
 import { Store } from './store'
 import {
@@ -176,6 +177,17 @@ export interface MeetingEngine {
    * transcribing (or separating Speakers). To discard an interrupted Meeting instead, delete it.
    */
   finishMeeting(meetingId: string): Promise<void>
+  /**
+   * Transcribes a ready recorded Meeting again from its kept audio, with the current
+   * transcription model and Vocabulary, and tells its voices apart again: "transcribing",
+   * "separating-speakers", then "ready". Its Final Transcript is replaced; the names the User
+   * gave its Speakers move to the voices still heard (the others are dropped); its Summary stays,
+   * marked stale, with its evidence moved to the new Segments, until the User regenerates it.
+   * If it does not finish, the Meeting is ready as it was, with a `failureReason`.
+   * Refused, with a reason, when its audio was not kept (or was deleted since) and when it is
+   * not ready. Resolves once it is transcribing.
+   */
+  retranscribeMeeting(meetingId: string): Promise<void>
   /** Meetings, most recent first. */
   listMeetings(): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
@@ -277,6 +289,7 @@ const DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS = 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 const CLOSED_MID_TRANSCRIPT = 'Meeting Copilot was closed before the Final Transcript finished'
 const CLOSED_MID_SEPARATION = 'Meeting Copilot was closed before its Speakers were told apart'
+const CLOSED_MID_RETRANSCRIPTION = 'Meeting Copilot was closed before it finished'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
@@ -712,25 +725,101 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     if (store.getMeeting(meetingId)?.stage !== 'separating-speakers') {
       moveToStage(meetingId, 'separating-speakers')
     }
+    const turns = await diarize(meetingId, wavPath, audioDurationMs, diarizer)
+    if (turns === 'closed') return false
+    if (turns && !isDeleted(meetingId)) {
+      const segments = store.getFinalTranscript(meetingId).filter((s) => s.channel === channel)
+      store.setSpeakers(meetingId, labelSegments(segments, turns))
+    }
+    return true
+  }
+
+  /**
+   * Tells the voices in a WAV apart (deleting the Meeting kills it). Resolves with the Speaker
+   * turns, null when separation failed or ran out of time (logged: the Meeting goes on without),
+   * or "closed" when closing the engine cut it short.
+   */
+  async function diarize(
+    meetingId: string,
+    wavPath: string,
+    audioDurationMs: number,
+    diarizer: Diarizer
+  ): Promise<SpeakerTurn[] | null | 'closed'> {
     const deleted = new AbortController()
     separations.set(meetingId, deleted)
     try {
-      const turns = await diarizer.diarize(wavPath, {
+      return await diarizer.diarize(wavPath, {
         timeBudgetMs: options.diarization?.timeBudgetMs ?? defaultTimeBudgetMs(audioDurationMs),
         signal: AbortSignal.any([closing.signal, deleted.signal])
       })
-      if (isDeleted(meetingId)) return true
-      const segments = store.getFinalTranscript(meetingId).filter((s) => s.channel === channel)
-      store.setSpeakers(meetingId, labelSegments(segments, turns))
-      return true
     } catch (error) {
-      if (closed) return false
+      if (closed) return 'closed'
       if (!isDeleted(meetingId)) {
         console.warn(`Speakers of Meeting ${meetingId} were not told apart: ${errorMessage(error)}`)
       }
-      return true
+      return null
     } finally {
       separations.delete(meetingId)
+    }
+  }
+
+  /**
+   * A ready Meeting's kept audio, read back for transcribing it again; throws a reason the User
+   * can read when none is kept.
+   */
+  async function keptAudioOf(meeting: Meeting): Promise<RecordedChannel[]> {
+    const recorded =
+      meeting.audioKeptAt === null
+        ? []
+        : (
+            await Promise.all(
+              CHANNELS.map((channel) =>
+                readRecordedChannel(channel, channelAudioPath(meeting.id, channel))
+              )
+            )
+          ).filter((channel) => channel !== undefined)
+    if (recorded.length === 0) {
+      throw new Error(
+        "This Meeting's audio was not kept (or was deleted under audio retention), so it cannot " +
+          'be transcribed again. To transcribe future Meetings again, keep their audio in Settings.'
+      )
+    }
+    return recorded
+  }
+
+  /**
+   * Transcribes a ready live Meeting again from its kept audio and tells its voices apart, all in
+   * memory, then replaces its Final Transcript in one go (see `Store.replaceFinalTranscript`): a
+   * failure, a close or a crash at any point leaves the Meeting as it was. It is not summarized
+   * again; its Summary is marked stale.
+   */
+  async function retranscribe(meetingId: string, recorded: RecordedChannel[]): Promise<void> {
+    try {
+      const transcription = await transcribeChannels(recorded)
+      if (isDeleted(meetingId)) return
+      const segments = transcription.segments.map((s, index) => ({
+        ...s,
+        id: index,
+        speaker: liveChannels[s.channel].speaker
+      }))
+      const system = recorded.find((r) => r.channel === 'system')
+      const systemSegments = segments.filter((s) => s.channel === 'system')
+      if (diarizer && system && systemSegments.length > 0) {
+        moveToStage(meetingId, 'separating-speakers')
+        const turns = await diarize(meetingId, system.path, system.durationMs, diarizer)
+        if (turns === 'closed') throw new Error(CLOSED_MID_RETRANSCRIPTION)
+        if (isDeleted(meetingId)) return
+        const labels = turns ? labelSegments(systemSegments, turns) : new Map<number, string>()
+        for (const segment of systemSegments) {
+          segment.speaker = labels.get(segment.id) ?? segment.speaker
+        }
+      }
+      store.replaceFinalTranscript(meetingId, segments)
+      moveToStage(meetingId, 'ready')
+    } catch (error) {
+      if (isDeleted(meetingId)) return
+      const reason = closed ? CLOSED_MID_RETRANSCRIPTION : errorMessage(error)
+      moveToStage(meetingId, 'ready', `Could not transcribe it again: ${reason}`)
     }
   }
 
@@ -802,13 +891,18 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         interrupt(meeting.id, 'Meeting Copilot quit while this Meeting was recording')
       } else if (
         meeting.stage === 'separating-speakers' &&
+        meeting.audioKeptAt === null &&
         existsSync(channelAudioPath(meeting.id, 'system'))
       ) {
         // A live one keeps the audio its Speaker separation needs, to be finished later.
         interrupt(meeting.id, 'Meeting Copilot quit before its Speakers were told apart')
       } else if (WORKING_STAGES.includes(meeting.stage)) {
         if (store.getFinalTranscript(meeting.id).length > 0) {
-          store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
+          // A Meeting being transcribed again keeps its Summary: only a quit while summarizing,
+          // or before any Summary, lost one.
+          if (meeting.stage === 'summarizing' || store.getSummary(meeting.id) === null) {
+            store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
+          }
           store.setStage(meeting.id, 'ready', null)
           // The quit may have come between storing the Final Transcript and deleting the audio;
           // audio the retention Setting kept is not leftover.
@@ -977,6 +1071,27 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const transcribed = store.getFinalTranscript(meetingId).length > 0
       moveToStage(meetingId, transcribed ? 'separating-speakers' : 'transcribing')
       track(finishFromSavedAudio(meetingId, transcribed))
+    },
+
+    async retranscribeMeeting(meetingId) {
+      assertOpen()
+      const meeting = store.getMeeting(meetingId)
+      if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+      if (meeting.stage !== 'ready') {
+        throw new Error(
+          `Only a ready Meeting can be transcribed again (this one is ${meeting.stage})`
+        )
+      }
+      const recorded = await keptAudioOf(meeting)
+      // Checked again: the Meeting may have changed (or been deleted) while its audio was read.
+      const now = store.getMeeting(meetingId)
+      if (now?.stage !== 'ready') {
+        throw new Error(
+          `Only a ready Meeting can be transcribed again (this one is ${now?.stage ?? 'deleted'})`
+        )
+      }
+      moveToStage(meetingId, 'transcribing')
+      track(retranscribe(meetingId, recorded))
     },
 
     getProvisionalTranscript(meetingId) {

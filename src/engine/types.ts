@@ -23,7 +23,10 @@ export interface Meeting {
   id: string
   source: MeetingSource
   stage: MeetingStage
-  /** Why the Meeting failed or was interrupted, when stage is "failed" or "interrupted". */
+  /**
+   * Why the Meeting failed or was interrupted, when stage is "failed" or "interrupted"; on a
+   * "ready" Meeting, why transcribing it again did not finish (it kept its Final Transcript).
+   */
   failureReason: string | null
   /** Generated with the Summary (null until then) and editable by the User. */
   title: string | null
@@ -161,6 +164,12 @@ export interface Summary {
   model: string
   /** ISO 8601 timestamp of when it was generated. */
   createdAt: string
+  /**
+   * True once the Meeting was transcribed again after it was generated: it was made from the
+   * previous Final Transcript (its evidence moved to the new Segments it overlaps) until the User
+   * regenerates it.
+   */
+  stale: boolean
 }
 
 /**

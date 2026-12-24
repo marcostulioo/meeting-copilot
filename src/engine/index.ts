@@ -14,4 +14,6 @@ export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
 export { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
+// Which known Whisper models are downloaded, e.g. for a first-run check.
+export { downloadCommand, listTranscriptionModels } from './transcription-models'
 export type * from './types'

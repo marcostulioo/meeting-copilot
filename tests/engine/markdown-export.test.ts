@@ -81,7 +81,8 @@ describe('the Markdown of a Meeting', () => {
           openQuestions: [],
           provider: 'ollama',
           model: 'qwen3:8b',
-          createdAt: '2026-01-05T10:00:00.000Z'
+          createdAt: '2026-01-05T10:00:00.000Z',
+          stale: false
         }
       })
     )
@@ -137,7 +138,8 @@ describe('the Markdown of a Meeting', () => {
           openQuestions: [],
           provider: 'openrouter',
           model: 'x/y',
-          createdAt: '2026-01-05T10:00:00.000Z'
+          createdAt: '2026-01-05T10:00:00.000Z',
+          stale: false
         }
       })
     )

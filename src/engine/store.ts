@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retranscription'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
 import type { CarriedWord } from './transcriber'
 import type {
@@ -154,6 +155,10 @@ const migrations: string[] = [
   // Transcript; NULL when none is kept.
   `
   ALTER TABLE meetings ADD COLUMN audio_kept_at TEXT;
+  `,
+  // Re-transcription (ticket 23): a Summary made from a Final Transcript replaced since.
+  `
+  ALTER TABLE summaries ADD COLUMN stale INTEGER NOT NULL DEFAULT 0;
   `
 ]
 
@@ -185,6 +190,7 @@ interface SummaryRow {
   model: string
   created_at: string
   items: string
+  stale: 0 | 1
 }
 
 /** The part of a Summary stored as JSON. */
@@ -384,7 +390,12 @@ export class Store {
    * Stores the Meeting's Summary (replacing any earlier one), its main language and, unless
    * the User has edited the title, the generated title. Clears any earlier failure.
    */
-  saveSummary(id: string, summary: Summary, title: string, mainLanguage: string): void {
+  saveSummary(
+    id: string,
+    summary: Omit<Summary, 'stale'>,
+    title: string,
+    mainLanguage: string
+  ): void {
     const items: SummaryItems = {
       decisions: summary.decisions,
       actionItems: summary.actionItems,
@@ -407,6 +418,73 @@ export class Store {
     })
   }
 
+  /**
+   * Replaces the Final Transcript of a Meeting transcribed again (`segments` carry their Speaker
+   * labels), in one transaction, carrying over what still applies by time (see
+   * retranscription.ts): the names the User gave its voices, moved to their new labels (the
+   * others are dropped), and its Summary's evidence, moved to the new Segments, the Summary
+   * marked stale. The main language stays the one the Summary detected.
+   */
+  replaceFinalTranscript(id: string, segments: NewSegment[]): void {
+    this.transaction(() => {
+      const oldSegments = this.labeledFinalTranscript(id)
+      const names = new Map(
+        (
+          this.db.prepare('SELECT label, name FROM speaker_names WHERE meeting_id = ?').all(id) as {
+            label: string
+            name: string
+          }[]
+        ).map(({ label, name }) => [label, name])
+      )
+      this.db.prepare(`DELETE FROM segments WHERE meeting_id = ?`).run(id)
+      const insert = this.db.prepare(
+        `INSERT INTO segments (meeting_id, kind, channel, speaker, start_ms, end_ms, text)
+         VALUES (?, 'final', ?, ?, ?, ?, ?)`
+      )
+      for (const s of segments) insert.run(id, s.channel, s.speaker, s.startMs, s.endMs, s.text)
+      const newSegments = this.labeledFinalTranscript(id)
+
+      this.db.prepare('DELETE FROM speaker_names WHERE meeting_id = ?').run(id)
+      for (const [label, name] of carrySpeakerNames(names, oldSegments, newSegments)) {
+        this.setSpeakerName(id, label, name)
+      }
+
+      const summary = this.getSummary(id)
+      if (!summary) return
+      const moved = moveEvidence(oldSegments, newSegments)
+      const move = (ids: number[]): number[] => [
+        ...new Set(ids.flatMap((oldId) => moved(oldId) ?? []))
+      ]
+      const items: SummaryItems = {
+        decisions: summary.decisions.map((d) => ({
+          ...d,
+          evidenceSegmentIds: move(d.evidenceSegmentIds)
+        })),
+        actionItems: summary.actionItems.map((a) => ({
+          ...a,
+          evidenceSegmentIds: move(a.evidenceSegmentIds)
+        })),
+        openQuestions: summary.openQuestions.map((q) => ({
+          ...q,
+          evidenceSegmentIds: move(q.evidenceSegmentIds)
+        }))
+      }
+      this.db
+        .prepare('UPDATE summaries SET items = ?, stale = 1 WHERE meeting_id = ?')
+        .run(JSON.stringify(items), id)
+    })
+  }
+
+  /** The Final Transcript with each Segment's Speaker label as stored, not as the User named it. */
+  private labeledFinalTranscript(id: string): LabeledSegment[] {
+    return this.db
+      .prepare(
+        `SELECT id, channel, speaker AS label, start_ms AS startMs, end_ms AS endMs FROM segments
+         WHERE meeting_id = ? AND kind = 'final' ORDER BY start_ms, id`
+      )
+      .all(id) as unknown as LabeledSegment[]
+  }
+
   /** Sets the Speaker label of the Meeting's Final Transcript Segments, by Segment ID. */
   setSpeakers(id: string, labels: Map<number, string>): void {
     this.transaction(() => {
@@ -419,11 +497,19 @@ export class Store {
 
   getSummary(id: string): Summary | null {
     const row = this.db
-      .prepare('SELECT provider, model, created_at, items FROM summaries WHERE meeting_id = ?')
+      .prepare(
+        'SELECT provider, model, created_at, items, stale FROM summaries WHERE meeting_id = ?'
+      )
       .get(id) as unknown as SummaryRow | undefined
     if (!row) return null
     const items = JSON.parse(row.items) as SummaryItems
-    return { ...items, provider: row.provider, model: row.model, createdAt: row.created_at }
+    return {
+      ...items,
+      provider: row.provider,
+      model: row.model,
+      createdAt: row.created_at,
+      stale: row.stale === 1
+    }
   }
 
   /** Records when the Meeting's audio was kept, or that none is kept any more (null). */
