@@ -26,7 +26,16 @@ export function encodeWav(samples: Int16Array, sampleRate: number): Buffer {
   return wav
 }
 
-/** Reads a 16-bit mono PCM WAV file, skipping chunks other than `fmt ` and `data`. */
+/** WAVE_FORMAT_EXTENSIBLE: the real format is the first two bytes of the subformat GUID. */
+const EXTENSIBLE = 0xfffe
+
+/** The fmt chunk's format tag, looking inside the extensible format (afconvert writes it). */
+function pcmFormat(wav: Buffer, body: number, size: number): number {
+  const format = wav.readUInt16LE(body)
+  return format === EXTENSIBLE && size >= 26 ? wav.readUInt16LE(body + 24) : format
+}
+
+/** Reads a 16-bit mono PCM WAV file (plain or extensible format), skipping chunks other than `fmt ` and `data`. */
 export function decodeWav(wav: Buffer): PcmAudio {
   const unsupported = new Error('Expected a 16-bit mono PCM WAV file')
   if (
@@ -42,10 +51,9 @@ export function decodeWav(wav: Buffer): PcmAudio {
     const size = wav.readUInt32LE(position + 4)
     const body = position + 8
     if (id === 'fmt ') {
-      const format = wav.readUInt16LE(body)
       const channels = wav.readUInt16LE(body + 2)
       const bits = wav.readUInt16LE(body + 14)
-      if (format !== 1 || channels !== 1 || bits !== 16) throw unsupported
+      if (pcmFormat(wav, body, size) !== 1 || channels !== 1 || bits !== 16) throw unsupported
       sampleRate = wav.readUInt32LE(body + 4)
     } else if (id === 'data' && sampleRate) {
       const samples = new Int16Array(Math.floor(size / 2))

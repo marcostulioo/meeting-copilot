@@ -18,6 +18,24 @@ describe('encodeWav / decodeWav', () => {
     expect(decodeWav(wav).samples).toEqual(Int16Array.from([5, -5]))
   })
 
+  it('reads the extensible format afconvert writes when decoding to 16-bit PCM', () => {
+    const plain = encodeWav(Int16Array.from([7, -7]), RATE)
+    // A 40-byte fmt chunk: format 0xFFFE, then the extension with the PCM subformat GUID.
+    const fmt = Buffer.alloc(8 + 40)
+    fmt.write('fmt ', 0, 'ascii')
+    fmt.writeUInt32LE(40, 4)
+    plain.copy(fmt, 8, 20, 36)
+    fmt.writeUInt16LE(0xfffe, 8)
+    fmt.writeUInt16LE(22, 24) // extension size
+    fmt.writeUInt16LE(16, 26) // valid bits
+    fmt.writeUInt16LE(1, 32) // subformat: PCM
+    Buffer.from('000000001000800000aa00389b71', 'hex').copy(fmt, 34)
+    const wav = Buffer.concat([plain.subarray(0, 12), fmt, plain.subarray(36)])
+    wav.writeUInt32LE(wav.length - 8, 4)
+
+    expect(decodeWav(wav)).toEqual({ sampleRate: RATE, samples: Int16Array.from([7, -7]) })
+  })
+
   it.each([
     ['is not a WAV file', () => Buffer.from('ID3 not a wav file at all, really')],
     [
