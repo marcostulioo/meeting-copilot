@@ -14,7 +14,7 @@ Notes taken by hand during meetings are incomplete, and the usual fixes have a p
 
 ## Contents
 
-[Highlights](#highlights) · [Demo](#demo) · [Results](#results) · [Stack](#stack) · [Architecture](#architecture) · [How to run](#how-to-run) · [Tests](#tests) · [Evals and benchmark](#evals-and-benchmark) · [Decisions and learnings](#decisions-and-learnings) · [What's next](#whats-next) · [Privacy](#privacy)
+[Highlights](#highlights) · [Demo](#demo) · [Results](#results) · [Stack](#stack) · [Architecture](#architecture) · [Install](#install) · [How to run](#how-to-run) · [Tests](#tests) · [Evals and benchmark](#evals-and-benchmark) · [Decisions and learnings](#decisions-and-learnings) · [What's next](#whats-next) · [Privacy](#privacy)
 
 ## Highlights
 
@@ -110,6 +110,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 | Technology                                                             | Why                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Electron + TypeScript**, electron-vite, React                        | One language for capture, UI and the AI pipeline. Electron's loopback capture records system audio without a Swift helper ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)).                                                                                                                                                          |
+| **electron-builder**                                                   | `npm run package` builds the `.app` and `.dmg` from electron-vite's output with one config file: Info.plist keys, ad-hoc signing, the native addon kept out of `app.asar`, unused locales dropped. Electron Forge would also work, but it wants to own the build that electron-vite already does.                                                          |
 | **Electron `Tray`, `globalShortcut`, `utilityProcess`, `safeStorage`** | The menu bar app, the ⌥⌘R shortcut, an isolated process for native ML code, and an API key encrypted with a Keychain-held key, all built in.                                                                                                                                                                                                               |
 | **AudioWorklet + `MessagePort`**                                       | Downmixes and resamples each Channel to 16 kHz mono Int16 on the audio thread, then sends 100 ms frames straight to the main process. No DSP library.                                                                                                                                                                                                      |
 | **whisper.cpp (`whisper-server`)**, large-v3-turbo q5_0 + Silero VAD   | Local transcription with Metal, in a sidecar started on demand, so the ~0.8 GB model isn't held in memory all day. The model was picked by measuring WER, speed and memory.                                                                                                                                                                                |
@@ -122,7 +123,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 
 ## Architecture
 
-The code has two layers. The **Meeting engine** (`src/engine/`) is plain TypeScript with no Electron dependency and owns every domain rule. Everything goes through one interface: commands go in, events and queries come out. The **Electron shell** (`src/main/`, `src/preload/`, `src/renderer/`) only draws windows and forwards calls and events, and its IPC handlers contain no logic. The menu bar's state machine (`src/recorder/`) is plain TypeScript too, so both are tested without Electron.
+The code has two layers. The **Meeting engine** (`src/engine/`) is plain TypeScript with no Electron dependency and owns every domain rule. Everything goes through one interface: commands go in, events and queries come out. The **Electron shell** (`src/main/`, `src/preload/`, `src/renderer/`) only draws windows and forwards calls and events, and its IPC handlers contain no logic. The menu bar's state machine (`src/recorder/`) and the first-run setup (`src/setup/`: which models are installed, downloads checked against their SHA-256) are plain TypeScript too, so they are tested without Electron.
 
 ### Processes
 
@@ -195,7 +196,39 @@ benchmarks/   Memory benchmark and its results
 
 Further reading: [architecture in depth](docs/architecture.md) (engine interface, every pipeline, live capture, testing strategy), [all decisions](docs/decisions.md), [ADRs](docs/adr/), and the domain vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
+## Install
+
+Meeting Copilot is a personal project, so there is no signed download: you build the app once on your Mac, and from then on it runs from `/Applications` like any other app, without a terminal.
+
+```bash
+brew install whisper.cpp                 # provides whisper-server (the app finds Homebrew's)
+git clone https://github.com/marcostulioo/meeting-copilot.git
+cd meeting-copilot
+npm install
+npm run make:signing-identity            # optional, once: keeps the permissions across updates
+npm run package                          # → dist/Meeting Copilot-0.1.0-arm64.dmg
+```
+
+Open the `.dmg` and drag **Meeting Copilot** to **Applications** (the app alone is in `dist/mac-arm64/`). It is an arm64 build for macOS 14.2+: about 290 MB installed, a 128 MB `.dmg`. A build made on your own Mac carries no quarantine flag, so Gatekeeper lets it open.
+
+**First run.** While whisper.cpp or a model is missing, opening the app shows a setup window instead of the history. It shows the `brew install whisper.cpp` command with a **Check again** button and downloads the missing models (~580 MB) into `~/Library/Application Support/Meeting Copilot/models/` with a progress bar. Each file is checked against the size and SHA-256 in [`src/shared/models.json`](src/shared/models.json), and a file that doesn't match is thrown away. This is the same code as `npm run setup:models`, so models you already downloaded count.
+
+<p align="center"><img src="docs/images/first-run-window.png" width="420" alt="The first-run window: whisper.cpp not found with the brew command, and three models downloading with a progress bar"></p>
+
+**Permissions.** The first Meeting you start makes macOS ask for **Microphone** and **System Audio Recording** for "Meeting Copilot", with its own icon and an explanation of why. Allow both. If you said no, **Settings…** › _Recording permissions_ opens each System Settings pane. Screen Recording is never needed.
+
+**Day to day.** The app lives in the menu bar. The dock icon appears only while the history, Settings or setup window is open. It shares its data folder with the app run from source (Meetings, Settings, models), so quit one before starting the other, or give the source copy its own folder with `MEETING_COPILOT_DATA_DIR`.
+
+**Updates.** Pull, run `npm run package` again and replace the app in `/Applications`. The bundle id (`io.github.marcostulioo.meetingcopilot`) and the data folder stay the same, so Meetings and Settings carry over. The permissions carry over only if the code identity stays the same:
+
+- With the **local signing certificate** from `npm run make:signing-identity`, every build is signed by the same self-signed certificate, so macOS sees the same app and keeps the grants. The script puts it in your login keychain. The first `npm run package` after that may ask to let `codesign` use the key: choose **Always Allow**.
+- **Without it**, the build is signed ad hoc. Its identity is the hash of that exact build, so after an update macOS asks again, or the menu bar warns that a permission is missing. Run `tccutil reset All io.github.marcostulioo.meetingcopilot` and allow both again when asked.
+
+Signed and notarized distribution (Apple Developer ID, hardened runtime, notarization) is out of scope: it needs a paid Apple Developer account, and the app is built for one Mac. Packaging also stays out of CI, since macOS runner minutes are costly on a private repo.
+
 ## How to run
+
+To work on the code: run it from source.
 
 ### Prerequisites
 
@@ -230,6 +263,7 @@ The app appears as an icon in the menu bar. To try it without a call, choose **O
 Other commands:
 
 ```bash
+npm run package        # build the .app and .dmg into dist/ (see Install)
 npm run build          # typecheck and build to out/
 npm start              # run the built app
 npm run typecheck      # main/engine and renderer
@@ -247,6 +281,7 @@ All are optional. Copy [`.env.example`](.env.example) to `.env` to override them
 | `MEETING_COPILOT_DATA_DIR`           | `~/Library/Application Support/Meeting Copilot` (development: another data folder and single-instance lock, same models) |
 | `MEETING_COPILOT_TEST_WHISPER_MODEL` | `<app data>/models/ggml-small.bin`, then the app's model                                                                 |
 | `OPENROUTER_API_KEY`                 | none. A development fallback, used only while no key is saved in Settings                                                |
+| `MEETING_COPILOT_DEV_COMMANDS`       | off in the packaged app. `1` makes it accept the scripted checks' `SIGUSR2` commands, as the app run from source does    |
 
 ### Permissions
 
@@ -255,7 +290,7 @@ Recording needs two macOS permissions: **Microphone** and **System Audio Recordi
 - **`npm run start:mac`** launches the built Electron.app through LaunchServices, so **Electron** asks for both permissions itself (allow them for "Electron"). It runs a copy of the build from `$TMPDIR/meeting-copilot-app`, because files under `~/Desktop`, `~/Documents` or `~/Downloads` would trigger a "Files and Folders" prompt. Its output goes to that folder's `app.log`, and Ctrl-C quits.
 - **`npm run dev` / `npm start`** make Electron a child of your terminal, so macOS checks the **terminal app's** permissions instead. VS Code's integrated terminal can hold System Audio Recording. **Ghostty and Terminal.app can't**: the system audio arrives silent and the menu bar warns about it.
 
-A packaged build will need `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` in its Info.plist. Packaging is not set up yet.
+The packaged app (see [Install](#install)) asks for both permissions under its own name, with `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` in its Info.plist. That avoids granting them to a generic "Electron" whose grants follow each copy's path.
 
 **Troubleshooting:** if `npm run dev` builds but never opens, Vite's file watcher is stalled. Run `VITE_USE_POLLING=1 npm run dev` instead.
 
@@ -267,12 +302,13 @@ npm run test:watch     # watch mode
 npm run test:coverage  # with coverage; fails below the thresholds
 ```
 
-Five Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, and a fake separation process. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
+Six Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **setup** (model checks and downloads against a local HTTP server), **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, and a fake separation process. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
 
 | Coverage gate (`vitest.config.mts`)                               | Lines / statements / functions | Branches |
 | ----------------------------------------------------------------- | ------------------------------ | -------- |
 | Meeting engine (`src/engine`)                                     | ≥ 90%                          | ≥ 80%    |
 | Recorder (`src/recorder`)                                         | ≥ 90%                          | ≥ 80%    |
+| First-run setup (`src/setup`)                                     | ≥ 90%                          | ≥ 80%    |
 | Renderer (`src/renderer`)                                         | ≥ 80%                          | ≥ 80%    |
 | Eval harness (`evals/lib`) and benchmark logic (`benchmarks/lib`) | ≥ 90%                          | ≥ 80%    |
 
@@ -311,17 +347,20 @@ The main trade-offs are below. Each of the others, from the SQLite driver to how
 - **One test seam, fakes at process boundaries.** Tests never reach into the store or the sidecar, so the internals stayed free to change over 22 tickets. Coverage gates per area stop well-tested engine code from hiding an untested window.
 - **Deterministic evals.** Summary items are matched to the ground truth by a calibrated lexical rule instead of an LLM judge. Synonyms are missed, so scores are lower bounds, but the same Summary always gets the same score. The synthetic audio is committed because macOS voices change between releases.
 
+- **A packaged app with a stable identity, not a signed one.** macOS ties privacy grants to the code identity. Every dev copy of Electron.app counted as another app, and an ad-hoc signature changes with every build. A self-signed certificate made by a script gives every build the same designated requirement (bundle id plus certificate), so the grants survive updates. electron-builder only signs with trusted identities, so an `afterSign` hook re-signs with `codesign`, which accepts the self-signed one. A Developer ID would also give Gatekeeper approval and notarization, which a single-Mac app doesn't need.
+
 What building it taught:
 
 - **macOS privacy permissions follow the "responsible process".** Launched from a terminal, Electron inherits the terminal's grants, and Ghostty and Terminal.app can't hold System Audio Recording at all. Launching through LaunchServices fixed it. A loopback grant also needs a video source, even though no video is used.
 - **`MessagePortMain` turns transferred `ArrayBuffer`s into `null`.** Frames are posted as copies, which costs nothing at 20 frames of 3.2 KB per second.
 - **Whisper's initial prompt only reaches the first 30 s windows** unless `carry_initial_prompt` is on. The Vocabulary eval caught this: without it, a long Meeting gained nothing late in the call.
+- **An ad-hoc signature is a different app after every build.** `codesign -d -r-` shows its designated requirement is just `cdhash H"…"`. Signed with any certificate, even an untrusted self-signed one, it becomes `identifier "…" and certificate leaf = H"…"`, which is stable.
 - **whisper-server ends segments mid-word.** Joining the fragment back, without merging segments, which would blur Speaker boundaries, was worth 1.7 WER points.
 
 ## What's next
 
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
-- **Near term:** drop "Me" Segments that echo the system audio when using speakers, and package a signed app.
+- **Near term:** drop "Me" Segments that echo the system audio when using speakers, and a Developer ID signed, notarized build.
 - **Re-transcription:** re-transcribing an imported file needs the file again (the app never keeps a copy), so only recorded Meetings with kept audio can be transcribed again for now.
 - **v1.1:** ask questions across Meetings with cited sources, a local read-only MCP server exposing Meetings to assistant apps, detecting calls to offer recording and stop automatically, and folders.
 - **v2:** link what was said in a Meeting to the code repository it was about.

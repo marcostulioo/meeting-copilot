@@ -2,6 +2,10 @@
 
 How Meeting Copilot behaves, screen by screen. The [README](../README.md) has the overview; the vocabulary (Meeting, Segment, Channel, Speaker…) is defined in [`GLOSSARY.md`](../GLOSSARY.md).
 
+## First run
+
+The installed app (see the README's Install section) opens a setup window while whisper.cpp or a model is missing. Install whisper.cpp with the `brew install whisper.cpp` command it shows, then press **Check again**. **Download models** fetches the missing ones (~580 MB) with a progress bar and checks each against its SHA-256. Closing the window cancels the download, and the next launch offers it again. When everything is in place the window says so. Press **Done**, and the app stays in the menu bar.
+
 ## Recording from the menu bar
 
 Meeting Copilot lives in the menu bar: idle, it is just an icon (a record button) with no window and no dock icon. **Start Meeting** in its menu, or **⌥⌘R** (or the shortcut you chose in Settings) from any app, starts recording: the icon turns into a red dot with the elapsed time next to it, and **Stop Meeting** (or ⌥⌘R again) ends the Meeting, which then moves through _Transcribing_, _Separating Speakers_ and _Summarizing_ to _Ready_ in the history window (**Open History**). If something keeps the capture from working, the menu lists it under _Recording_, the title gets a ⚠ and a notification says what to do: a missing Microphone or System Audio Recording permission (with where to allow it; clicking the warning or its notification opens Settings, which links to the right System Settings pane), a permission prompt still waiting for an answer, a microphone that stopped (unplugged), a silent microphone, or no audio from either Channel. A silent system audio is listed too, without the ⚠ or a notification, since it is normal while nobody else talks. **Quit** while recording keeps the audio saved so far, and the next launch offers to finish that Meeting.
