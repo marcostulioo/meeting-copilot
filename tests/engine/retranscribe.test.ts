@@ -127,28 +127,46 @@ const stagesSince = (events: EngineEvent[], from: number, meetingId: string): st
 const spokenBy = (meeting: MeetingDetail): [string, string | null][] =>
   meeting.finalTranscript.map((s) => [s.text, s.speaker])
 
-/** The Summary cites the Segment that says `text`. */
-function summarizeCiting(t: FakeModelsTestEngine, text: string): void {
-  t.llm.answerWith((request) => {
-    const line = request.body.messages
-      .map((m) => m.content)
-      .join('\n')
-      .split('\n')
-      .find((l) => l.includes(text))!
-    const id = Number(/#(\d+)/.exec(line)![1])
-    return {
-      body: chatCompletion({
-        ...emptySummary(),
-        decisions: [{ text: 'Começar já.', evidenceSegmentIds: [id] }]
-      })
-    }
-  })
+/** The id of the Segment that says `text` in the transcript the Summary request carries. */
+function segmentIdIn(request: { body: { messages: { content: string }[] } }, text: string): number {
+  const line = request.body.messages
+    .map((m) => m.content)
+    .join('\n')
+    .split('\n')
+    .find((l) => l.includes(text))!
+  return Number(/#(\d+)/.exec(line)![1])
 }
 
-/** A recorded Meeting whose audio was kept, its Speakers renamed, summarized citing "Tudo ótimo.". */
+/**
+ * The Summary decides citing "Tudo ótimo.", takes an Action Item citing "Vamos começar." and
+ * leaves an Open Question citing "Bom dia." (as the default model hears them).
+ */
+function summarizeCitingSegments(t: FakeModelsTestEngine): void {
+  t.llm.answerWith((request) => ({
+    body: chatCompletion({
+      ...emptySummary(),
+      decisions: [
+        { text: 'Começar já.', evidenceSegmentIds: [segmentIdIn(request, 'Tudo ótimo.')] }
+      ],
+      actionItems: [
+        {
+          text: 'Preparar a pauta.',
+          owner: null,
+          dueDate: null,
+          evidenceSegmentIds: [segmentIdIn(request, 'Vamos começar.')]
+        }
+      ],
+      openQuestions: [
+        { text: 'Quem abre?', evidenceSegmentIds: [segmentIdIn(request, 'Bom dia.')] }
+      ]
+    })
+  }))
+}
+
+/** A recorded Meeting whose audio was kept, its Speakers renamed, summarized citing its Segments. */
 async function keptMeeting(t: FakeModelsTestEngine): Promise<MeetingDetail> {
   t.engine.updateSettings({ audioRetentionDays: 7 })
-  summarizeCiting(t, 'Tudo ótimo.')
+  summarizeCitingSegments(t)
   const meeting = await recordReady(t)
   t.engine.renameSpeaker(meeting.id, 'Speaker 1', 'Ana')
   t.engine.renameSpeaker(meeting.id, 'Speaker 2', 'Bia')
@@ -211,9 +229,16 @@ describe('re-transcribing a Meeting', () => {
 
     expect(t.llm.requests).toHaveLength(1)
     expect(again.summary).toMatchObject({ stale: true, createdAt: meeting.summary!.createdAt })
-    const newSegment = again.finalTranscript.find((s) => s.text === 'Tudo otimo.')!
+    const idOf = (text: string): number => again.finalTranscript.find((s) => s.text === text)!.id
     expect(again.summary!.decisions).toEqual([
-      { text: 'Começar já.', evidenceSegmentIds: [newSegment.id] }
+      { text: 'Começar já.', evidenceSegmentIds: [idOf('Tudo otimo.')] }
+    ])
+    // "Vamos começar." is no longer heard: its evidence is gone, the item stays.
+    expect(again.summary!.actionItems).toEqual([
+      { text: 'Preparar a pauta.', owner: null, dueDate: null, evidenceSegmentIds: [] }
+    ])
+    expect(again.summary!.openQuestions).toEqual([
+      { text: 'Quem abre?', evidenceSegmentIds: [idOf('Bom dia!')] }
     ])
   })
 
@@ -221,7 +246,7 @@ describe('re-transcribing a Meeting', () => {
     const t = await start()
     const meeting = await keptMeeting(t)
     await retranscribe(t, meeting.id)
-    summarizeCiting(t, 'Tudo ótimo.')
+    summarizeCitingSegments(t)
 
     const regenerated = await untilReadyAgain(t, meeting.id, () =>
       t.engine.regenerateSummary(meeting.id)

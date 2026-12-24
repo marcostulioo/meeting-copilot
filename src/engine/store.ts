@@ -11,7 +11,8 @@ import type {
   SearchMatch,
   Segment,
   Speaker,
-  Summary
+  Summary,
+  SummaryItem
 } from './types'
 
 /** A Segment as produced by transcription, before it is stored. */
@@ -455,19 +456,14 @@ export class Store {
       const move = (ids: number[]): number[] => [
         ...new Set(ids.flatMap((oldId) => moved(oldId) ?? []))
       ]
+      const withMovedEvidence = <T extends SummaryItem>(item: T): T => ({
+        ...item,
+        evidenceSegmentIds: move(item.evidenceSegmentIds)
+      })
       const items: SummaryItems = {
-        decisions: summary.decisions.map((d) => ({
-          ...d,
-          evidenceSegmentIds: move(d.evidenceSegmentIds)
-        })),
-        actionItems: summary.actionItems.map((a) => ({
-          ...a,
-          evidenceSegmentIds: move(a.evidenceSegmentIds)
-        })),
-        openQuestions: summary.openQuestions.map((q) => ({
-          ...q,
-          evidenceSegmentIds: move(q.evidenceSegmentIds)
-        }))
+        decisions: summary.decisions.map(withMovedEvidence),
+        actionItems: summary.actionItems.map(withMovedEvidence),
+        openQuestions: summary.openQuestions.map(withMovedEvidence)
       }
       this.db
         .prepare('UPDATE summaries SET items = ?, stale = 1 WHERE meeting_id = ?')
