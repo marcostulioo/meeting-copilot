@@ -32,6 +32,7 @@
     "eval:vocabulary": "vitest run --config vitest.evals.config.mts evals/commands/vocabulary.eval.ts",
     "eval:summary": "node scripts/eval-summary.mts",
     "eval:der": "vitest run --config vitest.evals.config.mts evals/commands/der.eval.ts",
+    "eval:echo": "vitest run --config vitest.evals.config.mts evals/commands/echo.eval.ts",
     "benchmark:memory": "vitest run --config vitest.evals.config.mts benchmarks/commands/memory.eval.ts"
   },
   "devDependencies": {

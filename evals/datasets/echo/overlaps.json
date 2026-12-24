@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "about": "What the User (the first Speaker of each synthetic meeting) says over another Speaker's turn, for the echo eval. turn: 1-based position in the meeting's turns of the turn talked over; offsetMs: how far into that turn the User starts.",
+  "meetings": {
+    "01-sprint-planning": [
+      { "turn": 2, "offsetMs": 2500, "text": "Isso já está atrapalhando as vendas também." },
+      { "turn": 5, "offsetMs": 3500, "text": "Até quarta-feira está ótimo para mim." },
+      { "turn": 8, "offsetMs": 2000, "text": "Ótimo." },
+      { "turn": 11, "offsetMs": 4000, "text": "Eu acho que fica para a próxima, mas vamos confirmar com o time de dados antes de fechar." }
+    ],
+    "02-incident-postmortem": [
+      { "turn": 2, "offsetMs": 6000, "text": "Quanto tempo durou ao todo?" },
+      { "turn": 3, "offsetMs": 4000, "text": "Sem o modo concorrente, claro." },
+      { "turn": 7, "offsetMs": 3000, "text": "Isso." },
+      { "turn": 12, "offsetMs": 5000, "text": "Eu também acho que o alerta precisa olhar a latência e não só a taxa de erro." }
+    ],
+    "03-one-on-one": [
+      { "turn": 2, "offsetMs": 5000, "text": "Que bom, parabéns pela entrega." },
+      { "turn": 8, "offsetMs": 3000, "text": "Adoro essa ideia, pode marcar." },
+      { "turn": 8, "offsetMs": 6000, "text": "Sim." }
+    ],
+    "04-product-roadmap": [
+      { "turn": 2, "offsetMs": 4000, "text": "Trinta por cento é bastante gente." },
+      { "turn": 3, "offsetMs": 5000, "text": "Quais clientes são esses? Eu queria falar com eles ainda essa semana." },
+      { "turn": 6, "offsetMs": 3000, "text": "Entendi." },
+      { "turn": 9, "offsetMs": 4000, "text": "Concordo, sem data de entrega da API por enquanto." }
+    ],
+    "05-client-kickoff": [
+      { "turn": 2, "offsetMs": 5000, "text": "Pelo celular e pelo site também?" },
+      { "turn": 4, "offsetMs": 3500, "text": "A gente consegue ajudar a documentar essa API." },
+      { "turn": 10, "offsetMs": 3000, "text": "Claro." },
+      { "turn": 15, "offsetMs": 4000, "text": "Se a integração atrasar, a gente pode lançar só o agendamento primeiro e conectar o sistema depois." }
+    ],
+    "06-design-review": [
+      { "turn": 9, "offsetMs": 2500, "text": "Um fundo sólido resolve, sim." },
+      { "turn": 5, "offsetMs": 2000, "text": "Certo." }
+    ],
+    "07-hiring-sync": [
+      { "turn": 1, "offsetMs": 4000, "text": "Seis semanas já é tempo demais." },
+      { "turn": 3, "offsetMs": 5000, "text": "A prova técnica está difícil demais para a vaga." },
+      { "turn": 7, "offsetMs": 4000, "text": "Pode deixar." },
+      { "turn": 11, "offsetMs": 3000, "text": "Eu acho que vale, mas aí o salário precisa ser em dólar, e o financeiro tem que aprovar isso." }
+    ],
+    "08-architecture-discussion": [
+      { "turn": 2, "offsetMs": 5000, "text": "Vinte e cinco minutos é muito tempo parado." },
+      { "turn": 3, "offsetMs": 6000, "text": "Mas o monolito também tem os problemas dele." },
+      { "turn": 10, "offsetMs": 3000, "text": "Exato." },
+      { "turn": 18, "offsetMs": 4000, "text": "Separar o schema dá mais trabalho agora, mas evita que um módulo leia a tabela do outro." }
+    ]
+  }
+}
