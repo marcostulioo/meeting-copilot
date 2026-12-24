@@ -185,7 +185,7 @@ The User can also import an audio file and get the same result, search all past 
 
 ### Resource budget
 
-- Targets: idle app under ~150 MB RSS; total during a Meeting (all app processes plus whisper-server) under ~2.5 GB. A benchmark script measures them and the README publishes the results. The prototype confirms the targets before they become hard requirements.
+- Targets, in phys_footprint (what Activity Monitor shows; RSS counts the shared Electron framework once per process, so it is published alongside but not budgeted): idle app under ~150 MB; total during a Meeting (all app processes plus whisper-server) under ~2.5 GB. A benchmark script measures them and the README publishes the results (decided in ticket 15 after the prototype's measurements).
 
 ### Distribution and repo
 
@@ -206,7 +206,7 @@ The User can also import an audio file and get the same result, search all past 
 - **Coverage is enforced** by `npm run test:coverage`: engine ≥ 90% lines/statements/functions and ≥ 80% branches; renderer ≥ 80%. The Electron main process, preload and IPC wiring stay thin and are excluded from coverage. Thresholds are never lowered to land a change.
 - **Not tested automatically in the MVP:** Electron loopback capture and the AudioWorklet (they depend on macOS permissions and hardware; covered by the prototype and a documented manual check) and the thin main/preload/IPC wiring. No end-to-end UI tests.
 - **Evals are separate from tests**: on-demand commands, not part of the default test run, since they are slow and the summary eval costs money. They drive the same engine seam (file import) against a synthetic dataset: scripted meetings with known Decisions, Action Items and Speaker turns, voiced with a distinct TTS voice per participant, plus a small public Portuguese speech set for WER. Metrics: WER, Decision/Action Item precision and recall, evidence-link validity, DER, per-model cost. Results are stored in the repo and summarized in the README. Real meetings are never used.
-- **Memory benchmark**: a separate script that runs the built app through idle, recording and processing, and records peak RSS per process.
+- **Memory benchmark**: a separate script that runs the built app through idle, recording and processing, and records peak and steady phys_footprint and RSS per process.
 - Prior art: none yet (greenfield repo).
 
 ## Out of Scope
