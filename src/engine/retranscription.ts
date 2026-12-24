@@ -19,8 +19,8 @@ const overlapMs = (a: LabeledSegment, b: LabeledSegment): number =>
 /**
  * The names to give the new transcript's labels: each old label's name goes to the new label
  * whose Segments on the same Channel overlap its Segments the longest, best matches first, one
- * new label per old label and the other way round. A name whose voice no longer overlaps any labeled Segment (the
- * new model did not hear it, or it is unlabeled now) is dropped.
+ * new label per old label and the other way round. A name whose Segments no longer overlap any
+ * labeled Segment (the new model did not hear that Speaker, or left them unlabeled) is dropped.
  */
 export function carrySpeakerNames(
   names: Map<string, string>,

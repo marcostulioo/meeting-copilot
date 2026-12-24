@@ -1,6 +1,5 @@
-import { readdir } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { EngineEvent, MeetingDetail } from '../../src/engine'
@@ -422,6 +421,10 @@ describe('when re-transcribing does not finish', () => {
 
     const after = next.engine.getMeeting(meeting.id)!
     expect(after.stage).toBe('ready')
+    expect(after.failureReason).toBe(
+      'Could not transcribe it again: Meeting Copilot quit before it finished'
+    )
+    expect(after.summary).toEqual(meeting.summary)
     expect(after.summaryFailureReason).toBeNull()
     expect(after.finalTranscript.map((s) => s.text)).toEqual(
       meeting.finalTranscript.map((s) => s.text)
@@ -429,6 +432,39 @@ describe('when re-transcribing does not finish', () => {
     expect(after.speakers).toEqual(meeting.speakers)
     expect(after.audioKeptAt).toBe(meeting.audioKeptAt)
     expect(await audioFilesOf(next, meeting.id)).toHaveLength(2)
+  })
+
+  test('quitting meanwhile keeps an earlier Summary failure, and a Meeting with no speech, as they were', async () => {
+    sharedDataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
+    const silent = model(transcriptAnswer([]), transcriptAnswer([]))
+    const hanging = model(
+      { ...transcriptAnswer([]), delayMs: 60_000 },
+      { ...transcriptAnswer([]), delayMs: 60_000 }
+    )
+    const models = { [DEFAULT_MODEL]: turbo, [SMALL]: hanging, 'ggml-large-v3-turbo.bin': silent }
+    const first = await start({ models, dataDir: sharedDataDir })
+    first.engine.updateSettings({ audioRetentionDays: null })
+    first.llm.answerWith(() => ({ status: 401, body: { error: { message: 'No auth' } } }))
+    const summaryFailed = await recordReady(first)
+    first.engine.updateSettings({ transcriptionModel: 'ggml-large-v3-turbo.bin' })
+    const noSpeech = await recordReady(first)
+    expect(noSpeech.finalTranscript).toEqual([])
+    first.engine.updateSettings({ transcriptionModel: SMALL })
+    await first.engine.retranscribeMeeting(summaryFailed.id)
+    await first.engine.retranscribeMeeting(noSpeech.id)
+
+    const next = await start({ models, dataDir: sharedDataDir })
+
+    for (const before of [summaryFailed, noSpeech]) {
+      const after = next.engine.getMeeting(before.id)!
+      expect(after).toMatchObject({
+        stage: 'ready',
+        failureReason: 'Could not transcribe it again: Meeting Copilot quit before it finished',
+        summaryFailureReason: before.summaryFailureReason
+      })
+      expect(after.finalTranscript).toEqual(before.finalTranscript)
+    }
+    expect(summaryFailed.summaryFailureReason).toMatch(/401/)
   })
 
   test('closing meanwhile leaves the Meeting ready as it was', async () => {

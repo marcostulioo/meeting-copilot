@@ -83,7 +83,9 @@ export class WhisperSidecar {
       } finally {
         server.users--
         // Replaced by a server with another model while this work ran: its last work is done.
-        if (server !== this.server && server.users === 0) void this.stop(server, 'model-changed')
+        if (server !== this.server && server.users === 0 && this.live.has(server)) {
+          void this.stop(server, 'model-changed')
+        }
       }
     } finally {
       this.busy--

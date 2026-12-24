@@ -290,6 +290,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const CLOSED_MID_TRANSCRIPT = 'Meeting Copilot was closed before the Final Transcript finished'
 const CLOSED_MID_SEPARATION = 'Meeting Copilot was closed before its Speakers were told apart'
 const CLOSED_MID_RETRANSCRIPTION = 'Meeting Copilot was closed before it finished'
+const QUIT_MID_RETRANSCRIPTION = 'Meeting Copilot quit before it finished'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
 const EXPORT_SETTINGS_KEY = 'export'
@@ -763,27 +764,31 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     }
   }
 
-  /**
-   * A ready Meeting's kept audio, read back for transcribing it again; throws a reason the User
-   * can read when none is kept.
-   */
-  async function keptAudioOf(meeting: Meeting): Promise<RecordedChannel[]> {
-    const recorded =
-      meeting.audioKeptAt === null
-        ? []
-        : (
-            await Promise.all(
-              CHANNELS.map((channel) =>
-                readRecordedChannel(channel, channelAudioPath(meeting.id, channel))
-              )
-            )
-          ).filter((channel) => channel !== undefined)
-    if (recorded.length === 0) {
+  const AUDIO_NOT_KEPT =
+    "This Meeting's audio was not kept (or was deleted under audio retention), so it cannot be " +
+    'transcribed again. To transcribe future Meetings again, keep their audio in Settings.'
+
+  /** The Meeting, if it can be transcribed again: ready, with its audio kept. Throws why not. */
+  function retranscribable(meeting: Meeting | undefined): Meeting {
+    if (meeting?.stage !== 'ready') {
       throw new Error(
-        "This Meeting's audio was not kept (or was deleted under audio retention), so it cannot " +
-          'be transcribed again. To transcribe future Meetings again, keep their audio in Settings.'
+        `Only a ready Meeting can be transcribed again (this one is ${meeting?.stage ?? 'deleted'})`
       )
     }
+    if (meeting.audioKeptAt === null) throw new Error(AUDIO_NOT_KEPT)
+    return meeting
+  }
+
+  /** A Meeting's kept audio, read back for transcribing it again. */
+  async function keptAudioOf(meeting: Meeting): Promise<RecordedChannel[]> {
+    const recorded = (
+      await Promise.all(
+        CHANNELS.map((channel) =>
+          readRecordedChannel(channel, channelAudioPath(meeting.id, channel))
+        )
+      )
+    ).filter((channel) => channel !== undefined)
+    if (recorded.length === 0) throw new Error(AUDIO_NOT_KEPT)
     return recorded
   }
 
@@ -890,19 +895,26 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       if (meeting.stage === 'recording') {
         interrupt(meeting.id, 'Meeting Copilot quit while this Meeting was recording')
       } else if (
+        (meeting.stage === 'transcribing' || meeting.stage === 'separating-speakers') &&
+        meeting.audioKeptAt !== null
+      ) {
+        // Only a re-transcription transcribes a Meeting whose audio is already kept (the pipeline
+        // keeps it right before summarizing). It changes nothing until it is done, so the Meeting
+        // is as it was, Summary included.
+        store.setStage(
+          meeting.id,
+          'ready',
+          `Could not transcribe it again: ${QUIT_MID_RETRANSCRIPTION}`
+        )
+      } else if (
         meeting.stage === 'separating-speakers' &&
-        meeting.audioKeptAt === null &&
         existsSync(channelAudioPath(meeting.id, 'system'))
       ) {
         // A live one keeps the audio its Speaker separation needs, to be finished later.
         interrupt(meeting.id, 'Meeting Copilot quit before its Speakers were told apart')
       } else if (WORKING_STAGES.includes(meeting.stage)) {
         if (store.getFinalTranscript(meeting.id).length > 0) {
-          // A Meeting being transcribed again keeps its Summary: only a quit while summarizing,
-          // or before any Summary, lost one.
-          if (meeting.stage === 'summarizing' || store.getSummary(meeting.id) === null) {
-            store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
-          }
+          store.setSummaryFailure(meeting.id, 'Meeting Copilot quit before the Summary finished')
           store.setStage(meeting.id, 'ready', null)
           // The quit may have come between storing the Final Transcript and deleting the audio;
           // audio the retention Setting kept is not leftover.
@@ -1077,19 +1089,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       const meeting = store.getMeeting(meetingId)
       if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
-      if (meeting.stage !== 'ready') {
-        throw new Error(
-          `Only a ready Meeting can be transcribed again (this one is ${meeting.stage})`
-        )
-      }
-      const recorded = await keptAudioOf(meeting)
-      // Checked again: the Meeting may have changed (or been deleted) while its audio was read.
-      const now = store.getMeeting(meetingId)
-      if (now?.stage !== 'ready') {
-        throw new Error(
-          `Only a ready Meeting can be transcribed again (this one is ${now?.stage ?? 'deleted'})`
-        )
-      }
+      const recorded = await keptAudioOf(retranscribable(meeting))
+      // Checked again: the Meeting may have changed while its audio was read (a second request,
+      // the retention check deleting the audio, the User deleting the Meeting).
+      retranscribable(store.getMeeting(meetingId))
       moveToStage(meetingId, 'transcribing')
       track(retranscribe(meetingId, recorded))
     },

@@ -143,7 +143,8 @@ export function MeetingView({
 
       {meeting.stage === 'ready' && meeting.failureReason && (
         <p className="error">
-          {meeting.failureReason}. The Final Transcript you see is the previous one.
+          {meeting.failureReason.replace(/\.$/, '')}. The Final Transcript you see is the previous
+          one.
         </p>
       )}
 
@@ -659,8 +660,8 @@ function Retranscribe({ meeting }: { meeting: Meeting }): React.JSX.Element {
     >
       <p>
         Transcribe this Meeting again from its kept audio, with the current transcription model,
-        Vocabulary and Speaker separation? Its Final Transcript is replaced; Speaker names stay on
-        the voices still heard, and the Summary stays until you regenerate it.
+        Vocabulary and Speaker separation? Its Final Transcript is replaced; the names you gave
+        Speakers stay with the Speakers still heard, and the Summary stays until you regenerate it.
       </p>
       <button type="button" onClick={confirm}>
         Transcribe again

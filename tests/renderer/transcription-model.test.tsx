@@ -155,6 +155,18 @@ describe('re-transcribing a Meeting', () => {
     )
   })
 
+  test('a reason that ends a sentence is not followed by a second period', async () => {
+    await open(
+      keptMeeting({
+        failureReason: 'Could not transcribe it again: Whisper model not found. Download it.'
+      })
+    )
+
+    expect(screen.getByText(/Whisper model not found/)).toHaveTextContent(
+      'Whisper model not found. Download it. The Final Transcript you see is the previous one.'
+    )
+  })
+
   test('a stale Summary offers to be regenerated from the new Final Transcript', async () => {
     const meeting = await open(keptMeeting({ summary: summary({ stale: true }) }))
 
