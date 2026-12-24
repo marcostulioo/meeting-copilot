@@ -416,27 +416,27 @@ Speaker count error is the mean of |Speakers found − Speakers| per meeting.
 
 ## Memory
 
-The budget, measured in **phys_footprint** (what Activity Monitor shows as Memory): **idle under ~150 MB**, and **under ~2.5 GB for everything during a Meeting**, sidecars included. RSS is published next to it, but it is not a fair total for Electron: every process maps the same Electron framework, and RSS counts those shared pages once per process. That is why the idle app is ~185 MB of RSS but only ~45 MB of footprint.
+The budget, measured in **phys_footprint** (what Activity Monitor shows as Memory): **idle under ~150 MB**, and **under ~2.5 GB for everything during a Meeting**, sidecars included. RSS is published next to it, but it is not a fair total for Electron: every process maps the same Electron framework, and RSS counts those shared pages once per process. That is why the idle app is ~185–225 MB of RSS but only ~45 MB of footprint.
 
 `npm run benchmark:memory` builds the app, launches it through LaunchServices on a throwaway data folder and its own app copy (`$TMPDIR/meeting-copilot-benchmark*`), and drives it through each phase from a script (signals and a command file, see `src/recorder/dev-command.ts`). Every second it samples each app process, found by walking the process tree from Electron's main process so other apps' `whisper-server`s don't count: phys_footprint with `footprint`, RSS with `ps`. Results go to [`benchmarks/results/`](benchmarks/results/) (JSON plus a Markdown summary, with the machine load). `BENCHMARK_SOURCE=import` imports the clip instead of recording it, which needs no capture permissions. From a git worktree, set `MEETING_COPILOT_ELECTRON_APP` to the main checkout's `node_modules/electron/dist/Electron.app`: macOS keys the capture grants of the ad-hoc signed Electron to its path.
 
-Apple M5, 16 GB, macOS 26.6.2, Electron 45.8.2, whisper.cpp 1.9.6, `ggml-large-v3-turbo-q5_0`, 168 s pt-BR clip (`say -v Luciana`), 2026-12-23. MB, **steady (median) / peak** per phase:
+Apple M5, 16 GB, macOS 26.6.2, Electron 45.8.2, whisper.cpp 1.9.6, `ggml-large-v3-turbo-q5_0`, 168 s pt-BR clip (`say -v Luciana`), 2026-12-23. MB, **steady (median) / peak** per phase. RSS also moves with memory pressure (compressed pages leave it), which is why it drops below the launch level at the end of the run:
 
 | Phase | Footprint, Electron | Footprint, all | RSS, Electron | RSS, all |
 | --- | --- | --- | --- | --- |
-| Idle (menu bar only) | 45 / 45 | 45 / 45 | 183 / 204 | 183 / 204 |
-| History window open | 96 / 192 | 96 / 192 | 321 / 375 | 321 / 375 |
-| History window closed | 71 / 85 | 71 / 85 | 242 / 318 | 242 / 318 |
+| Idle (menu bar only) | 45 / 45 | 45 / 45 | 226 / 226 | 226 / 226 |
+| History window open | 97 / 192 | 97 / 192 | 342 / 376 | 342 / 376 |
+| History window closed | 71 / 86 | 71 / 86 | 257 / 342 | 257 / 342 |
 | Recording¹ (capture and Provisional Transcript windows, audio service, whisper-server) | 181 / 363 | 850 / 1133 | 127 / 455 | 748 / 1257 |
-| Processing² (Final Transcript, Speaker separation; Summary fails without a key) | 75 / 80 | 950 / 1070 | 226 / 246 | 1058 / 1289 |
-| Waiting for whisper-server's 3 min idle timeout | 72 / 74 | 822 / 861 | 207 / 223 | 867 / 929 |
-| Idle again, sidecars gone | 72 / 72 | 72 / 72 | 208 / 210 | 208 / 210 |
+| Processing² (Final Transcript, Speaker separation; Summary fails without a key) | 76 / 80 | 956 / 1125 | 241 / 258 | 1062 / 1330 |
+| Waiting for whisper-server's 3 min idle timeout | 73 / 74 | 824 / 916 | 106 / 241 | 722 / 901 |
+| Idle again, sidecars gone | 73 / 73 | 73 / 73 | 106 / 108 | 106 / 108 |
 
-Per process, peak footprint: main ~46 MB, GPU ~28 MB once settled (spikes of 120–250 MB for about a second when a window opens), network 7 MB, each renderer 20–25 MB, audio service 8 MB, **whisper-server 670 MB loaded and up to 870 MB while transcribing**, Speaker separation 210 MB while it runs. Full tables: [`memory-import.md`](benchmarks/results/memory-import.md), [`memory-live.md`](benchmarks/results/memory-live.md).
+Per process, peak footprint: main ~45 MB, GPU ~28 MB once settled (spikes of 120–250 MB for about a second when a window opens), network 7 MB, each renderer 20–25 MB, audio service 8 MB, **whisper-server 670 MB loaded and up to 880 MB while transcribing**, Speaker separation 210 MB while it runs. Full tables: [`memory-import.md`](benchmarks/results/memory-import.md), [`memory-live.md`](benchmarks/results/memory-live.md).
 
 ¹ From the live run ([`memory-live.md`](benchmarks/results/memory-live.md)). The capture never opened there: a macOS permission prompt for Electron was still waiting, so the Meeting recorded silence for 30 s and did no provisional transcription. Those requests would add whisper-server's working memory, the ~200 MB seen while transcribing below. ² From the import run ([`memory-import.md`](benchmarks/results/memory-import.md)): the same clip, imported, goes through the same Final Transcript and Speaker separation.
 
-**Budget: met.** Idle is 45 MB at launch and 72–75 MB after a window or a Meeting, against 150 MB. The worst moment of a Meeting is ~1.1 GB, against 2.5 GB. A Meeting is about three quarters whisper-server, so the model is what matters: the q5_0 default is about half the f16 build's 1.8 GB.
+**Budget: met.** Idle is 45 MB at launch and 71–75 MB after a window or a Meeting, against 150 MB. The worst moment of a Meeting is ~1.1 GB, against 2.5 GB. A Meeting is about three quarters whisper-server, so the model is what matters: the q5_0 default is about half the f16 build's 1.8 GB.
 
 **Verified by the numbers:**
 

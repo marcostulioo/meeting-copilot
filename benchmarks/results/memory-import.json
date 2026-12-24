@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "machine": {
     "chip": "Apple M5",
     "memoryGb": 16,
@@ -12,14 +12,14 @@
   },
   "load": {
     "before": [
-      19.7,
-      23.18,
-      21.42
+      25.95,
+      15.45,
+      12.88
     ],
     "after": [
-      3.34,
-      10.21,
-      15.79
+      4.12,
+      8.2,
+      10.23
     ],
     "otherWhisperServersBefore": 0,
     "otherWhisperServersAfter": 0
@@ -30,43 +30,43 @@
     {
       "name": "startup",
       "startedAtMs": 0,
-      "endedAtMs": 15004,
+      "endedAtMs": 15002,
       "description": "launch, until the app settles"
     },
     {
       "name": "idle",
-      "startedAtMs": 15004,
-      "endedAtMs": 45007,
+      "startedAtMs": 15002,
+      "endedAtMs": 45005,
       "description": "menu bar only"
     },
     {
       "name": "history-open",
-      "startedAtMs": 45007,
-      "endedAtMs": 65012,
+      "startedAtMs": 45005,
+      "endedAtMs": 65009,
       "description": "history window open"
     },
     {
       "name": "history-closed",
-      "startedAtMs": 65012,
-      "endedAtMs": 85016,
+      "startedAtMs": 65009,
+      "endedAtMs": 85013,
       "description": "history window closed"
     },
     {
       "name": "processing",
-      "startedAtMs": 85016,
-      "endedAtMs": 109695,
+      "startedAtMs": 85013,
+      "endedAtMs": 108306,
       "description": "importing the 168 s clip: Final Transcript, Speaker separation, Summary"
     },
     {
       "name": "sidecar-idle-timeout",
-      "startedAtMs": 109695,
-      "endedAtMs": 277116,
+      "startedAtMs": 108306,
+      "endedAtMs": 277543,
       "description": "waiting for whisper-server's idle timeout"
     },
     {
       "name": "idle-after-meeting",
-      "startedAtMs": 277116,
-      "endedAtMs": 307135,
+      "startedAtMs": 277544,
+      "endedAtMs": 307550,
       "description": "menu bar only again, sidecars gone"
     }
   ],
@@ -79,57 +79,57 @@
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 30000736,
-            "steadyBytes": 29787744
+            "peakBytes": 29853304,
+            "steadyBytes": 29607544
           },
           "rss": {
-            "peakBytes": 128860160,
-            "steadyBytes": 119160832
+            "peakBytes": 128516096,
+            "steadyBytes": 128319488
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 40338344,
-            "steadyBytes": 10650536
+            "peakBytes": 40387520,
+            "steadyBytes": 10683328
           },
           "rss": {
-            "peakBytes": 63619072,
-            "steadyBytes": 55771136
+            "peakBytes": 63602688,
+            "steadyBytes": 63586304
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 6685560,
-            "steadyBytes": 6652792
+            "peakBytes": 6652768,
+            "steadyBytes": 6620000
           },
           "rss": {
-            "peakBytes": 45072384,
-            "steadyBytes": 39321600
+            "peakBytes": 44941312,
+            "steadyBytes": 44941312
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 76647760,
-          "steadyBytes": 47091072
+          "peakBytes": 76615064,
+          "steadyBytes": 46910872
         },
         "rss": {
-          "peakBytes": 237502464,
-          "steadyBytes": 214220800
+          "peakBytes": 237043712,
+          "steadyBytes": 236847104
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 76647760,
-          "steadyBytes": 47091072
+          "peakBytes": 76615064,
+          "steadyBytes": 46910872
         },
         "rss": {
-          "peakBytes": 237502464,
-          "steadyBytes": 214220800
+          "peakBytes": 237043712,
+          "steadyBytes": 236847104
         }
       },
       "atEnd": {
@@ -146,57 +146,57 @@
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 29787744,
-            "steadyBytes": 29738592
+            "peakBytes": 29607544,
+            "steadyBytes": 29582968
           },
           "rss": {
-            "peakBytes": 119160832,
-            "steadyBytes": 103383040
+            "peakBytes": 128319488,
+            "steadyBytes": 128270336
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 10650536,
-            "steadyBytes": 10650536
+            "peakBytes": 10683328,
+            "steadyBytes": 10683328
           },
           "rss": {
-            "peakBytes": 55754752,
-            "steadyBytes": 52264960
+            "peakBytes": 63586304,
+            "steadyBytes": 63586304
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 6652792,
-            "steadyBytes": 6652792
+            "peakBytes": 6620000,
+            "steadyBytes": 6620000
           },
           "rss": {
-            "peakBytes": 39305216,
-            "steadyBytes": 36208640
+            "peakBytes": 44941312,
+            "steadyBytes": 44941312
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 47091072,
-          "steadyBytes": 47041920
+          "peakBytes": 46910872,
+          "steadyBytes": 46886296
         },
         "rss": {
-          "peakBytes": 214220800,
-          "steadyBytes": 191397888
+          "peakBytes": 236847104,
+          "steadyBytes": 236797952
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 47091072,
-          "steadyBytes": 47041920
+          "peakBytes": 46910872,
+          "steadyBytes": 46886296
         },
         "rss": {
-          "peakBytes": 214220800,
-          "steadyBytes": 191397888
+          "peakBytes": 236847104,
+          "steadyBytes": 236797952
         }
       },
       "atEnd": {
@@ -213,69 +213,69 @@
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 41174744,
+            "peakBytes": 41125592,
             "steadyBytes": 40961752
           },
           "rss": {
-            "peakBytes": 155631616,
-            "steadyBytes": 134037504
+            "peakBytes": 157155328,
+            "steadyBytes": 149258240
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 127927304,
-            "steadyBytes": 30917640
+            "peakBytes": 127894536,
+            "steadyBytes": 30901256
           },
           "rss": {
-            "peakBytes": 88129536,
-            "steadyBytes": 70123520
+            "peakBytes": 87834624,
+            "steadyBytes": 74481664
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 7455608,
-            "steadyBytes": 7373688
+            "peakBytes": 7521120,
+            "steadyBytes": 7471968
           },
           "rss": {
-            "peakBytes": 44023808,
-            "steadyBytes": 43450368
+            "peakBytes": 44564480,
+            "steadyBytes": 44367872
           }
         },
         {
           "role": "renderer",
           "processes": 1,
           "footprint": {
-            "peakBytes": 24675504,
-            "steadyBytes": 21677232
+            "peakBytes": 24806600,
+            "steadyBytes": 21873864
           },
           "rss": {
-            "peakBytes": 105218048,
-            "steadyBytes": 89194496
+            "peakBytes": 105365504,
+            "steadyBytes": 90161152
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 201233160,
-          "steadyBytes": 100930312
+          "peakBytes": 201331464,
+          "steadyBytes": 101208840
         },
         "rss": {
-          "peakBytes": 393003008,
-          "steadyBytes": 336838656
+          "peakBytes": 394723328,
+          "steadyBytes": 358498304
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 201233160,
-          "steadyBytes": 100930312
+          "peakBytes": 201331464,
+          "steadyBytes": 101208840
         },
         "rss": {
-          "peakBytes": 393003008,
-          "steadyBytes": 336838656
+          "peakBytes": 394723328,
+          "steadyBytes": 358498304
         }
       },
       "atEnd": {
@@ -293,36 +293,36 @@
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 38225624,
-            "steadyBytes": 37865176
+            "peakBytes": 38323928,
+            "steadyBytes": 37881560
           },
           "rss": {
-            "peakBytes": 144588800,
-            "steadyBytes": 141819904
+            "peakBytes": 150470656,
+            "steadyBytes": 150306816
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 29410336,
-            "steadyBytes": 29377568
+            "peakBytes": 29656072,
+            "steadyBytes": 29361160
           },
           "rss": {
-            "peakBytes": 71483392,
-            "steadyBytes": 69844992
+            "peakBytes": 74825728,
+            "steadyBytes": 74448896
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 21693616,
-            "steadyBytes": 7259000
+            "peakBytes": 21873864,
+            "steadyBytes": 7373664
           },
           "rss": {
-            "peakBytes": 43057152,
-            "steadyBytes": 42221568
+            "peakBytes": 44498944,
+            "steadyBytes": 44498944
           }
         },
         {
@@ -333,29 +333,29 @@
             "steadyBytes": 0
           },
           "rss": {
-            "peakBytes": 82280448,
+            "peakBytes": 90112000,
             "steadyBytes": 0
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 89100200,
-          "steadyBytes": 74501744
+          "peakBytes": 89853864,
+          "steadyBytes": 74616384
         },
         "rss": {
-          "peakBytes": 333774848,
-          "steadyBytes": 254017536
+          "peakBytes": 358449152,
+          "steadyBytes": 269254656
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 89100200,
-          "steadyBytes": 74501744
+          "peakBytes": 89853864,
+          "steadyBytes": 74616384
         },
         "rss": {
-          "peakBytes": 333774848,
-          "steadyBytes": 254017536
+          "peakBytes": 358449152,
+          "steadyBytes": 269254656
         }
       },
       "atEnd": {
@@ -366,53 +366,53 @@
     },
     {
       "phase": "processing",
-      "samples": 21,
+      "samples": 20,
       "roles": [
         {
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 47728368,
-            "steadyBytes": 41944816
+            "peakBytes": 47154928,
+            "steadyBytes": 42518256
           },
           "rss": {
-            "peakBytes": 150487040,
-            "steadyBytes": 131645440
+            "peakBytes": 152207360,
+            "steadyBytes": 145989632
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 29377568,
-            "steadyBytes": 29377568
+            "peakBytes": 29361160,
+            "steadyBytes": 29361160
           },
           "rss": {
-            "peakBytes": 66945024,
-            "steadyBytes": 63651840
+            "peakBytes": 74448896,
+            "steadyBytes": 66060288
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 7308152,
-            "steadyBytes": 7259000
+            "peakBytes": 7422816,
+            "steadyBytes": 7373664
           },
           "rss": {
-            "peakBytes": 41500672,
-            "steadyBytes": 41238528
+            "peakBytes": 44498944,
+            "steadyBytes": 41500672
           }
         },
         {
           "role": "speaker-separation",
           "processes": 1,
           "footprint": {
-            "peakBytes": 219170544,
+            "peakBytes": 218711840,
             "steadyBytes": 0
           },
           "rss": {
-            "peakBytes": 301563904,
+            "peakBytes": 299991040,
             "steadyBytes": 0
           }
         },
@@ -420,12 +420,12 @@
           "role": "whisper-server",
           "processes": 1,
           "footprint": {
-            "peakBytes": 913409608,
-            "steadyBytes": 825935408
+            "peakBytes": 920454752,
+            "steadyBytes": 882574944
           },
           "rss": {
-            "peakBytes": 864600064,
-            "steadyBytes": 819183616
+            "peakBytes": 869203968,
+            "steadyBytes": 839925760
           }
         },
         {
@@ -436,29 +436,29 @@
             "steadyBytes": 0
           },
           "rss": {
-            "peakBytes": 5636096,
+            "peakBytes": 5963776,
             "steadyBytes": 0
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 84364936,
-          "steadyBytes": 78630536
+          "peakBytes": 83889752,
+          "steadyBytes": 79302232
         },
         "rss": {
-          "peakBytes": 257458176,
-          "steadyBytes": 236814336
+          "peakBytes": 270368768,
+          "steadyBytes": 252788736
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 1122474920,
-          "steadyBytes": 995824848
+          "peakBytes": 1179311064,
+          "steadyBytes": 1002714296
         },
         "rss": {
-          "peakBytes": 1351155712,
-          "steadyBytes": 1109016576
+          "peakBytes": 1394262016,
+          "steadyBytes": 1114013696
         }
       },
       "atEnd": {
@@ -470,75 +470,75 @@
     },
     {
       "phase": "sidecar-idle-timeout",
-      "samples": 140,
+      "samples": 141,
       "roles": [
         {
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 40699632,
-            "steadyBytes": 38831856
+            "peakBytes": 41371376,
+            "steadyBytes": 39601904
           },
           "rss": {
-            "peakBytes": 126844928,
-            "steadyBytes": 114032640
+            "peakBytes": 141836288,
+            "steadyBytes": 56377344
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 29377568,
-            "steadyBytes": 29344800
+            "peakBytes": 29361160,
+            "steadyBytes": 29312008
           },
           "rss": {
-            "peakBytes": 65748992,
-            "steadyBytes": 62480384
+            "peakBytes": 68681728,
+            "steadyBytes": 33619968
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 7259000,
-            "steadyBytes": 7226232
+            "peakBytes": 7406432,
+            "steadyBytes": 7275360
           },
           "rss": {
-            "peakBytes": 41861120,
-            "steadyBytes": 40435712
+            "peakBytes": 42008576,
+            "steadyBytes": 21987328
           }
         },
         {
           "role": "whisper-server",
           "processes": 1,
           "footprint": {
-            "peakBytes": 825935408,
-            "steadyBytes": 786728448
+            "peakBytes": 882624096,
+            "steadyBytes": 787580416
           },
           "rss": {
-            "peakBytes": 743997440,
-            "steadyBytes": 692371456
+            "peakBytes": 693436416,
+            "steadyBytes": 646053888
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 77319816,
-          "steadyBytes": 75411080
+          "peakBytes": 78089816,
+          "steadyBytes": 76189272
         },
         "rss": {
-          "peakBytes": 233455616,
-          "steadyBytes": 217088000
+          "peakBytes": 252461056,
+          "steadyBytes": 111427584
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 903255224,
-          "steadyBytes": 862139528
+          "peakBytes": 960664760,
+          "steadyBytes": 863786072
         },
         "rss": {
-          "peakBytes": 974127104,
-          "steadyBytes": 909443072
+          "peakBytes": 944799744,
+          "steadyBytes": 756957184
         }
       },
       "atEnd": {
@@ -556,57 +556,57 @@
           "role": "main",
           "processes": 1,
           "footprint": {
-            "peakBytes": 39028464,
-            "steadyBytes": 38962928
+            "peakBytes": 39683824,
+            "steadyBytes": 39683824
           },
           "rss": {
-            "peakBytes": 117768192,
-            "steadyBytes": 116056064
+            "peakBytes": 61734912,
+            "steadyBytes": 59285504
           }
         },
         {
           "role": "gpu",
           "processes": 1,
           "footprint": {
-            "peakBytes": 29344800,
-            "steadyBytes": 29344800
+            "peakBytes": 29377544,
+            "steadyBytes": 29328392
           },
           "rss": {
-            "peakBytes": 61931520,
-            "steadyBytes": 61685760
+            "peakBytes": 32407552,
+            "steadyBytes": 31866880
           }
         },
         {
           "role": "network",
           "processes": 1,
           "footprint": {
-            "peakBytes": 7226232,
-            "steadyBytes": 7226232
+            "peakBytes": 7291744,
+            "steadyBytes": 7275360
           },
           "rss": {
-            "peakBytes": 40550400,
-            "steadyBytes": 40435712
+            "peakBytes": 20430848,
+            "steadyBytes": 20135936
           }
         }
       ],
       "electron": {
         "footprint": {
-          "peakBytes": 75599496,
-          "steadyBytes": 75533960
+          "peakBytes": 76336728,
+          "steadyBytes": 76271192
         },
         "rss": {
-          "peakBytes": 219889664,
-          "steadyBytes": 218177536
+          "peakBytes": 113672192,
+          "steadyBytes": 111394816
         }
       },
       "total": {
         "footprint": {
-          "peakBytes": 75599496,
-          "steadyBytes": 75533960
+          "peakBytes": 76336728,
+          "steadyBytes": 76271192
         },
         "rss": {
-          "peakBytes": 219889664,
-          "steadyBytes": 218177536
+          "peakBytes": 113672192,
+          "steadyBytes": 111394816
         }
       },
       "atEnd": {
@@ -626,7 +626,7 @@
       ],
       "measure": "steady",
       "limitBytes": 157286400,
-      "measuredBytes": 75533960,
+      "measuredBytes": 76271192,
       "worstPhase": "idle-after-meeting",
       "met": true
     },
@@ -638,7 +638,7 @@
       ],
       "measure": "peak",
       "limitBytes": 2684354560,
-      "measuredBytes": 1122474920,
+      "measuredBytes": 1179311064,
       "worstPhase": "processing",
       "met": true
     }
