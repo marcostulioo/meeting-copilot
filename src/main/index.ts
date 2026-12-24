@@ -54,8 +54,6 @@ function startEngine(): MeetingEngine {
   })
 }
 
-// One copy of the app per data folder: on start the engine takes Meetings left in a working
-// stage for interrupted ones, which would be wrong while another copy is still working on them.
 /**
  * Opening the app (launch, Finder, Spotlight) shows the first-run window while whisper-server or
  * a model is missing, and the history window otherwise.
@@ -65,6 +63,8 @@ function openMainWindow(): void {
   else openHistoryWindow()
 }
 
+// One copy of the app per data folder: on start the engine takes Meetings left in a working
+// stage for interrupted ones, which would be wrong while another copy is still working on them.
 if (!app.requestSingleInstanceLock()) app.quit()
 else app.on('second-instance', () => openMainWindow())
 

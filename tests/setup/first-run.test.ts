@@ -2,7 +2,12 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { checkSetup, downloadMissingModels, type DownloadProgress } from '../../src/setup/first-run'
+import {
+  checkSetup,
+  downloadMissingModels,
+  requiredModels,
+  type DownloadProgress
+} from '../../src/setup/first-run'
 import { ModelServer } from './model-server'
 
 const server = new ModelServer()
@@ -124,5 +129,34 @@ describe('downloadMissingModels', () => {
       downloadMissingModels({ modelsDir, models: [broken, after], onProgress: () => {} })
     ).rejects.toThrow(/broken\.bin.*HTTP 404/)
     expect(server.requests).not.toContain('after.bin')
+  })
+})
+
+describe('requiredModels', () => {
+  const manifest = {
+    whisper: server.missing('whisper.bin'),
+    vad: server.missing('vad.bin'),
+    testWhisper: server.missing('small.bin'),
+    speakerSegmentation: server.missing('segmentation.onnx'),
+    speakerEmbedding: server.missing('embedding.onnx')
+  }
+
+  it('is Whisper, VAD and the two Speaker separation models, never the test model', () => {
+    expect(requiredModels(manifest, {}).map((model) => model.file)).toEqual([
+      'whisper.bin',
+      'vad.bin',
+      'segmentation.onnx',
+      'embedding.onnx'
+    ])
+  })
+
+  it('leaves Whisper out when MEETING_COPILOT_WHISPER_MODEL points at another model', () => {
+    const env = { MEETING_COPILOT_WHISPER_MODEL: '/models/other.bin' }
+
+    expect(requiredModels(manifest, env).map((model) => model.file)).toEqual([
+      'vad.bin',
+      'segmentation.onnx',
+      'embedding.onnx'
+    ])
   })
 })

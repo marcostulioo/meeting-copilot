@@ -16,7 +16,9 @@ set -euo pipefail
 NAME="Meeting Copilot Local Signing"
 KEYCHAIN="${KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 
-if security find-identity -p codesigning "$KEYCHAIN" | grep -q "\"$NAME\""; then
+# Captured first: with pipefail, `grep -q` closing the pipe early could read as "not found".
+IDENTITIES="$(security find-identity -p codesigning "$KEYCHAIN")"
+if grep -q "\"$NAME\"" <<<"$IDENTITIES"; then
   echo "\"$NAME\" is already in $KEYCHAIN: nothing to do."
   exit 0
 fi

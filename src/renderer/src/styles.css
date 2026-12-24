@@ -632,7 +632,8 @@ h3 {
   cursor: default;
 }
 
-.permissions {
+.permissions,
+.setup-section {
   display: grid;
   gap: 10px;
   margin-bottom: 16px;
@@ -641,12 +642,14 @@ h3 {
   border-radius: 8px;
 }
 
-.permissions h2 {
+.permissions h2,
+.setup-section h2 {
   font-size: 14px;
   margin: 0;
 }
 
-.permissions ul {
+.permissions ul,
+.setup-section ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -680,15 +683,15 @@ h3 {
   user-select: all;
 }
 
-.setup .permissions p {
+.setup-section p {
   margin: 0;
 }
 
-.setup .permissions > button {
+.setup-section > button {
   justify-self: start;
 }
 
-.setup .permissions li.setup-model {
+.setup-section li.setup-model {
   display: flex;
   align-items: baseline;
   gap: 8px;

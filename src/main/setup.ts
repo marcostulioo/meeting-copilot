@@ -1,24 +1,15 @@
 import { ipcMain } from 'electron'
 import { defaultWhisperServerPath } from '../engine'
-import { checkSetup, downloadMissingModels, type SetupStatus } from '../setup/first-run'
-import type { ModelFile } from '../setup/types'
+import { checkSetup, downloadMissingModels, requiredModels } from '../setup/first-run'
+import type { SetupStatus } from '../setup/types'
 import models from '../shared/models.json'
 import { IpcChannel } from '../shared/ipc'
-
-/**
- * The models the app needs: Whisper (unless MEETING_COPILOT_WHISPER_MODEL points elsewhere),
- * VAD and the two Speaker separation models. The test model is for the test suite only.
- */
-function requiredModels(): ModelFile[] {
-  const required = [models.vad, models.speakerSegmentation, models.speakerEmbedding]
-  return process.env.MEETING_COPILOT_WHISPER_MODEL ? required : [models.whisper, ...required]
-}
 
 export function setupStatus(modelsDir: string): SetupStatus {
   return checkSetup({
     whisperServerPath: defaultWhisperServerPath(),
     modelsDir,
-    models: requiredModels()
+    models: requiredModels(models, process.env)
   })
 }
 
@@ -33,7 +24,7 @@ export function registerSetupIpc(modelsDir: string): void {
     try {
       await downloadMissingModels({
         modelsDir,
-        models: requiredModels(),
+        models: requiredModels(models, process.env),
         signal: controller.signal,
         onProgress: (progress) => {
           if (!event.sender.isDestroyed()) event.sender.send(IpcChannel.setupProgress, progress)

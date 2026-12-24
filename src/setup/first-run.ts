@@ -8,6 +8,27 @@ import type { DownloadProgress, ModelFile, SetupStatus } from './types'
 
 export type { DownloadProgress, SetupStatus }
 
+/** The shape of src/shared/models.json. */
+export interface ModelManifest {
+  whisper: ModelFile
+  vad: ModelFile
+  testWhisper: ModelFile
+  speakerSegmentation: ModelFile
+  speakerEmbedding: ModelFile
+}
+
+/**
+ * The models the app needs: Whisper (unless MEETING_COPILOT_WHISPER_MODEL points at another
+ * model), VAD and the two Speaker separation models. The test model is for the test suite only.
+ */
+export function requiredModels(
+  manifest: ModelManifest,
+  env: Record<string, string | undefined>
+): ModelFile[] {
+  const required = [manifest.vad, manifest.speakerSegmentation, manifest.speakerEmbedding]
+  return env.MEETING_COPILOT_WHISPER_MODEL ? required : [manifest.whisper, ...required]
+}
+
 export interface SetupCheck {
   /** As the transcriber would start it: an absolute path, or a command name looked up on the PATH. */
   whisperServerPath: string

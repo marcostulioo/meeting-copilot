@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DownloadProgress, SetupStatus } from '../../setup/types'
 import { errorText } from './format'
 
-/** Megabytes as `npm run setup:models` prints them: 574_041_195 → "547 MB". */
+/** Megabytes as `npm run setup:models` counts them, without the unit: 574_041_195 → "547". */
 const megabytes = (bytes: number): string => `${Math.round(bytes / 1024 / 1024)}`
 
 /**
@@ -59,7 +59,7 @@ export function SetupWindow(): React.JSX.Element {
 
       {status && (
         <>
-          <section className="permissions" aria-labelledby="whisper-heading">
+          <section className="setup-section" aria-labelledby="whisper-heading">
             <h2 id="whisper-heading">whisper.cpp</h2>
             {status.whisperServer.installed ? (
               <p>
@@ -83,7 +83,7 @@ export function SetupWindow(): React.JSX.Element {
             )}
           </section>
 
-          <section className="permissions" aria-labelledby="models-heading">
+          <section className="setup-section" aria-labelledby="models-heading">
             <h2 id="models-heading">Models</h2>
             <p className="hint">
               Whisper for transcription, Silero for detecting speech, and two models for Speaker
