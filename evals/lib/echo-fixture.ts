@@ -117,13 +117,19 @@ function biquad(
   return output
 }
 
-/** A small room: the direct sound plus three early reflections, quieter and later each time. */
-const REFLECTIONS = [
+/**
+ * A small room: the direct sound plus three early reflections, quieter and later each time
+ * (−6, −10 and −15 dB). Scaled so they add up to the energy of the direct sound alone, so the
+ * scenario's gain is the echo's level.
+ */
+const ROOM = [
   { ms: 0, gain: 1 },
   { ms: 9, gain: 0.5 },
   { ms: 21, gain: 0.3 },
   { ms: 37, gain: 0.18 }
 ]
+const ROOM_ENERGY = Math.sqrt(ROOM.reduce((sum, r) => sum + r.gain * r.gain, 0))
+const REFLECTIONS = ROOM.map((r) => ({ ms: r.ms, gain: r.gain / ROOM_ENERGY }))
 /** A laptop speaker plays little below 200 Hz, and the room and the mic dull the highs. */
 const SPEAKER_LOW_CUT_HZ = 200
 const ROOM_HIGH_CUT_HZ = 5_000

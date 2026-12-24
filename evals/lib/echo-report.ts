@@ -1,6 +1,6 @@
 // Scores the echo rule on the echo fixture: which "Me" Segments are the User and which are the
 // call coming back through the microphone, how many of each the rule drops, and the WER of "Me".
-import { echoSimilarity, isEcho, type ChannelSegment, type EchoRule } from '../../src/engine/echo'
+import { echoSimilarity, isEcho, type EchoRule, type Segment } from '../../src/engine'
 import type { OthersSpeech, UserSpeech } from './echo-fixture'
 import { normalizeForWer } from './normalize'
 import { countWordErrors, sumWordErrors, wordErrorRate, type WordErrors } from './wer'
@@ -8,27 +8,26 @@ import { countWordErrors, sumWordErrors, wordErrorRate, type WordErrors } from '
 /** How far around a "Me" Segment the fixture's speech is looked for when labeling it. */
 const LABEL_WINDOW_MS = 1_000
 
-/** One meeting of one scenario, transcribed by the engine with echo removal off. */
+/** What the echo report needs of a Segment of the Final Transcript. */
+export type TranscriptSegment = Pick<Segment, 'channel' | 'startMs' | 'endMs' | 'text'>
+
+/** One meeting of one scenario, as the engine transcribed it. */
 export interface EchoMeetingRun {
   meeting: string
   userSpeech: UserSpeech[]
   othersSpeech: OthersSpeech[]
   /** The Final Transcript, both Channels. */
-  segments: ChannelSegment[]
+  segments: TranscriptSegment[]
 }
 
 export type MicSegmentKind = 'user' | 'echo'
 
 /** How many of the Segment's words `speech` around it says, in the same order. */
 const wordsSaidBy = (
-  segment: ChannelSegment,
+  segment: TranscriptSegment,
   speech: { startMs: number; endMs: number; text: string }[]
 ): number => {
-  const { words, similarity } = echoSimilarity(
-    segment,
-    speech.map((s) => ({ ...s, channel: 'system' as const })),
-    LABEL_WINDOW_MS
-  )
+  const { words, similarity } = echoSimilarity(segment, speech, LABEL_WINDOW_MS)
   return Math.round(words * similarity)
 }
 
@@ -38,7 +37,7 @@ const wordsSaidBy = (
  * A Segment that mixes both counts as the User's, so dropping it counts against the rule.
  */
 export function kindOf(
-  segment: ChannelSegment,
+  segment: TranscriptSegment,
   run: Pick<EchoMeetingRun, 'userSpeech' | 'othersSpeech'>
 ): MicSegmentKind {
   return wordsSaidBy(segment, run.userSpeech) >= wordsSaidBy(segment, run.othersSpeech)
@@ -62,13 +61,37 @@ export interface RuleOutcome {
   werAfter: number
 }
 
-const meText = (segments: ChannelSegment[]): string[] =>
+const meText = (segments: TranscriptSegment[]): string[] =>
   normalizeForWer(
     segments
       .filter((s) => s.channel === 'microphone')
       .map((s) => s.text)
       .join(' ')
   )
+
+/** The "Me" Segments of a run against everything the User said. */
+const meErrors = (run: EchoMeetingRun, segments: TranscriptSegment[]): WordErrors =>
+  countWordErrors(normalizeForWer(run.userSpeech.map((u) => u.text).join(' ')), meText(segments))
+
+/** What the engine kept, with echo removal on: "Me" Segments by kind, and the WER of "Me". */
+export interface EngineOutcome {
+  userSegmentsKept: number
+  echoSegmentsKept: number
+  errors: WordErrors
+  wer: number
+}
+
+export function engineOutcome(runs: EchoMeetingRun[]): EngineOutcome {
+  let [userSegmentsKept, echoSegmentsKept] = [0, 0]
+  for (const run of runs) {
+    for (const segment of run.segments.filter((s) => s.channel === 'microphone')) {
+      if (kindOf(segment, run) === 'user') userSegmentsKept++
+      else echoSegmentsKept++
+    }
+  }
+  const errors = sumWordErrors(runs.map((run) => meErrors(run, run.segments)))
+  return { userSegmentsKept, echoSegmentsKept, errors, wer: wordErrorRate(errors) }
+}
 
 /** What `rule` does to the "Me" Segments of every run. */
 export function applyRule(runs: EchoMeetingRun[], rule: EchoRule): RuleOutcome {
@@ -78,7 +101,7 @@ export function applyRule(runs: EchoMeetingRun[], rule: EchoRule): RuleOutcome {
   const after: WordErrors[] = []
   for (const run of runs) {
     const system = run.segments.filter((s) => s.channel === 'system')
-    const kept: ChannelSegment[] = []
+    const kept: TranscriptSegment[] = []
     for (const segment of run.segments) {
       if (segment.channel !== 'microphone') continue
       const kind = kindOf(segment, run)
@@ -92,9 +115,8 @@ export function applyRule(runs: EchoMeetingRun[], rule: EchoRule): RuleOutcome {
       if (dropped && kind === 'echo') echoDropped++
       if (!dropped) kept.push(segment)
     }
-    const reference = normalizeForWer(run.userSpeech.map((u) => u.text).join(' '))
-    before.push(countWordErrors(reference, meText(run.segments)))
-    after.push(countWordErrors(reference, meText(kept)))
+    before.push(meErrors(run, run.segments))
+    after.push(meErrors(run, kept))
   }
   const errorsBefore = sumWordErrors(before)
   const errorsAfter = sumWordErrors(after)
@@ -138,8 +160,9 @@ export interface ScenarioResult {
   scenario: string
   /** e.g. "−20 dB, 50 ms late" or "headphones". */
   description: string
-  /** The engine's rule applied by the engine itself (Setting on), checked against `rule`. */
-  engine: { echoSegmentsKept: number; userSegmentsKept: number; meSegmentsKept: number }
+  /** The engine itself with echo removal on: a second Whisper pass over the same audio. */
+  engine: EngineOutcome
+  /** The default rule replayed over the transcript the engine made with echo removal off. */
   rule: RuleOutcome
 }
 
@@ -218,58 +241,82 @@ export function margins(samples: SimilaritySample[], minWords: number): Margins 
 const percent = (value: number): string => `${(value * 100).toFixed(1)}%`
 const ruleText = (rule: EchoRule): string =>
   `similarity ≥ ${rule.minSimilarity}, ≥ ${rule.minWords} words, ±${rule.toleranceMs} ms`
-const sameRule = (a: EchoRule, b: EchoRule): boolean =>
-  a.minSimilarity === b.minSimilarity &&
-  a.minWords === b.minWords &&
-  a.toleranceMs === b.toleranceMs
+const wer = (rate: number, e: WordErrors): string =>
+  `${percent(rate)} (${e.insertions} / ${e.deletions})`
+const sweepCell = (row: SweepRow): string => `${row.echoDropped} / ${row.userDropped}`
 
 export function renderEchoMarkdown(report: EchoReport): string {
+  const rule = report.defaultRule
   const lines = [
     '# Echo eval results',
     '',
     `Generated by \`npm run eval:echo\` on ${report.generatedAt.slice(0, 10)} at commit \`${report.commit}\`, on ${report.machine} with ${report.os}.`,
     `${report.meetings} synthetic meetings recorded as live Meetings (their first Speaker is the User), ${report.overlaps} moments where the User talks over someone, transcribed by ${report.model}.`,
-    `Default rule: ${ruleText(report.defaultRule)}.`,
+    `Default rule: ${ruleText(rule)}.`,
     '',
     '## Before and after, per scenario',
     '',
-    '"Me" Segments are labeled from the scripts: the User\'s when the User\'s lines (within 1 s) explain at least as many of their words as the other Speakers\' lines, echo otherwise; a tie (e.g. a Segment mixing both) counts as the User\'s. WER of "Me" compares the "Me" Segments with what the User said: echo shows up as insertions, User speech dropped as deletions.',
+    '"Me" Segments are labeled from the scripts: the User\'s when the User\'s lines (within 1 s) explain at least as many of their words as the other Speakers\' lines, echo otherwise; a tie (e.g. a Segment mixing both) counts as the User\'s. WER of "Me" compares the "Me" Segments with everything the User said: echo shows up as insertions, User speech dropped as deletions. "Before" is the engine with echo removal off; "dropped" replays the default rule over that transcript; "engine, on" is a second run of the engine with echo removal on (a separate Whisper pass, so it can differ slightly).',
     '',
-    '| Scenario | "Me" Segments (User / echo) | Echo dropped | User dropped | WER of "Me" before (ins. / del.) | after (ins. / del.) | Engine kept (User / echo) |',
+    '| Scenario | "Me" Segments before (User / echo) | Echo dropped | User dropped | WER of "Me" before (ins. / del.) | Engine, on: "Me" kept (User / echo) | WER of "Me", engine on (ins. / del.) |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |'
   ]
-  const wer = (rate: number, e: WordErrors): string =>
-    `${percent(rate)} (${e.insertions} / ${e.deletions})`
   for (const s of report.scenarios) {
     const r = s.rule
     lines.push(
-      `| ${s.description} | ${r.userSegments} / ${r.echoSegments} | ${r.echoDropped} of ${r.echoSegments} | ${r.userDropped} of ${r.userSegments} | ${wer(r.werBefore, r.errorsBefore)} | ${wer(r.werAfter, r.errorsAfter)} | ${s.engine.userSegmentsKept} / ${s.engine.echoSegmentsKept} |`
+      `| ${s.description} | ${r.userSegments} / ${r.echoSegments} | ${r.echoDropped} of ${r.echoSegments} | ${r.userDropped} of ${r.userSegments} | ${wer(r.werBefore, r.errorsBefore)} | ${s.engine.userSegmentsKept} / ${s.engine.echoSegmentsKept} | ${wer(s.engine.wer, s.engine.errors)} |`
     )
   }
   const dropped = report.scenarios.flatMap((s) =>
     s.rule.userDroppedTexts.map((t) => `${s.scenario}: ${t}`)
   )
-  if (dropped.length) {
-    lines.push('', 'User Segments the default rule dropped:', '', ...dropped.map((t) => `- ${t}`))
-  }
+  lines.push(
+    '',
+    dropped.length
+      ? `User Segments the default rule dropped:\n\n${dropped.map((t) => `- ${t}`).join('\n')}`
+      : "The default rule dropped none of the User's Segments."
+  )
   const { highestUser, echoAbove, echoTotal } = report.margins
   lines.push(
     '',
     '## Choosing the threshold',
     '',
     highestUser
-      ? `Among Segments of at least ${report.defaultRule.minWords} words (±${report.defaultRule.toleranceMs} ms), the User's most similar to the system audio scores ${highestUser.similarity.toFixed(2)} ("${highestUser.text}", ${highestUser.meeting}); ${echoAbove} of the ${echoTotal} echo Segments score above it.`
+      ? `Among Segments of at least ${rule.minWords} words (±${rule.toleranceMs} ms), the User's most similar to the system audio scores ${highestUser.similarity.toFixed(2)} ("${highestUser.text}", ${highestUser.meeting}); ${echoAbove} of the ${echoTotal} echo Segments score above it.`
       : 'No User Segment was scored.',
     '',
-    'Each rule over every scenario: echo dropped counts the scenarios with echo; User dropped counts all of them, headphones included.',
-    '',
-    '| Similarity ≥ | Words ≥ | Tolerance | Echo dropped | User dropped |',
-    '| ---: | ---: | ---: | ---: | ---: |'
+    `Each cell: echo Segments dropped (over the scenarios with echo, out of ${report.sweep[0]?.echoSegments ?? 0}) / User Segments dropped (over every scenario, headphones too, out of ${report.sweep[0]?.userSegments ?? 0}), at ±${rule.toleranceMs} ms.`,
+    ''
   )
-  for (const row of report.sweep) {
-    const mark = sameRule(row.rule, report.defaultRule) ? ' (default)' : ''
+  const atTolerance = report.sweep.filter((r) => r.rule.toleranceMs === rule.toleranceMs)
+  const similarities = [...new Set(atTolerance.map((r) => r.rule.minSimilarity))].sort(
+    (a, b) => a - b
+  )
+  const minWords = [...new Set(atTolerance.map((r) => r.rule.minWords))].sort((a, b) => a - b)
+  const mark = (value: number, chosen: number): string =>
+    value === chosen ? `**${value}**` : String(value)
+  lines.push(
+    `| Similarity ≥ | ${minWords.map((w) => `${mark(w, rule.minWords)} words`).join(' | ')} |`,
+    `| ---: | ${minWords.map(() => '---:').join(' | ')} |`
+  )
+  for (const similarity of similarities) {
+    const cells = minWords.map((w) => {
+      const row = atTolerance.find(
+        (r) => r.rule.minSimilarity === similarity && r.rule.minWords === w
+      )
+      return row ? sweepCell(row) : '–'
+    })
+    lines.push(`| ${mark(similarity, rule.minSimilarity)} | ${cells.join(' | ')} |`)
+  }
+  const otherTolerances = report.sweep.filter((r) => r.rule.toleranceMs !== rule.toleranceMs)
+  if (otherTolerances.length) {
     lines.push(
-      `| ${row.rule.minSimilarity}${mark} | ${row.rule.minWords} | ${row.rule.toleranceMs} ms | ${row.echoDropped} of ${row.echoSegments} | ${row.userDropped} of ${row.userSegments} |`
+      '',
+      `Time tolerance, at similarity ≥ ${rule.minSimilarity} and ≥ ${rule.minWords} words:`,
+      '',
+      '| Tolerance | Echo dropped / User dropped |',
+      '| ---: | ---: |',
+      ...otherTolerances.map((r) => `| ${r.rule.toleranceMs} ms | ${sweepCell(r)} |`)
     )
   }
   return `${lines.join('\n')}\n`

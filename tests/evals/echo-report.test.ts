@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Channel } from '../../src/engine'
 import {
   applyRule,
+  engineOutcome,
   kindOf,
   margins,
   renderEchoMarkdown,
@@ -86,6 +87,23 @@ describe('applyRule', () => {
   })
 })
 
+describe('engineOutcome', () => {
+  it('counts the "Me" Segments the engine kept by kind, and the WER of "Me"', () => {
+    const kept = { ...run, segments: run.segments.filter((s) => !s.text.startsWith('Vamos')) }
+
+    const outcome = engineOutcome([kept])
+
+    expect(outcome).toMatchObject({ userSegmentsKept: 2, echoSegmentsKept: 1 })
+    expect(outcome.errors).toEqual({
+      referenceWords: 7,
+      substitutions: 0,
+      deletions: 0,
+      insertions: 3
+    })
+    expect(outcome.wer).toBeCloseTo(3 / 7)
+  })
+})
+
 describe('similarities and margins', () => {
   it('scores every "Me" Segment and finds the closest calls on either side', () => {
     const samples = similarities([run], 0)
@@ -144,11 +162,19 @@ describe('renderEchoMarkdown', () => {
       {
         scenario: 'speakers',
         description: 'Speakers, echo -20 dB, 50 ms late',
-        engine: { echoSegmentsKept: 1, userSegmentsKept: 1, meSegmentsKept: 2 },
+        engine: engineOutcome([run]),
         rule: applyRule([run], rule)
       }
     ],
-    sweep: sweep([{ echo: true, runs: [run] }], [rule]),
+    sweep: sweep(
+      [{ echo: true, runs: [run] }],
+      [
+        rule,
+        { ...rule, minWords: 4 },
+        { ...rule, minSimilarity: 1.1 },
+        { ...rule, toleranceMs: 500 }
+      ]
+    ),
     margins: margins(similarities([run], 0), 3)
   }
 
@@ -157,10 +183,14 @@ describe('renderEchoMarkdown', () => {
 
     expect(markdown).toContain('at commit `abc1234`')
     expect(markdown).toContain(
-      '| Speakers, echo -20 dB, 50 ms late | 2 / 2 | 1 of 2 | 1 of 2 | 142.9% (10 / 0) | 57.1% (0 / 1) | 1 / 1 |'
+      '| Speakers, echo -20 dB, 50 ms late | 2 / 2 | 1 of 2 | 1 of 2 | 142.9% (10 / 0) | 2 / 2 | 142.9% (10 / 0) |'
     )
     expect(markdown).toContain('- speakers: m: Quem cuida do rollback?')
-    expect(markdown).toContain('| 0.6 (default) | 3 | 0 ms | 1 of 2 | 1 of 2 |')
+    expect(markdown).toContain('out of 2) / User Segments dropped (over every scenario')
+    expect(markdown).toContain('| Similarity ≥ | **3** words | 4 words |')
+    expect(markdown).toContain('| **0.6** | 1 / 1 | 1 / 1 |')
+    expect(markdown).toContain('| 1.1 | 0 / 0 | – |')
+    expect(markdown).toContain('| 500 ms | 1 / 1 |')
     expect(markdown).toContain(
       'scores 1.00 ("Quem cuida do rollback?", m); 0 of the 2 echo Segments score above it.'
     )
@@ -170,10 +200,12 @@ describe('renderEchoMarkdown', () => {
     const markdown = renderEchoMarkdown({
       ...report,
       scenarios: [],
+      sweep: [],
       margins: { highestUser: null, echoAbove: 0, echoTotal: 0 }
     })
 
-    expect(markdown).not.toContain('User Segments the default rule dropped')
+    expect(markdown).toContain("The default rule dropped none of the User's Segments.")
+    expect(markdown).not.toContain('Time tolerance')
     expect(markdown).toContain('No User Segment was scored.')
   })
 })

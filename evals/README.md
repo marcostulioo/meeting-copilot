@@ -1,6 +1,6 @@
 # Evals
 
-On-demand measurements of how well Meeting Copilot works, kept apart from the test suite: they are slow, need the Whisper models (the summary eval also an OpenRouter key and a few cents), and write their results into the repo. They drive the same seam as the tests (the Meeting engine's file import) and never use real meetings.
+On-demand measurements of how well Meeting Copilot works, kept apart from the test suite: they are slow, need the Whisper models (the summary eval also an OpenRouter key and a few cents), and write their results into the repo. They drive the same seam as the tests (the Meeting engine's public interface: file import, or recording a live Meeting for the echo eval) and never use real meetings.
 
 | Command                          | What it does                                                                                       |
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -155,16 +155,16 @@ npm run eval:echo       # about 15 minutes
 **The fixture.** Each synthetic meeting is recorded as a **live** Meeting through the engine (`startMeeting`, `appendAudio` in 100 ms frames on both Channels, `stopMeeting`), with its first Speaker playing the User (`lib/echo-fixture.ts`):
 
 - **System audio**: the meeting with the User's turns silenced.
-- **Microphone**: the User's turns; moments where the User talks over another Speaker (`datasets/echo/overlaps.json`: 29 lines, from "Sim." to whole sentences, some repeating a few of the words being said, as people do to agree); room noise at −60 dBFS (seeded, the same on every run); and, with the call on speakers, an **echo** of the system audio: a 200 Hz high-pass and 5 kHz low-pass (a laptop speaker and a small room, second-order Butterworth), three early reflections (9, 21 and 37 ms, at −6, −10 and −15 dB) and the scenario's gain and delay.
-- **Scenarios**: headphones (no echo: the rule must drop nothing), then echo at −25 dB / 80 ms, −20 dB / 50 ms and −15 dB / 20 ms, from a quiet laptop speaker to a loud one close to the microphone.
+- **Microphone**: the User's turns; moments where the User talks over another Speaker (`datasets/echo/overlaps.json`: 29 lines, from "Sim." to whole sentences, some repeating a few of the words being said, as people do to agree); room noise at −60 dBFS (seeded, the same on every run); and, with the call on speakers, an **echo** of the system audio: a 200 Hz high-pass and 5 kHz low-pass (a laptop speaker and a small room, second-order Butterworth), three early reflections (9, 21 and 37 ms, at −6, −10 and −15 dB from the direct sound, all scaled so their total energy is the scenario's gain) and the scenario's delay.
+- **Scenarios**: headphones (no echo: the rule must drop nothing), then echo at −25 dB / 80 ms, −20 dB / 50 ms and −15 dB / 20 ms, from a quiet laptop speaker to a loud one close to the microphone, and once more at −20 dB / 50 ms in a noisy room (−45 dBFS).
 
 The User's overlaps are voiced with `say` in the User's voice the first time and committed under `datasets/echo/audio/` as AAC, like the meetings; each file name carries a hash of its voice, rate and text, so editing a line voices it again (and the stale clip is deleted).
 
-**What is measured.** Every meeting of every scenario is recorded twice: with echo removal off (the "before" transcript) and on (what the engine keeps). Each "Me" Segment of the "before" transcript is labeled from the scripts: the User's when the User's lines within 1 s of it explain at least as many of its words (in order) as the other Speakers' lines, echo otherwise; a tie, e.g. a Segment that mixes both, counts as the User's, so dropping it counts against the rule.
+**What is measured.** Every meeting of every scenario is recorded twice: with echo removal off (the "before" transcript) and on (what the engine keeps: a second Whisper pass over the same audio, so it can differ slightly from replaying the rule). Each "Me" Segment of the "before" transcript is labeled from the scripts: the User's when the User's lines within 1 s of it explain at least as many of its words (in order) as the other Speakers' lines, echo otherwise; a tie, e.g. a Segment that mixes both, counts as the User's, so dropping it counts against the rule.
 
 - **Echo dropped / User dropped**: "Me" Segments of each kind the rule removes. User dropped must be 0.
 - **WER of "Me"**: the "Me" Segments against everything the User said, with the WER normalization. Echo shows up as insertions; User speech the rule drops, as deletions.
-- **Sweep**: each threshold of the rule (similarity, minimum words, time tolerance) varied alone, the others at the default, over the "before" transcripts; plus the User Segment most similar to the system audio, which bounds where the similarity threshold can go.
+- **Sweep**: every similarity threshold with every minimum of words, then each other time tolerance, replayed over the "before" transcripts; plus the User Segment most similar to the system audio, which bounds where the similarity threshold can go.
 
 **Limits.** The echo is a linear model (filter, delay, reflections) of a real speaker and room: no loudspeaker distortion, no automatic gain control, no call-app compression, no clock drift between the two Channels. The User's overlaps are synthetic and scripted, and the hard cases (repeating the others' words) were written on purpose; real people may repeat more. The thresholds are chosen on this one fixture.
 

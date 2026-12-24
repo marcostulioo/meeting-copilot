@@ -12,8 +12,13 @@ import { mkdir, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
-import { createMeetingEngine, type MeetingEngine, type Segment } from '../../src/engine'
-import { ECHO_RULE, type EchoRule } from '../../src/engine/echo'
+import {
+  createMeetingEngine,
+  ECHO_RULE,
+  type EchoRule,
+  type MeetingEngine,
+  type Segment
+} from '../../src/engine'
 import models from '../../src/shared/models.json'
 import { decodeWav, encodeWav, trimSilence } from '../lib/audio'
 import {
@@ -25,7 +30,7 @@ import {
 } from '../lib/echo-fixture'
 import {
   applyRule,
-  kindOf,
+  engineOutcome,
   margins,
   renderEchoMarkdown,
   similarities,
@@ -59,35 +64,34 @@ const AAC_BITRATE = 32_000
 const SILENCE_THRESHOLD = 64
 
 /** Room noise well under speech (TTS speech is around −20 dBFS): a quiet room, a laptop fan. */
-const NOISE_DBFS = -60
+const QUIET_ROOM_DBFS = -60
+/** A noisy room: an air conditioner, a street outside. */
+const NOISY_ROOM_DBFS = -45
 /**
  * From a quiet laptop speaker (−25 dB) to a loud one close to the microphone (−15 dB); delays
- * from a few metres of air plus the output and input buffers.
+ * from a few metres of air plus the output and input buffers. One noisy room, at the middle level.
  */
 const SCENARIOS: EchoScenario[] = [
-  { name: 'headphones', echo: null, noiseDbfs: NOISE_DBFS },
-  { name: 'speakers-25db', echo: { gainDb: -25, delayMs: 80 }, noiseDbfs: NOISE_DBFS },
-  { name: 'speakers-20db', echo: { gainDb: -20, delayMs: 50 }, noiseDbfs: NOISE_DBFS },
-  { name: 'speakers-15db', echo: { gainDb: -15, delayMs: 20 }, noiseDbfs: NOISE_DBFS }
+  { name: 'headphones', echo: null, noiseDbfs: QUIET_ROOM_DBFS },
+  { name: 'speakers-25db', echo: { gainDb: -25, delayMs: 80 }, noiseDbfs: QUIET_ROOM_DBFS },
+  { name: 'speakers-20db', echo: { gainDb: -20, delayMs: 50 }, noiseDbfs: QUIET_ROOM_DBFS },
+  { name: 'speakers-15db', echo: { gainDb: -15, delayMs: 20 }, noiseDbfs: QUIET_ROOM_DBFS },
+  { name: 'speakers-20db-noisy', echo: { gainDb: -20, delayMs: 50 }, noiseDbfs: NOISY_ROOM_DBFS }
 ]
 
 const describeScenario = (scenario: EchoScenario): string =>
-  scenario.echo
+  (scenario.echo
     ? `Speakers, echo ${scenario.echo.gainDb} dB, ${scenario.echo.delayMs} ms late`
-    : 'Headphones (no echo)'
+    : 'Headphones (no echo)') +
+  (scenario.noiseDbfs === QUIET_ROOM_DBFS ? '' : `, noise ${scenario.noiseDbfs} dBFS`)
 
-/** Rules compared: each threshold on its own, the other two at the default. */
+/** Rules compared: every similarity with every minimum of words, then each other tolerance. */
 function sweptRules(): EchoRule[] {
   const rules: EchoRule[] = []
   for (const minSimilarity of [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]) {
-    rules.push({ ...ECHO_RULE, minSimilarity })
+    for (const minWords of [1, 2, 3, 4, 5]) rules.push({ ...ECHO_RULE, minSimilarity, minWords })
   }
-  for (const minWords of [1, 2, 3, 4, 5]) {
-    if (minWords !== ECHO_RULE.minWords) rules.push({ ...ECHO_RULE, minWords })
-  }
-  for (const toleranceMs of [0, 500, 1_000, 2_000]) {
-    if (toleranceMs !== ECHO_RULE.toleranceMs) rules.push({ ...ECHO_RULE, toleranceMs })
-  }
+  for (const toleranceMs of [500, 1_000, 2_000]) rules.push({ ...ECHO_RULE, toleranceMs })
   return rules
 }
 
@@ -241,7 +245,7 @@ test('echo removal on synthetic meetings recorded with the call on speakers', as
     for (const scenario of SCENARIOS) {
       console.log(describeScenario(scenario))
       const runs: EchoMeetingRun[] = []
-      const engineKept = { echoSegmentsKept: 0, userSegmentsKept: 0, meSegmentsKept: 0 }
+      const engineRuns: EchoMeetingRun[] = []
       for (const { truth, pcm, clips } of prepared) {
         const audio = buildEchoMeeting(
           pcm,
@@ -255,17 +259,9 @@ test('echo removal on synthetic meetings recorded with the call on speakers', as
         const before = await recordLive(engine, audio)
         engine.updateSettings({ removeEcho: true })
         const after = await recordLive(engine, audio)
-        runs.push({
-          meeting: truth.id,
-          userSpeech: audio.userSpeech,
-          othersSpeech: audio.othersSpeech,
-          segments: before
-        })
-        for (const segment of after.filter((s) => s.channel === 'microphone')) {
-          engineKept.meSegmentsKept++
-          if (kindOf(segment, audio) === 'user') engineKept.userSegmentsKept++
-          else engineKept.echoSegmentsKept++
-        }
+        const { userSpeech, othersSpeech } = audio
+        runs.push({ meeting: truth.id, userSpeech, othersSpeech, segments: before })
+        engineRuns.push({ meeting: truth.id, userSpeech, othersSpeech, segments: after })
         console.log(
           `  ${truth.id}: "Me" Segments ${before.filter((s) => s.channel === 'microphone').length} → ${after.filter((s) => s.channel === 'microphone').length}`
         )
@@ -274,7 +270,7 @@ test('echo removal on synthetic meetings recorded with the call on speakers', as
       scenarios.push({
         scenario: scenario.name,
         description: describeScenario(scenario),
-        engine: engineKept,
+        engine: engineOutcome(engineRuns),
         rule: applyRule(runs, ECHO_RULE)
       })
     }
