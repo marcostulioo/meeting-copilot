@@ -31,6 +31,8 @@ describe('Settings', () => {
       vocabulary: [],
       vocabularyInPrompt: 0,
       audioRetentionDays: 0,
+      transcriptionModel: null,
+      transcriptionModels: expect.any(Array),
       openRouterApiKey: 'missing'
     })
   })

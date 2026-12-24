@@ -1,5 +1,6 @@
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
 import type { Settings } from './types'
+import { parseTranscriptionModel } from './transcription-models'
 import { parseVocabulary } from './vocabulary'
 
 /** What a Setting is until the User changes it. */
@@ -10,7 +11,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ollamaModel: 'qwen3:8b',
   summaryLanguage: null,
   vocabulary: [],
-  audioRetentionDays: 0
+  audioRetentionDays: 0,
+  transcriptionModel: null
 }
 
 /** Ten years: longer than that is keeping it, which null says. */
@@ -78,7 +80,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
       )
     }
     return value as number
-  }
+  },
+  transcriptionModel: parseTranscriptionModel
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

@@ -90,6 +90,34 @@ export interface Settings {
    * Applies to all kept audio, so lowering it deletes audio already kept longer than that.
    */
   audioRetentionDays: number | null
+  /**
+   * The Whisper model that transcribes, as its file name in the models folder (e.g.
+   * "ggml-small.bin"); null for the default one. Only a known, downloaded model can be picked.
+   * whisper-server restarts with it for the next transcription.
+   */
+  transcriptionModel: string | null
+}
+
+/** A Whisper model the User can transcribe with, and what the evals measured of it. */
+export interface TranscriptionModel {
+  /** File name in the models folder, e.g. "ggml-large-v3-turbo-q5_0.bin". */
+  file: string
+  /** e.g. "Large v3 Turbo (q5_0)". */
+  name: string
+  /** Size of the download, in MB. */
+  sizeMb: number
+  /** Peak memory of whisper-server while it transcribes with it, in MB. */
+  memoryMb: number
+  /** Word error rate on the eval's synthetic pt-BR meetings (lower is better). */
+  werPercent: number
+  /** Time to transcribe ÷ audio duration, on an Apple M5 (lower is faster). */
+  realTimeFactor: number
+  /** Whether it is in the models folder. */
+  installed: boolean
+  /** Whether it is the one used while the User has picked none. */
+  default: boolean
+  /** The command that downloads it, for one that is not installed. */
+  downloadCommand: string
 }
 
 /**
@@ -106,6 +134,8 @@ export interface SettingsState extends Settings {
    * used; the rest are kept but not sent.
    */
   vocabularyInPrompt: number
+  /** The Whisper models Meeting Copilot knows, downloaded or not. */
+  transcriptionModels: TranscriptionModel[]
 }
 
 /** A Decision or Open Question, linked to the Segments that serve as its evidence. */
@@ -196,8 +226,11 @@ export interface ExportSettings {
   folder: string | null
 }
 
-/** Why whisper-server stopped: after the idle timeout, unexpectedly, or because the engine closed. */
-export type TranscriberStopReason = 'idle' | 'crashed' | 'closed'
+/**
+ * Why whisper-server stopped: after the idle timeout, unexpectedly, because the engine closed, or
+ * because the User picked another transcription model (once the work it was doing finished).
+ */
+export type TranscriberStopReason = 'idle' | 'crashed' | 'closed' | 'model-changed'
 
 export type EngineEvent =
   | {

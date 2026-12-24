@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
-import { extname, isAbsolute, join } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import {
@@ -53,6 +53,7 @@ import type {
 import { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
+import { downloadCommand, KNOWN_MODEL_FILES, listTranscriptionModels } from './transcription-models'
 
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
 
@@ -74,7 +75,13 @@ export interface MeetingEngineOptions {
   /** Folder for the SQLite database and audio (live recordings in `audio/`). */
   dataDir: string
   transcription: {
+    /** The Whisper model used while the User has picked none in Settings. */
     modelPath: string
+    /**
+     * Where the Whisper models the User can pick are (see `listTranscriptionModels`). Defaults
+     * to the folder of `modelPath`.
+     */
+    modelsDir?: string
     vadModelPath?: string
     /** Defaults to WHISPER_SERVER_PATH, then Homebrew's install location, then PATH. */
     whisperServerPath?: string
@@ -338,6 +345,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const now = options.clock ?? (() => new Date())
   const summaryOptions = options.summary ?? {}
 
+  const modelsDir = options.transcription.modelsDir ?? dirname(options.transcription.modelPath)
+  const transcriptionModels = () =>
+    listTranscriptionModels(modelsDir, options.transcription.modelPath)
+
   /** The Settings as stored and checked, without what `getSettings` adds for the User. */
   const storedSettings = (): Settings => settingsFrom(store.getAllSettings())
   const currentSettings = (): SettingsState => {
@@ -345,6 +356,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     return {
       ...settings,
       vocabularyInPrompt: vocabularyPrompt(settings.vocabulary).termsInPrompt,
+      transcriptionModels: transcriptionModels(),
       openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
         ? 'saved'
         : summaryOptions.environmentApiKey
@@ -401,7 +413,15 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   const transcriber: Transcriber = new WhisperServerTranscriber({
     serverPath: options.transcription.whisperServerPath ?? defaultWhisperServerPath(),
-    modelPath: options.transcription.modelPath,
+    // Read for every piece of work, so a model picked in Settings applies to the next one.
+    modelPath: () => {
+      const picked = storedSettings().transcriptionModel
+      return picked === null ? options.transcription.modelPath : join(modelsDir, picked)
+    },
+    missingModelHint: (modelPath) =>
+      KNOWN_MODEL_FILES.includes(basename(modelPath))
+        ? downloadCommand(basename(modelPath))
+        : 'npm run setup:models',
     vadModelPath: options.transcription.vadModelPath,
     language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
@@ -1069,6 +1089,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     updateSettings(changes) {
       assertOpen()
       const valid = validateSettingsChange(changes)
+      const picked = valid.transcriptionModel
+      if (picked && !transcriptionModels().some((m) => m.file === picked && m.installed)) {
+        throw new Error(
+          `The transcription model ${picked} is not downloaded. Download it with \`${downloadCommand(picked)}\`.`
+        )
+      }
       store.saveSettings(valid)
       if ('audioRetentionDays' in valid) deleteExpiredAudio()
       return currentSettings()

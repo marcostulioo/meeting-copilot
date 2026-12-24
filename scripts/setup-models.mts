@@ -7,6 +7,9 @@
 //   npm run setup:models -- --test-models-only only what the tests need (the smaller Whisper
 //                                            model, VAD and Speaker separation), without the
 //                                            app's large model: used by CI
+//   npm run setup:models -- --whisper <file>    also another Whisper model the app can transcribe
+//                                            with (picked in Settings), e.g. ggml-small.bin; the
+//                                            known ones are listed in src/shared/models.json
 //   npm run setup:models -- --dir <folder>      download somewhere else
 //
 // Files that already exist are skipped. Each download goes to a unique `.part`
@@ -27,13 +30,28 @@ interface ModelFile {
 
 const defaultModelsDir = join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
 
-function parseArgs(argv: string[]): { dir: string; withAppModel: boolean; withTestModel: boolean } {
-  const dirIndex = argv.indexOf('--dir')
+function parseArgs(argv: string[]): {
+  dir: string
+  withAppModel: boolean
+  withTestModel: boolean
+  extraWhisper: ModelFile | undefined
+} {
+  const valueOf = (flag: string): string | undefined => {
+    const index = argv.indexOf(flag)
+    return index >= 0 ? argv[index + 1] : undefined
+  }
   const testModelsOnly = argv.includes('--test-models-only')
+  const whisperFile = valueOf('--whisper')
+  const extraWhisper = whisperFile && models.whisperModels.find((m) => m.file === whisperFile)
+  if (whisperFile && !extraWhisper) {
+    const known = models.whisperModels.map((m) => m.file).join(', ')
+    throw new Error(`Unknown Whisper model "${whisperFile}". Known models: ${known}`)
+  }
   return {
-    dir: dirIndex >= 0 && argv[dirIndex + 1] ? argv[dirIndex + 1] : defaultModelsDir,
+    dir: valueOf('--dir') || defaultModelsDir,
     withAppModel: !testModelsOnly,
-    withTestModel: testModelsOnly || argv.includes('--with-test-model')
+    withTestModel: testModelsOnly || argv.includes('--with-test-model'),
+    extraWhisper: extraWhisper || undefined
   }
 }
 
@@ -87,13 +105,16 @@ async function download(model: ModelFile, dir: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { dir, withAppModel, withTestModel } = parseArgs(process.argv.slice(2))
+  const { dir, withAppModel, withTestModel, extraWhisper } = parseArgs(process.argv.slice(2))
   await mkdir(dir, { recursive: true })
   console.log(`Models folder: ${dir}`)
 
   const wanted: ModelFile[] = [models.vad, models.speakerSegmentation, models.speakerEmbedding]
   if (withAppModel) wanted.unshift(models.whisper)
   if (withTestModel) wanted.push(models.testWhisper)
+  if (extraWhisper && !wanted.some((model) => model.file === extraWhisper.file)) {
+    wanted.push(extraWhisper)
+  }
   for (const model of wanted) {
     await download(model, dir)
   }

@@ -8,7 +8,8 @@ import type {
   SearchHit,
   Segment,
   Settings,
-  SettingsState
+  SettingsState,
+  TranscriptionModel
 } from '../../src/engine/types'
 import type { ImportResult, MeetingCopilotApi, ShortcutStatus } from '../../src/shared/ipc'
 
@@ -65,6 +66,31 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     vocabulary: [],
     vocabularyInPrompt: 0,
     audioRetentionDays: 0,
+    transcriptionModel: null,
+    transcriptionModels: [
+      aTranscriptionModel({
+        file: 'ggml-large-v3-turbo-q5_0.bin',
+        name: 'Large v3 Turbo (q5_0)',
+        default: true
+      }),
+      aTranscriptionModel({
+        file: 'ggml-large-v3-turbo.bin',
+        name: 'Large v3 Turbo',
+        sizeMb: 1549,
+        memoryMb: 1900,
+        werPercent: 5.6,
+        realTimeFactor: 0.061,
+        installed: false
+      }),
+      aTranscriptionModel({
+        file: 'ggml-small.bin',
+        name: 'Small',
+        sizeMb: 465,
+        memoryMb: 830,
+        werPercent: 11.2,
+        realTimeFactor: 0.035
+      })
+    ],
     openRouterApiKey: 'missing'
   }
   /** Every change the window asked for, in order. */
@@ -442,6 +468,25 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.listeners.add(listener)
     this.subscriptionCount++
     return () => this.listeners.delete(listener)
+  }
+}
+
+/** A known Whisper model as Settings list it: installed and not the default unless given. */
+export function aTranscriptionModel(
+  overrides: Partial<TranscriptionModel> = {}
+): TranscriptionModel {
+  const file = overrides.file ?? 'ggml-large-v3-turbo-q5_0.bin'
+  return {
+    file,
+    name: 'Large v3 Turbo (q5_0)',
+    sizeMb: 547,
+    memoryMb: 820,
+    werPercent: 5,
+    realTimeFactor: 0.046,
+    installed: true,
+    default: false,
+    downloadCommand: `npm run setup:models -- --whisper ${file}`,
+    ...overrides
   }
 }
 

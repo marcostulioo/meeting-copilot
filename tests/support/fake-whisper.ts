@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Meeting } from '../../src/engine'
@@ -74,6 +74,51 @@ export async function startWithFakeWhisperServer(
   return {
     ...t,
     async whisperRequests() {
+      if (!existsSync(requestsFile)) return []
+      const lines = (await readFile(requestsFile, 'utf8')).split('\n').filter(Boolean)
+      return lines.map((line) => JSON.parse(line) as Record<string, string>)
+    }
+  }
+}
+
+/** A test engine with a models folder of fake Whisper models (see `startWithFakeModels`). */
+export interface FakeModelsTestEngine extends TestEngine {
+  /** The models folder: the engine lists and picks Whisper models from it. */
+  modelsDir: string
+  /** The form fields of every request whisper-server got while running with model `file`. */
+  whisperRequestsTo(file: string): Promise<Record<string, string>[]>
+}
+
+/**
+ * Starts an engine whose models folder holds fake Whisper models under real model file names
+ * (e.g. `ggml-small.bin`), each one telling the fake whisper-server how to behave while it runs
+ * with that model. The first one is the model the engine starts with (its default).
+ */
+export async function startWithFakeModels(
+  models: Record<string, FakeWhisperBehavior>,
+  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'transcription' | 'ownsDataDir'> = {}
+): Promise<FakeModelsTestEngine> {
+  const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
+  const modelsDir = join(dataDir, 'models')
+  await mkdir(modelsDir, { recursive: true })
+  for (const [file, behavior] of Object.entries(models)) {
+    await writeFile(join(modelsDir, file), JSON.stringify(behavior))
+  }
+  const t = await startTestEngine({
+    ...overrides,
+    dataDir,
+    ownsDataDir: !overrides.dataDir,
+    transcription: {
+      modelPath: join(modelsDir, Object.keys(models)[0]),
+      whisperServerPath: fakeWhisperServer,
+      vadModelPath: undefined
+    }
+  })
+  return {
+    ...t,
+    modelsDir,
+    async whisperRequestsTo(file) {
+      const requestsFile = join(modelsDir, `${file}.requests.jsonl`)
       if (!existsSync(requestsFile)) return []
       const lines = (await readFile(requestsFile, 'utf8')).split('\n').filter(Boolean)
       return lines.map((line) => JSON.parse(line) as Record<string, string>)

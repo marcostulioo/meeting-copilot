@@ -31,6 +31,8 @@ function startEngine(): MeetingEngine {
     dataDir,
     transcription: {
       modelPath: process.env.MEETING_COPILOT_WHISPER_MODEL || join(modelsDir, models.whisper.file),
+      // The models the User can pick in Settings.
+      modelsDir,
       vadModelPath: join(modelsDir, models.vad.file)
     },
     // Used while no key is saved in Settings (development).

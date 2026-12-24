@@ -6,7 +6,13 @@ import type { TranscriberStopReason } from './types'
 
 export interface WhisperSidecarOptions {
   serverPath: string
-  modelPath: string
+  /**
+   * The model to load, read each time a server starts and before each piece of work: when it
+   * changes, the running server is replaced as soon as the work it is doing is done.
+   */
+  modelPath: () => string
+  /** What to tell the User when the model is not there, e.g. the command that downloads it. */
+  missingModelHint?: (modelPath: string) => string
   vadModelPath?: string
   /** Spoken language passed to whisper-server, or "auto". */
   language: string
@@ -19,6 +25,10 @@ export interface WhisperSidecarOptions {
 interface RunningServer {
   process: ChildProcess
   url: string
+  /** The model it loaded. */
+  modelPath: string
+  /** Pieces of work running against it. */
+  users: number
   ready: boolean
   /** Set when we asked the process to stop; absent means an exit is a crash. */
   stopReason?: TranscriberStopReason
@@ -62,6 +72,7 @@ export class WhisperSidecar {
     this.clearIdleTimer()
     try {
       const server = await this.ensureStarted()
+      server.users++
       try {
         return await Promise.race([work(server.url), server.lost])
       } catch (error) {
@@ -69,6 +80,10 @@ export class WhisperSidecar {
         // reported. Give the exit a moment to arrive so the reason names the crash.
         await Promise.race([server.exited, delay(EXIT_REPORT_GRACE_MS)])
         throw server.exitError ?? error
+      } finally {
+        server.users--
+        // Replaced by a server with another model while this work ran: its last work is done.
+        if (server !== this.server && server.users === 0) void this.stop(server, 'model-changed')
       }
     } finally {
       this.busy--
@@ -98,6 +113,12 @@ export class WhisperSidecar {
   }
 
   private ensureStarted(): Promise<RunningServer> {
+    const current = this.server
+    if (current && current.modelPath !== this.options.modelPath()) {
+      // New work goes to a server with the new model; this one finishes what it is doing first.
+      this.server = undefined
+      if (current.users === 0) void this.stop(current, 'model-changed')
+    }
     if (this.server) return Promise.resolve(this.server)
     this.starting ??= this.start().finally(() => {
       this.starting = undefined
@@ -106,9 +127,11 @@ export class WhisperSidecar {
   }
 
   private async start(): Promise<RunningServer> {
-    const { serverPath, modelPath, vadModelPath, language } = this.options
+    const { serverPath, vadModelPath, language } = this.options
+    const modelPath = this.options.modelPath()
     if (!existsSync(modelPath)) {
-      throw new Error(`Whisper model not found at ${modelPath}. Run \`npm run setup:models\`.`)
+      const hint = this.options.missingModelHint?.(modelPath) ?? 'npm run setup:models'
+      throw new Error(`Whisper model not found at ${modelPath}. Run \`${hint}\`.`)
     }
 
     const port = await findFreePort()
@@ -131,6 +154,8 @@ export class WhisperSidecar {
     const server: RunningServer = {
       process: child,
       url,
+      modelPath,
+      users: 0,
       ready: false,
       exited: new Promise((resolve) => (markExited = resolve)),
       lost: new Promise((_, reject) => (rejectLost = reject))
