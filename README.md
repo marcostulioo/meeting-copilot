@@ -21,7 +21,7 @@ Notes taken by hand during meetings are incomplete, and the usual fixes have a p
 - **No bot in the room.** Electron's own loopback capture (Core Audio Tap) records the system audio of any call app. There is no native helper and no Screen Recording permission.
 - **Audio never leaves the Mac** ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md)). whisper.cpp runs with Metal in a sidecar process that only exists while there is work to do ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)).
 - **Summaries with evidence.** Every Decision, Action Item (owner and due date included) and Open Question cites the transcript Segments it came from. The engine rejects a Summary that cites anything else.
-- **Two transcripts.** A Provisional Transcript appears a couple of seconds behind the conversation in a floating window, labeled **Me** and **Others** by Channel. After the call, a Final Transcript is produced in a second full pass over each Channel.
+- **Two transcripts.** A Provisional Transcript appears a couple of seconds behind the conversation in a floating window, labeled **Me** and **Others** by Channel. After the call, a Final Transcript is produced in a second full pass over each Channel. On speakers instead of headphones, the call's echo picked up by the microphone is dropped from **Me**.
 - **Voices told apart on-device** (sherpa-onnx, in a process that is killed after each job), so every Speaker can be renamed. Voice profiles are never kept between Meetings ([ADR 0004](docs/adr/0004-no-voice-profiles-across-meetings.md)).
 - **Measured, not assumed.** WER, DER, provisional latency and memory per phase are measured on committed datasets, and the results are versioned in the repo. The default Whisper model and the clustering threshold were picked from these numbers.
 - **Built to fail safely.** Audio is written as a valid WAV on every frame, so a crash, even a SIGKILL, loses at most the last 100 ms frame. The next launch offers to finish the Meeting from that audio.
@@ -77,6 +77,20 @@ Diarization error rate on the eight meetings, with a 250 ms collar and the best 
 
 End to end through the app's import, 292 of 312 Segments (93.6%) got the right Speaker. **Caveat:** 8 of the 9 voices come from one synthesizer, and there is no overlapping speech, so the threshold should be retuned on real recordings, made with consent. [All thresholds](evals/results/der.md).
 
+### Echo removal
+
+With the call on speakers, the microphone hears the others too and **Me** repeats their words. The engine drops a "Me" Segment when the "Others" Segments at the same time say at least 85% of its words, in order (3 words or more). Measured on the eight synthetic meetings played as live calls, with the system audio mixed back into the microphone (band-limited, with room reflections, delayed and attenuated) and 29 moments where the User talks over someone:
+
+| Scenario                             | "Me" Segments: User / echo | Echo dropped | User dropped | WER of "Me", off → on |
+| ------------------------------------ | -------------------------: | -----------: | -----------: | --------------------: |
+| Headphones (no echo)                 |                    174 / 0 |            – |     0 of 174 |           4.7% → 4.7% |
+| Speakers, −25 dB, 80 ms              |                   169 / 94 |     47 of 94 |     0 of 169 |         66.9% → 31.3% |
+| Speakers, −20 dB, 50 ms              |                  168 / 166 |   108 of 166 |     0 of 168 |        117.3% → 34.4% |
+| Speakers, −15 dB, 20 ms              |                  166 / 185 |   135 of 185 |     0 of 166 |        123.3% → 29.2% |
+| −20 dB, 50 ms, noisy room (−45 dBFS) |                   175 / 13 |      8 of 13 |     0 of 175 |          16.1% → 9.9% |
+
+No real "Me" Segment was dropped in any scenario; about two thirds of the echo goes. What stays is echo Whisper misheard too much, or Segments mixing the User and the echo. The WER "on" comes from a second engine run, not a replay. **Caveat:** synthetic voices and a simulated room; a real speaker and microphone are still to be checked. [Full results and the threshold grid](evals/results/echo.md).
+
 ### Provisional Transcript latency (provisional)
 
 Measured from the end of a speech chunk until its text reaches the window, with whisper-server warm and a ~5.7 s chunk: **median 2.25 s** with one Channel speaking, and 2.27 s / 4.55 s when both Channels speak at once (whisper-server handles one request at a time). These were taken while other test suites loaded the machine. A live run on an idle machine is still to do.
@@ -103,7 +117,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 
 ### Tests
 
-**833 tests in 70 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Current coverage, lines / branches: engine 98.9% / 94.1%, recorder 100% / 94.9%, renderer 100% / 96.0%, eval and benchmark logic 99.7% / 91.7% and 100% / 96.0%. See [Tests](#tests).
+**940 tests in 82 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder, first-run setup and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Current coverage, lines / branches: engine 99.0% / 93.9%, recorder 100% / 95.0%, setup 100% / 86.7%, renderer 99.8% / 96.4%, eval and benchmark logic 99.8% / 92.8% and 100% / 96.0%. See [Tests](#tests).
 
 ## Stack
 
@@ -318,7 +332,7 @@ The thin Electron wiring (`src/main`, `src/preload`, `src/shared`) and entry fil
 
 ## Evals and benchmark
 
-Evals measure quality on fixed datasets and are **not** part of `npm test`: they are slow, need the models, and write versioned results. They drive the same seam as the tests (the engine's file import). See [`evals/README.md`](evals/README.md) for the method, dataset licenses and ground-truth format.
+Evals measure quality on fixed datasets and are **not** part of `npm test`: they are slow, need the models, and write versioned results. They drive the same seam as the tests (the engine's file import, or a live Meeting for the echo eval). See [`evals/README.md`](evals/README.md) for the method, dataset licenses and ground-truth format.
 
 ```bash
 npm run setup:models -- --with-test-model   # the evals compare every installed model
@@ -326,6 +340,7 @@ npm run eval:download-fleurs                # public pt-BR speech: ~17 MB downlo
 npm run eval:wer                            # WER and real-time factor per Whisper model
 npm run eval:vocabulary                     # spelling of rare names, without and with a Vocabulary
 npm run eval:der                            # diarization error rate per clustering threshold (~10 min)
+npm run eval:echo                           # echo removal with the call on speakers (~15 min)
 npm run eval:summary                        # Summary eval: prints the estimated cost and stops
 OPENROUTER_API_KEY=sk-or-… npm run eval:summary -- --yes   # runs it (a few cents)
 npm run benchmark:memory                    # memory per process and phase, against the budget
@@ -345,6 +360,7 @@ The main trade-offs are below. Each of the others, from the SQLite driver to how
 - **Crash safety by construction.** The WAV header is rewritten after every 100 ms frame (two 4-byte writes), so the file on disk is always playable. "Interrupted" is a real stage, settled once at startup under a single-instance lock, rather than computed on every query.
 - **Memory budget in phys_footprint, measured from outside.** RSS made the 150 MB idle target impossible, because it counts the Electron framework once per process. phys_footprint is what macOS and Activity Monitor use, so the budget moved there, and the benchmark reads `footprint` and `ps` from a separate process instead of adding code to the app.
 - **One test seam, fakes at process boundaries.** Tests never reach into the store or the sidecar, so the internals stayed free to change over 22 tickets. Coverage gates per area stop well-tested engine code from hiding an untested window.
+- **Echo removed by comparing text, not the signal.** A real echo canceller would run on every frame and could eat the User's voice when both talk. Both Channels are transcribed anyway, so a "Me" Segment is dropped when the "Others" at the same time say the same words in order. The threshold (85%, 3 words or more) sits above the User's most call-like Segment on the eval (0.80), so no real "Me" was dropped. The trade-off: it removes whole Segments, never the echo inside one.
 - **Deterministic evals.** Summary items are matched to the ground truth by a calibrated lexical rule instead of an LLM judge. Synonyms are missed, so scores are lower bounds, but the same Summary always gets the same score. The synthetic audio is committed because macOS voices change between releases.
 
 - **A packaged app with a stable identity, not a signed one.** macOS ties privacy grants to the code identity. Every dev copy of Electron.app counted as another app, and an ad-hoc signature changes with every build. A self-signed certificate made by a script gives every build the same designated requirement (bundle id plus certificate), so the grants survive updates. electron-builder only signs with trusted identities, so an `afterSign` hook re-signs with `codesign`, which accepts the self-signed one. A Developer ID would also give Gatekeeper approval and notarization, which a single-Mac app doesn't need.
@@ -360,7 +376,7 @@ What building it taught:
 ## What's next
 
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
-- **Near term:** drop "Me" Segments that echo the system audio when using speakers, and a Developer ID signed, notarized build.
+- **Near term:** a Developer ID signed, notarized build, and checking echo removal on a real speaker and microphone; a signal-level check (correlating the microphone with the delayed system audio) could catch the echo Whisper mishears too much to match by text.
 - **Re-transcription:** re-transcribing an imported file needs the file again (the app never keeps a copy), so only recorded Meetings with kept audio can be transcribed again for now.
 - **v1.1:** ask questions across Meetings with cited sources, a local read-only MCP server exposing Meetings to assistant apps, detecting calls to offer recording and stop automatically, and folders.
 - **v2:** link what was said in a Meeting to the code repository it was about.
