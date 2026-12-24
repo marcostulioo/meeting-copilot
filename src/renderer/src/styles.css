@@ -427,6 +427,30 @@ h3 {
   margin: 0;
 }
 
+.retranscribe {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.retranscribe.confirm {
+  max-width: 520px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.retranscribe p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.retranscribe .error {
+  padding: 0;
+}
+
 .auto-export label {
   display: flex;
   align-items: center;
@@ -558,6 +582,26 @@ h3 {
 
 .settings textarea {
   resize: vertical;
+}
+
+.transcription-models ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.transcription-models .choice {
+  font-size: 13px;
+}
+
+.transcription-models input:disabled + span {
+  color: var(--muted);
+}
+
+.transcription-models li .hint {
+  margin-left: 24px;
 }
 
 .settings .hint.warning {

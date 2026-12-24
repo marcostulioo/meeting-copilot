@@ -64,11 +64,20 @@ export function MeetingView({
   // A Summary written before a Speaker rename or a User Notes edit doesn't reflect it until it is
   // regenerated. Remembered by the Summary's creation time, so a new Summary clears it.
   const [staleness, setStaleness] = useState<
-    ({ summaryCreatedAt: string } & SummaryStaleness) | null
+    ({ summaryCreatedAt: string } & Omit<SummaryStaleness, 'transcript'>) | null
   >(null)
-  const summaryStaleness =
+  const changedHere =
     meeting.summary !== null && staleness?.summaryCreatedAt === meeting.summary.createdAt
       ? staleness
+      : null
+  // The engine marks a Summary stale when the Meeting was transcribed again after it.
+  const summaryStaleness: SummaryStaleness | null =
+    meeting.summary && (meeting.summary.stale || changedHere)
+      ? {
+          transcript: meeting.summary.stale,
+          speakers: changedHere?.speakers ?? false,
+          notes: changedHere?.notes ?? false
+        }
       : null
   const selectedKey =
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
@@ -86,7 +95,7 @@ export function MeetingView({
   }
 
   /** Marks the Summary shown as not reflecting a change the User made since it was generated. */
-  function markSummaryStale(change: keyof SummaryStaleness): void {
+  function markSummaryStale(change: 'speakers' | 'notes'): void {
     const summaryCreatedAt = meeting.summary?.createdAt
     if (!summaryCreatedAt) return
     setStaleness((stale) => {
@@ -128,7 +137,15 @@ export function MeetingView({
           {meeting.audioKeptAt && <span className="audio-kept">Audio kept on this Mac</span>}
         </p>
         {meeting.stage === 'ready' && <ExportActions meeting={meeting} />}
+        {/* Only a recorded Meeting's audio is ever kept. */}
+        {meeting.stage === 'ready' && meeting.audioKeptAt && <Retranscribe meeting={meeting} />}
       </header>
+
+      {meeting.stage === 'ready' && meeting.failureReason && (
+        <p className="error">
+          {meeting.failureReason}. The Final Transcript you see is the previous one.
+        </p>
+      )}
 
       {meeting.stage === 'failed' && (
         <div className="meeting-problem">
@@ -243,15 +260,23 @@ export function MeetingView({
 
 const segmentElementId = (id: number): string => `segment-${id}`
 
-/** What the User changed since the Summary shown was generated, which it doesn't reflect yet. */
+/** What changed since the Summary shown was generated, which it doesn't reflect yet. */
 interface SummaryStaleness {
+  /** The Meeting was transcribed again. */
+  transcript: boolean
   speakers: boolean
   notes: boolean
 }
 
 /** What a stale Summary lacks, e.g. "the new Speaker names and your User Notes". */
-const missingFromSummary = ({ speakers, notes }: SummaryStaleness): string =>
-  [speakers && 'the new Speaker names', notes && 'your User Notes'].filter(Boolean).join(' and ')
+const missingFromSummary = ({ transcript, speakers, notes }: SummaryStaleness): string =>
+  [
+    transcript && 'the new Final Transcript',
+    speakers && 'the new Speaker names',
+    notes && 'your User Notes'
+  ]
+    .filter(Boolean)
+    .join(' and ')
 
 type SummaryListName = 'decisions' | 'actionItems' | 'openQuestions'
 /** Where an item sits in its Summary, e.g. "actionItems:1". */
@@ -591,6 +616,59 @@ function FinishMeeting({ meeting, label }: { meeting: Meeting; label: string }):
       </button>
       {error && <p className="error">{error}</p>}
     </>
+  )
+}
+
+/**
+ * "Transcribe again…" asks for confirmation, then has the engine transcribe the Meeting again
+ * from its kept audio; the engine's stage events show the progress.
+ */
+function Retranscribe({ meeting }: { meeting: Meeting }): React.JSX.Element {
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function confirm(): Promise<void> {
+    setError(null)
+    setConfirming(false)
+    try {
+      await window.meetingCopilot.retranscribeMeeting(meeting.id)
+    } catch (failure) {
+      setError(`Could not transcribe it again: ${errorText(failure)}`)
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <div className="retranscribe">
+        <button type="button" onClick={() => setConfirming(true)}>
+          Transcribe again…
+        </button>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div
+      className="retranscribe confirm"
+      role="alertdialog"
+      aria-label="Transcribe this Meeting again?"
+    >
+      <p>
+        Transcribe this Meeting again from its kept audio, with the current transcription model,
+        Vocabulary and Speaker separation? Its Final Transcript is replaced; Speaker names stay on
+        the voices still heard, and the Summary stays until you regenerate it.
+      </p>
+      <button type="button" onClick={confirm}>
+        Transcribe again
+      </button>
+      <button type="button" onClick={() => setConfirming(false)}>
+        Cancel
+      </button>
+    </div>
   )
 }
 

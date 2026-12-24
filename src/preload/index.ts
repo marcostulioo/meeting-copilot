@@ -8,6 +8,7 @@ const api: MeetingCopilotApi = {
   searchMeetings: (query) => ipcRenderer.invoke(IpcChannel.searchMeetings, query),
   deleteMeeting: (id) => ipcRenderer.invoke(IpcChannel.deleteMeeting, id),
   finishMeeting: (id) => ipcRenderer.invoke(IpcChannel.finishMeeting, id),
+  retranscribeMeeting: (id) => ipcRenderer.invoke(IpcChannel.retranscribeMeeting, id),
   importAudioFiles: () => ipcRenderer.invoke(IpcChannel.importAudioFiles),
   regenerateSummary: (id) => ipcRenderer.invoke(IpcChannel.regenerateSummary, id),
   renameMeeting: (id, title) => ipcRenderer.invoke(IpcChannel.renameMeeting, id, title),

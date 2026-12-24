@@ -1,0 +1,199 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, test } from 'vitest'
+import type { MeetingDetail, Segment, Summary } from '../../src/engine/types'
+import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
+import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
+import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
+
+let api: FakeMeetingCopilotApi
+beforeEach(() => {
+  api = new FakeMeetingCopilotApi()
+  window.meetingCopilot = api
+})
+
+describe('the transcription model in Settings', () => {
+  test('lists the known models with their size, memory, speed and accuracy, the default picked', async () => {
+    render(<SettingsWindow />)
+
+    const models = await screen.findByRole('group', { name: 'Transcription model' })
+    expect(within(models).getByRole('radio', { name: /Large v3 Turbo \(q5_0\)/ })).toBeChecked()
+    expect(within(models).getByRole('radio', { name: /Small/ })).not.toBeChecked()
+    expect(within(models).getByText(/Large v3 Turbo \(q5_0\).*default/)).toBeInTheDocument()
+    const small = within(models).getByRole('radio', { name: /Small/ }).closest('label')!
+    expect(small).toHaveTextContent('465 MB download')
+    expect(small).toHaveTextContent('~830 MB of memory')
+    expect(small).toHaveTextContent('~29× real time')
+    expect(small).toHaveTextContent('11.2% WER')
+  })
+
+  test('a model that is not downloaded cannot be picked, and says how to download it', async () => {
+    render(<SettingsWindow />)
+
+    const models = await screen.findByRole('group', { name: 'Transcription model' })
+    const turbo = within(models).getByRole('radio', { name: /^Large v3 Turbo ·/ })
+    expect(turbo).toBeDisabled()
+    expect(
+      within(models).getByText('npm run setup:models -- --whisper ggml-large-v3-turbo.bin')
+    ).toBeInTheDocument()
+  })
+
+  test('picking a model saves it', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    await user.click(await screen.findByRole('radio', { name: /Small/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await screen.findByRole('status')
+    expect(api.settings.transcriptionModel).toBe('ggml-small.bin')
+    expect(screen.getByRole('radio', { name: /Small/ })).toBeChecked()
+  })
+
+  test('a model picked earlier is shown picked', async () => {
+    api.settings = { ...api.settings, transcriptionModel: 'ggml-small.bin' }
+    render(<SettingsWindow />)
+
+    expect(await screen.findByRole('radio', { name: /Small/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Large v3 Turbo \(q5_0\)/ })).not.toBeChecked()
+  })
+})
+
+const segment = (id: number, speaker: string, text: string): Segment => ({
+  id,
+  channel: speaker === 'Me' ? 'microphone' : 'system',
+  speaker,
+  startMs: id * 4_000,
+  endMs: id * 4_000 + 3_000,
+  text
+})
+
+const summary = (overrides: Partial<Summary> = {}): Summary => ({
+  decisions: [{ text: 'Começar já', evidenceSegmentIds: [2] }],
+  actionItems: [],
+  openQuestions: [],
+  provider: 'openrouter',
+  model: 'deepseek/deepseek-v4.1-flash',
+  createdAt: '2026-12-20T15:30:00.000Z',
+  stale: false,
+  ...overrides
+})
+
+/** A recorded Meeting whose audio is kept, so it can be transcribed again. */
+const keptMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail =>
+  aMeeting({
+    source: 'live',
+    title: 'Client call',
+    audioKeptAt: '2026-12-20T15:00:00.000Z',
+    finalTranscript: [segment(1, 'Me', 'Bom dia.'), segment(2, 'Speaker 1', 'Tudo ótimo.')],
+    summary: summary(),
+    ...overrides
+  })
+
+async function open(meeting: MeetingDetail): Promise<MeetingDetail> {
+  api.save(meeting)
+  render(<HistoryWindow />)
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(meeting.title!) }))
+  await screen.findByRole('heading', { name: meeting.title! })
+  return meeting
+}
+
+describe('re-transcribing a Meeting', () => {
+  test('asks first, then transcribes it again and shows the progress', async () => {
+    const meeting = await open(keptMeeting())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
+    const confirm = screen.getByRole('alertdialog', { name: 'Transcribe this Meeting again?' })
+    expect(confirm).toHaveTextContent(/current transcription model, Vocabulary/)
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Transcribe again' }))
+
+    expect(api.retranscribeRequests).toEqual([meeting.id])
+    expect(await screen.findByText('Producing the Final Transcript…')).toBeInTheDocument()
+  })
+
+  test('canceling keeps the Meeting as it is', async () => {
+    await open(keptMeeting())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(api.retranscribeRequests).toEqual([])
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  test('is not offered when the audio was not kept', async () => {
+    await open(keptMeeting({ audioKeptAt: null }))
+
+    expect(screen.queryByRole('button', { name: 'Transcribe again…' })).not.toBeInTheDocument()
+  })
+
+  test('is not offered while the Meeting is being worked on', async () => {
+    await open(keptMeeting({ stage: 'summarizing' }))
+
+    expect(screen.queryByRole('button', { name: 'Transcribe again…' })).not.toBeInTheDocument()
+  })
+
+  test('shows why the engine refused it', async () => {
+    await open(keptMeeting())
+    api.retranscribeWillThrow(
+      new Error("This Meeting's audio was not kept, so it cannot be transcribed again.")
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Could not transcribe it again: This Meeting's audio was not kept, so it cannot be transcribed again."
+    )
+  })
+
+  test('says why the last attempt did not finish, the Final Transcript being kept', async () => {
+    await open(keptMeeting({ failureReason: 'Could not transcribe it again: out of memory' }))
+
+    expect(screen.getByText(/Could not transcribe it again: out of memory/)).toHaveTextContent(
+      'The Final Transcript you see is the previous one.'
+    )
+  })
+
+  test('a stale Summary offers to be regenerated from the new Final Transcript', async () => {
+    const meeting = await open(keptMeeting({ summary: summary({ stale: true }) }))
+
+    expect(
+      screen.getByText('Regenerate the Summary to use the new Final Transcript.')
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Regenerate Summary' }))
+
+    expect(api.regenerateRequests).toEqual([meeting.id])
+  })
+
+  test('a stale Summary and a rename are both named in the offer', async () => {
+    await open(keptMeeting({ summary: summary({ stale: true }) }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Speaker 1' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name for Speaker 1' }), 'Ana{Enter}')
+
+    expect(
+      await screen.findByText(
+        'Regenerate the Summary to use the new Final Transcript and the new Speaker names.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  test('the new Final Transcript appears once the engine is done', async () => {
+    const meeting = await open(keptMeeting())
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again' }))
+    await screen.findByText('Producing the Final Transcript…')
+
+    api.save({
+      ...meeting,
+      stage: 'ready',
+      finalTranscript: [segment(3, 'Me', 'Bom dia!')],
+      summary: summary({ stale: true, decisions: [] })
+    })
+    act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' }))
+
+    expect(await screen.findByText('Bom dia!')).toBeInTheDocument()
+    expect(screen.queryByText('Tudo ótimo.')).not.toBeInTheDocument()
+  })
+})

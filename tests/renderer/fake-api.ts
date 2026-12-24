@@ -35,6 +35,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private nextImport: () => Promise<ImportResult> = async () => ({ imported: [], failed: [] })
   private regenerateFailure: unknown
   private finishFailure: unknown
+  private retranscribeFailure: unknown
+  /** IDs of the Meetings the User asked to transcribe again, in order. */
+  readonly retranscribeRequests: string[] = []
   /** IDs of the Meetings the User asked to finish (or try again), in order. */
   readonly finishRequests: string[] = []
   private renameFailure: unknown
@@ -213,6 +216,11 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.finishFailure = error
   }
 
+  /** Makes the next "Transcribe again" calls fail, as the engine refuses them. */
+  retranscribeWillThrow(error: unknown): void {
+    this.retranscribeFailure = error
+  }
+
   /** Makes the next renames fail, as the engine refuses them. */
   renameWillThrow(error: unknown): void {
     this.renameFailure = error
@@ -322,6 +330,16 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   async finishMeeting(id: string): Promise<void> {
     if (this.finishFailure !== undefined) throw this.finishFailure
     this.finishRequests.push(id)
+    const meeting = this.meetings.get(id)
+    if (!meeting) throw new Error(`Meeting not found: ${id}`)
+    this.save({ ...meeting, stage: 'transcribing', failureReason: null })
+    this.emit({ type: 'meeting-stage-changed', meetingId: id, stage: 'transcribing' })
+  }
+
+  /** Like the engine: the Meeting moves to transcribing and "meeting-stage-changed" says so. */
+  async retranscribeMeeting(id: string): Promise<void> {
+    if (this.retranscribeFailure !== undefined) throw this.retranscribeFailure
+    this.retranscribeRequests.push(id)
     const meeting = this.meetings.get(id)
     if (!meeting) throw new Error(`Meeting not found: ${id}`)
     this.save({ ...meeting, stage: 'transcribing', failureReason: null })

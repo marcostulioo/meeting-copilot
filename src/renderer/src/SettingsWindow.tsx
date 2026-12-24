@@ -3,6 +3,7 @@ import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
 import { AutoExportSetting } from './AutoExportSetting'
 import { RecordingPermissions } from './RecordingPermissions'
 import { ShortcutSetting } from './ShortcutSetting'
+import { TranscriptionModelSetting } from './TranscriptionModelSetting'
 import { errorText } from './format'
 
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
@@ -12,6 +13,7 @@ const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'ital
 const editableSettings = ({
   openRouterApiKey: _,
   vocabularyInPrompt: __,
+  transcriptionModels: ___,
   ...settings
 }: SettingsState): Settings => settings
 
@@ -31,7 +33,8 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 
 /**
  * The Settings window: how to allow recording, summary provider and model, OpenRouter API key,
- * summary language, Vocabulary, audio retention, global shortcut and auto-export.
+ * summary language, transcription model, Vocabulary, audio retention, global shortcut and
+ * auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -171,6 +174,11 @@ function SummarySettings({
 
       <fieldset>
         <legend>Transcription</legend>
+        <TranscriptionModelSetting
+          models={settings.transcriptionModels}
+          picked={draft.transcriptionModel}
+          onPick={(file) => change({ transcriptionModel: file })}
+        />
         <label className="field">
           Vocabulary
           <textarea

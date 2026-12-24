@@ -28,6 +28,7 @@ export const IpcChannel = {
   searchMeetings: 'meetings:search',
   deleteMeeting: 'meetings:delete',
   finishMeeting: 'meetings:finish',
+  retranscribeMeeting: 'meetings:retranscribe',
   importAudioFiles: 'meetings:import-audio-files',
   regenerateSummary: 'meetings:regenerate-summary',
   renameMeeting: 'meetings:rename',
@@ -79,6 +80,11 @@ export interface MeetingCopilotApi {
    * Meeting whose Final Transcript failed. Progress arrives as engine events.
    */
   finishMeeting(id: string): Promise<void>
+  /**
+   * Transcribes a ready recorded Meeting again from its kept audio, with the current
+   * transcription model; refused when its audio was not kept. Progress arrives as engine events.
+   */
+  retranscribeMeeting(id: string): Promise<void>
   /** Asks the User to pick audio files and imports each one. */
   importAudioFiles(): Promise<ImportResult>
   /** Generates the Meeting's Summary again; progress arrives as engine events. */
