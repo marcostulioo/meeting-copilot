@@ -12,7 +12,8 @@ export const DEFAULT_SETTINGS: Settings = {
   summaryLanguage: null,
   vocabulary: [],
   audioRetentionDays: 0,
-  transcriptionModel: null
+  transcriptionModel: null,
+  removeEcho: true
 }
 
 /** Ten years: longer than that is keeping it, which null says. */
@@ -81,7 +82,12 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     }
     return value as number
   },
-  transcriptionModel: parseTranscriptionModel
+  transcriptionModel: parseTranscriptionModel,
+  removeEcho(value) {
+    if (typeof value !== 'boolean')
+      throw new Error('Echo removal must be on or off (true or false)')
+    return value
+  }
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

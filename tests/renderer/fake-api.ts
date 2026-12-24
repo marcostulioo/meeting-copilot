@@ -95,6 +95,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
         realTimeFactor: 0.035
       })
     ],
+    removeEcho: true,
     openRouterApiKey: 'missing'
   }
   /** Every change the window asked for, in order. */

@@ -19,6 +19,7 @@ import {
   type Diarizer,
   type StartDiarizationProcess
 } from './diarizer'
+import { dropEchoes, isEcho } from './echo'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
@@ -351,6 +352,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const recordings = new Map<string, LiveRecording>()
   /** The Provisional Transcript of each Meeting being recorded, by Meeting id. */
   const provisionals = new Map<string, ProvisionalTranscription>()
+  /**
+   * Recording Meetings whose last provisional "Me" Segment was dropped as echo: a word it was
+   * cut in the middle of, finished by the next piece of audio, is echo too.
+   */
+  const echoEndsMicrophone = new Set<string>()
   /** Aborted by close(), so a slow summary provider cannot hold the app open. */
   const closing = new AbortController()
   let closed = false
@@ -573,7 +579,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   /**
    * Transcribes each Channel that recorded sound (one after the other; whisper-server
    * serializes requests anyway), labels its Segments by Speaker and merges them by start
-   * time. A Channel of only zeros is skipped, so Whisper cannot hallucinate on silence.
+   * time. A Channel of only zeros is skipped, so Whisper cannot hallucinate on silence. "Me"
+   * Segments that echo the system audio (the call on speakers) are dropped (see `dropEchoes`).
    */
   async function transcribeChannels(recorded: RecordedChannel[]): Promise<LiveTranscription> {
     const segments: LiveTranscription['segments'] = []
@@ -590,7 +597,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     }
     const rank = (channel: Channel): number => liveChannels[channel].rank
     segments.sort((a, b) => a.startMs - b.startMs || rank(a.channel) - rank(b.channel))
-    return { language, segments }
+    return { language, segments: storedSettings().removeEcho ? dropEchoes(segments) : segments }
   }
 
   /**
@@ -688,11 +695,30 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const stopProvisional = (meetingId: string): void => {
     provisionals.get(meetingId)?.stop()
     provisionals.delete(meetingId)
+    echoEndsMicrophone.delete(meetingId)
+  }
+
+  /**
+   * Leaves out of a piece of microphone audio the "Me" Segments that echo what the system audio
+   * already said (see `dropEchoes`). Only "Others" Segments transcribed before it are compared:
+   * an echo transcribed first stays until the Final Transcript replaces it.
+   */
+  function withoutEcho(meetingId: string, update: ProvisionalUpdate): ProvisionalUpdate {
+    if (update.channel !== 'microphone' || !storedSettings().removeEcho) return update
+    const system = store.getProvisionalTranscript(meetingId).filter((s) => s.channel === 'system')
+    const carried = echoEndsMicrophone.has(meetingId) ? null : update.carried
+    const echoes = update.segments.map((s) => isEcho({ ...s, channel: 'microphone' }, system))
+    if (echoes.length > 0) {
+      if (echoes.at(-1)) echoEndsMicrophone.add(meetingId)
+      else echoEndsMicrophone.delete(meetingId)
+    }
+    return { ...update, carried, segments: update.segments.filter((_, i) => !echoes[i]) }
   }
 
   /** Stores and announces what a piece of a live Meeting's audio was transcribed to. */
-  function addProvisional(meetingId: string, update: ProvisionalUpdate): void {
+  function addProvisional(meetingId: string, transcribed: ProvisionalUpdate): void {
     if (closed || !provisionals.has(meetingId)) return
+    const update = withoutEcho(meetingId, transcribed)
     const segments = store.addProvisionalSegments(
       meetingId,
       update.channel,

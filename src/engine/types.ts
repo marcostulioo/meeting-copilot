@@ -99,6 +99,12 @@ export interface Settings {
    * whisper-server restarts with it for the next transcription.
    */
   transcriptionModel: string | null
+  /**
+   * Whether "Me" Segments that repeat what the system audio says at the same time are dropped
+   * from a live Meeting's transcript: the microphone picking up the call when it plays on
+   * speakers instead of headphones. On by default.
+   */
+  removeEcho: boolean
 }
 
 /** A Whisper model the User can transcribe with, and what the evals measured of it. */

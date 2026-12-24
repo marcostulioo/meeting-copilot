@@ -33,6 +33,7 @@ describe('Settings', () => {
       audioRetentionDays: 0,
       transcriptionModel: null,
       transcriptionModels: expect.any(Array),
+      removeEcho: true,
       openRouterApiKey: 'missing'
     })
   })
@@ -104,6 +105,7 @@ describe('changing Settings', () => {
     ],
     [{ summaryLanguage: 42 }, 'The summary language must be text or null'],
     [{ openRouterModel: 7 }, 'The OpenRouter model cannot be blank'],
+    [{ removeEcho: 'yes' }, 'Echo removal must be on or off (true or false)'],
     [{ theme: 'dark' }, 'Unknown Setting: theme']
   ])('refuses %j and changes nothing', async (changes, reason) => {
     t = await startTestEngine()
