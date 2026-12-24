@@ -12,6 +12,7 @@ import type {
   TranscriptionModel
 } from '../../src/engine/types'
 import type { ImportResult, MeetingCopilotApi, ShortcutStatus } from '../../src/shared/ipc'
+import type { DownloadProgress, ModelStatus, SetupStatus } from '../../src/setup/types'
 
 /**
  * In-memory stand-in for the preload API (`window.meetingCopilot`). Tests seed Meetings,
@@ -486,6 +487,64 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.listeners.add(listener)
     this.subscriptionCount++
     return () => this.listeners.delete(listener)
+  }
+
+  /** What the first-run window sees: by default whisper-server and every model installed. */
+  setup: SetupStatus = {
+    whisperServer: { installed: true, path: '/opt/homebrew/bin/whisper-server' },
+    models: [aModel({ file: 'ggml-silero-v6.2.0.bin', bytes: 885_098 })],
+    ready: true
+  }
+  private readonly setupListeners = new Set<(progress: DownloadProgress) => void>()
+  /** How many times the User asked to download the models. */
+  downloadRequests = 0
+  private download: { resolve(): void; reject(error: unknown): void } | undefined
+
+  async getSetupStatus(): Promise<SetupStatus> {
+    return structuredClone(this.setup)
+  }
+
+  /** Waits until the test calls `finishDownload` or `failDownload`, sending progress meanwhile. */
+  async downloadModels(): Promise<SetupStatus> {
+    this.downloadRequests++
+    await new Promise<void>((resolve, reject) => (this.download = { resolve, reject }))
+    return this.getSetupStatus()
+  }
+
+  /** Sends a progress update to the window, as the main process does while downloading. */
+  sendSetupProgress(progress: DownloadProgress): void {
+    for (const listener of this.setupListeners) listener(progress)
+  }
+
+  /** Ends the download: every model is now installed. */
+  finishDownload(): void {
+    this.setup = {
+      ...this.setup,
+      models: this.setup.models.map((model) => ({ ...model, installed: true })),
+      ready: this.setup.whisperServer.installed
+    }
+    this.download?.resolve()
+  }
+
+  failDownload(error: unknown): void {
+    this.download?.reject(error)
+  }
+
+  onSetupProgress(listener: (progress: DownloadProgress) => void): () => void {
+    this.setupListeners.add(listener)
+    return () => this.setupListeners.delete(listener)
+  }
+}
+
+/** A model of the manifest, installed unless said otherwise. */
+export function aModel(overrides: Partial<ModelStatus> = {}): ModelStatus {
+  return {
+    file: 'model.bin',
+    url: 'https://example.com/model.bin',
+    bytes: 1_000_000,
+    sha256: '0'.repeat(64),
+    installed: true,
+    ...overrides
   }
 }
 

@@ -2,7 +2,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
-type Page = 'history' | 'settings' | 'live'
+type Page = 'history' | 'settings' | 'live' | 'setup'
 
 const openWindows = new Map<Page, BrowserWindow>()
 
@@ -115,6 +115,17 @@ export function closeAllWindows(): void {
 export function openSettingsWindow(): BrowserWindow {
   return openWindow('settings', {
     title: 'Settings',
+    width: 560,
+    height: 640,
+    minWidth: 480,
+    minHeight: 480
+  })
+}
+
+/** The first-run window: installs whisper.cpp's instructions and downloads the models. */
+export function openSetupWindow(): BrowserWindow {
+  return openWindow('setup', {
+    title: 'Set up Meeting Copilot',
     width: 560,
     height: 640,
     minWidth: 480,

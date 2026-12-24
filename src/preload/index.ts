@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EngineEvent } from '../engine/types'
+import type { DownloadProgress } from '../setup/types'
 import { IpcChannel, type MeetingCopilotApi } from '../shared/ipc'
 
 const api: MeetingCopilotApi = {
@@ -34,6 +35,14 @@ const api: MeetingCopilotApi = {
   stopMeeting: (meetingId) => ipcRenderer.invoke(IpcChannel.stopMeeting, meetingId),
   getProvisionalTranscript: (meetingId) =>
     ipcRenderer.invoke(IpcChannel.getProvisionalTranscript, meetingId),
+  getSetupStatus: () => ipcRenderer.invoke(IpcChannel.getSetupStatus),
+  downloadModels: () => ipcRenderer.invoke(IpcChannel.downloadModels),
+  onSetupProgress(listener) {
+    const forward = (_event: IpcRendererEvent, progress: DownloadProgress): void =>
+      listener(progress)
+    ipcRenderer.on(IpcChannel.setupProgress, forward)
+    return () => ipcRenderer.off(IpcChannel.setupProgress, forward)
+  },
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

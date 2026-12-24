@@ -9,7 +9,13 @@ import { startDiarizationUtilityProcess } from './diarization-process'
 import { registerIpc } from './ipc'
 import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
-import { isAppWindowOpen, openHistoryWindow, showProvisionalTranscriptWindow } from './windows'
+import { registerSetupIpc, setupStatus } from './setup'
+import {
+  isAppWindowOpen,
+  openHistoryWindow,
+  openSetupWindow,
+  showProvisionalTranscriptWindow
+} from './windows'
 
 // Running from source, read optional overrides from .env (see .env.example).
 if (!app.isPackaged && existsSync('.env')) process.loadEnvFile('.env')
@@ -50,8 +56,17 @@ function startEngine(): MeetingEngine {
 
 // One copy of the app per data folder: on start the engine takes Meetings left in a working
 // stage for interrupted ones, which would be wrong while another copy is still working on them.
+/**
+ * Opening the app (launch, Finder, Spotlight) shows the first-run window while whisper-server or
+ * a model is missing, and the history window otherwise.
+ */
+function openMainWindow(): void {
+  if (!setupStatus(modelsDir).ready) openSetupWindow()
+  else openHistoryWindow()
+}
+
 if (!app.requestSingleInstanceLock()) app.quit()
-else app.on('second-instance', () => openHistoryWindow())
+else app.on('second-instance', () => openMainWindow())
 
 // Idle, the app lives in the menu bar only (see windows.ts for when the dock icon shows).
 app.dock?.hide()
@@ -62,7 +77,9 @@ void app.whenReady().then(() => {
   const menuBar = startMenuBar(engine)
   recorder = menuBar.recorder
   registerIpc(engine, recorder, menuBar.shortcut)
-  if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
+  registerSetupIpc(modelsDir)
+  if (!setupStatus(modelsDir).ready) openSetupWindow()
+  else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.
   engine.subscribe((event) => {
     if (event.type === 'meeting-stage-changed' && event.stage === 'recording') {
@@ -71,9 +88,9 @@ void app.whenReady().then(() => {
   })
 
   // macOS: opening the app again (Finder, Spotlight) with no window open shows the history
-  // window, even while the floating Provisional Transcript window is up.
+  // (or first-run) window, even while the floating Provisional Transcript window is up.
   app.on('activate', () => {
-    if (!isAppWindowOpen()) openHistoryWindow()
+    if (!isAppWindowOpen()) openMainWindow()
   })
 })
 

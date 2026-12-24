@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import type { DownloadProgress, SetupStatus } from '../../setup/types'
+import { errorText } from './format'
+
+/** Megabytes as `npm run setup:models` prints them: 574_041_195 → "547 MB". */
+const megabytes = (bytes: number): string => `${Math.round(bytes / 1024 / 1024)}`
+
+/**
+ * The first-run window, opened at launch while whisper-server or a model is missing: how to
+ * install whisper.cpp with Homebrew, and a button that downloads the missing models (each checked
+ * against its checksum) with progress. Recording and importing work once both are in place.
+ */
+export function SetupWindow(): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [status, setStatus] = useState<SetupStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<DownloadProgress | null>(null)
+  const [downloading, setDownloading] = useState(false)
+
+  useEffect(() => {
+    api.getSetupStatus().then(setStatus, (failure: unknown) => setError(errorText(failure)))
+    return api.onSetupProgress(setProgress)
+  }, [api])
+
+  async function checkAgain(): Promise<void> {
+    setError(null)
+    try {
+      setStatus(await api.getSetupStatus())
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  async function download(): Promise<void> {
+    setError(null)
+    setProgress(null)
+    setDownloading(true)
+    try {
+      setStatus(await api.downloadModels())
+    } catch (failure) {
+      setError(errorText(failure))
+    } finally {
+      setDownloading(false)
+      setProgress(null)
+    }
+  }
+
+  const missingBytes = (status?.models ?? [])
+    .filter((model) => !model.installed)
+    .reduce((sum, model) => sum + model.bytes, 0)
+
+  return (
+    <main className="settings setup">
+      <h1>Set up Meeting Copilot</h1>
+      <p className="hint">
+        Meeting Copilot transcribes on your Mac, so before the first Meeting it needs whisper.cpp
+        and a few models. Nothing here sends audio anywhere.
+      </p>
+
+      {status && (
+        <>
+          <section className="permissions" aria-labelledby="whisper-heading">
+            <h2 id="whisper-heading">whisper.cpp</h2>
+            {status.whisperServer.installed ? (
+              <p>
+                <span className="setup-ok">Installed</span> at{' '}
+                <code>{status.whisperServer.path}</code>
+              </p>
+            ) : (
+              <>
+                <p>
+                  Not found. Install it with{' '}
+                  <a href="https://brew.sh" target="_blank" rel="noreferrer">
+                    Homebrew
+                  </a>
+                  , in Terminal:
+                </p>
+                <pre className="setup-command">brew install whisper.cpp</pre>
+                <button type="button" onClick={() => void checkAgain()}>
+                  Check again
+                </button>
+              </>
+            )}
+          </section>
+
+          <section className="permissions" aria-labelledby="models-heading">
+            <h2 id="models-heading">Models</h2>
+            <p className="hint">
+              Whisper for transcription, Silero for detecting speech, and two models for Speaker
+              separation, downloaded from Hugging Face and GitHub into the app's data folder.
+            </p>
+            <ul aria-label="Models">
+              {status.models.map((model) => (
+                <li key={model.file} className="setup-model">
+                  <code>{model.file}</code>
+                  <span className="hint">{megabytes(model.bytes)} MB</span>
+                  <span className={model.installed ? 'setup-ok' : 'setup-missing'}>
+                    {model.installed ? 'Installed' : 'Missing'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {missingBytes > 0 && (
+              <button type="button" disabled={downloading} onClick={() => void download()}>
+                Download models ({megabytes(missingBytes)} MB)
+              </button>
+            )}
+            {downloading && progress && (
+              <>
+                <progress
+                  aria-label="Download progress"
+                  value={progress.received}
+                  max={progress.total}
+                />
+                <p className="hint">
+                  Downloading {progress.file} ({progress.fileIndex + 1} of {progress.fileCount}):{' '}
+                  {megabytes(progress.received)} of {megabytes(progress.total)} MB
+                </p>
+              </>
+            )}
+          </section>
+        </>
+      )}
+
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      {status?.ready && (
+        <section className="setup-done">
+          <p>
+            All set. Meeting Copilot lives in the menu bar: start a Meeting from its icon or with
+            the shortcut, or import an audio file from Open History. macOS asks for the Microphone
+            and System Audio Recording the first time a Meeting starts.
+          </p>
+          <button type="button" className="primary" onClick={() => window.close()}>
+            Done
+          </button>
+        </section>
+      )}
+    </main>
+  )
+}

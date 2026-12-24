@@ -7,6 +7,7 @@
     "src/preload/*.d.ts",
     "src/engine/types.ts",
     "src/shared/ipc.ts",
+    "src/setup/types.ts",
     "tests/renderer/**/*"
   ],
   "compilerOptions": {

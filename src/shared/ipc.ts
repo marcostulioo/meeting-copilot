@@ -12,6 +12,7 @@ import type {
   Settings,
   SettingsState
 } from '../engine/types'
+import type { DownloadProgress, SetupStatus } from '../setup/types'
 
 /**
  * Where, in System Settings › Privacy & Security, the User allows Meeting Copilot to record each
@@ -51,6 +52,9 @@ export const IpcChannel = {
   changeShortcut: 'settings:change-shortcut',
   pauseShortcut: 'settings:pause-shortcut',
   resumeShortcut: 'settings:resume-shortcut',
+  getSetupStatus: 'setup:get-status',
+  downloadModels: 'setup:download-models',
+  setupProgress: 'setup:progress',
   engineEvent: 'engine:event'
 } as const
 
@@ -139,6 +143,16 @@ export interface MeetingCopilotApi {
   stopMeeting(meetingId: string): Promise<void>
   /** The Provisional Transcript of the Meeting being recorded, so far. */
   getProvisionalTranscript(meetingId: string): Promise<Segment[]>
+  /** Whether whisper-server and the models the app needs are installed (the first-run window). */
+  getSetupStatus(): Promise<SetupStatus>
+  /**
+   * Downloads the missing models, each checked against its checksum, and resolves with the new
+   * status; rejects with a reason the User can read. Progress arrives through
+   * `onSetupProgress`. Closing the window cancels the download.
+   */
+  downloadModels(): Promise<SetupStatus>
+  /** Returns a function that unsubscribes. */
+  onSetupProgress(listener: (progress: DownloadProgress) => void): () => void
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

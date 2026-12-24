@@ -664,6 +664,71 @@ h3 {
   margin: 0;
 }
 
+/* First-run window (reuses the Settings layout) */
+
+.setup code,
+.setup-command {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+}
+
+.setup-command {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  user-select: all;
+}
+
+.setup .permissions p {
+  margin: 0;
+}
+
+.setup .permissions > button {
+  justify-self: start;
+}
+
+.setup .permissions li.setup-model {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.setup-model code {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.setup-ok {
+  color: #1a7f37;
+  font-weight: 600;
+}
+
+.setup-missing {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.setup progress {
+  width: 100%;
+}
+
+.setup-done {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.setup-done p {
+  margin: 0;
+}
+
+.settings button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .shortcut-row {
   display: flex;
   align-items: center;

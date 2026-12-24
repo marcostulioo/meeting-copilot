@@ -5,11 +5,13 @@ import { createRoot } from 'react-dom/client'
 import { HistoryWindow } from './HistoryWindow'
 import { ProvisionalTranscriptWindow } from './ProvisionalTranscriptWindow'
 import { SettingsWindow } from './SettingsWindow'
+import { SetupWindow } from './SetupWindow'
 
 // Every window loads this page; the main process names the one to show in the URL hash.
 const pages: Record<string, () => React.JSX.Element> = {
   '#settings': SettingsWindow,
-  '#live': ProvisionalTranscriptWindow
+  '#live': ProvisionalTranscriptWindow,
+  '#setup': SetupWindow
 }
 const Page = pages[window.location.hash] ?? HistoryWindow
 

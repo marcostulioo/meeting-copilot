@@ -16,4 +16,5 @@ export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 // Which known Whisper models are downloaded, e.g. for a first-run check.
 export { downloadCommand, listTranscriptionModels } from './transcription-models'
+export { defaultWhisperServerPath } from './whisper-server-path'
 export type * from './types'
