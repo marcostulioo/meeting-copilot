@@ -1,9 +1,7 @@
 import { app, globalShortcut, Notification, systemPreferences } from 'electron'
-import { readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
 import type { MeetingEngine } from '../engine'
 import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
-import { DEV_COMMAND_FILE, parseDevCommand, type DevCommand } from '../recorder/dev-command'
+import { takeDevCommand, type DevCommand } from '../recorder/dev-command'
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { needsPermission } from '../recorder/warnings'
@@ -101,15 +99,7 @@ export function startMenuBar(engine: MeetingEngine): {
       else engine.importFile(command.path).catch((error) => console.warn(`[menu bar] ${error}`))
     }
     process.on('SIGUSR2', () => {
-      const file = join(app.getPath('userData'), DEV_COMMAND_FILE)
-      let contents: string | undefined
-      try {
-        contents = readFileSync(file, 'utf8')
-        rmSync(file, { force: true })
-      } catch {
-        contents = undefined
-      }
-      const command = parseDevCommand(contents)
+      const { command, contents } = takeDevCommand(app.getPath('userData'))
       console.info(
         `[menu bar] SIGUSR2: ${command?.type ?? `unknown command "${contents?.trim()}"`}`
       )
