@@ -33,8 +33,8 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 
 /**
  * The Settings window: how to allow recording, summary provider and model, OpenRouter API key,
- * summary language, transcription model, Vocabulary, audio retention, global shortcut and
- * auto-export.
+ * summary language, transcription model, Vocabulary, audio retention, echo removal, global
+ * shortcut and auto-export.
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -215,6 +215,19 @@ function SummarySettings({
         <p className="hint">
           What happens to a recorded Meeting&apos;s audio once its Final Transcript is done. It
           never leaves this Mac. Choosing a shorter time deletes audio already kept longer.
+        </p>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={draft.removeEcho}
+            onChange={(event) => change({ removeEcho: event.target.checked })}
+          />
+          Remove the call’s echo from what I say
+        </label>
+        <p className="hint">
+          With the call on speakers instead of headphones, the microphone picks up the others and
+          their words would show up again as &quot;Me&quot;. Turn this off if what you say goes
+          missing from your transcripts.
         </p>
       </fieldset>
 
