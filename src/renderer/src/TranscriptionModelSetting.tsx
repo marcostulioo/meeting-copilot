@@ -42,7 +42,7 @@ export function TranscriptionModelSetting({
                   {model.default && ' (default)'}
                 </strong>{' '}
                 · {model.sizeMb} MB download · ~{model.memoryMb} MB of memory · {speed(model)} ·{' '}
-                {model.werPercent}% WER
+                {model.werPercent.toFixed(1)}% WER
               </span>
             </label>
             {!model.installed && (
