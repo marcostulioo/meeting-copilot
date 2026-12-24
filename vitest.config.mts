@@ -34,6 +34,14 @@ export default defineConfig(({ mode }) => {
         },
         {
           test: {
+            // The first-run setup: which models are installed, and downloading them (local HTTP server).
+            name: 'setup',
+            include: ['tests/setup/**/*.test.ts'],
+            environment: 'node'
+          }
+        },
+        {
+          test: {
             // Unit tests of the eval harness's scoring logic (WER, normalization, ground truth).
             // The evals themselves run on demand with vitest.evals.config.mts.
             name: 'evals',
@@ -87,6 +95,7 @@ export default defineConfig(({ mode }) => {
         thresholds: {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/recorder/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'src/setup/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },
           'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'benchmarks/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }

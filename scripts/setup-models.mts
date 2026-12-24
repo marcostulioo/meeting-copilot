@@ -12,23 +12,22 @@
 //                                            known ones are listed in src/shared/models.json
 //   npm run setup:models -- --dir <folder>      download somewhere else
 //
-// Files that already exist are skipped. Each download goes to a unique `.part`
-// file and is renamed only when complete, so an interrupted run (or another
-// process downloading into the same folder) never leaves a truncated model.
-import { createWriteStream, existsSync } from 'node:fs'
-import { mkdir, rename, rm, stat } from 'node:fs/promises'
+// Files already there with the right size are skipped. Each download is checked against the
+// size and SHA-256 in src/shared/models.json and renamed into place only when both match (see
+// src/setup/model-files.ts, which the packaged app's first run uses too), so an interrupted,
+// truncated or tampered download never leaves a model behind.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import models from '../src/shared/models.json' with { type: 'json' }
+import { downloadModel, type ModelFile } from '../src/setup/model-files.ts'
 
-interface ModelFile {
-  file: string
-  url: string
-}
-
-const defaultModelsDir = join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
+const defaultModelsDir = join(
+  homedir(),
+  'Library',
+  'Application Support',
+  'Meeting Copilot',
+  'models'
+)
 
 function parseArgs(argv: string[]): {
   dir: string
@@ -60,53 +59,27 @@ function formatMb(bytes: number): string {
 }
 
 async function download(model: ModelFile, dir: string): Promise<void> {
-  const target = join(dir, model.file)
-  if (existsSync(target)) {
-    console.log(`✓ ${model.file} already present, skipping`)
-    return
-  }
-
-  const part = `${target}.${process.pid}.part`
-  const response = await fetch(model.url)
-  if (!response.ok || !response.body) {
-    throw new Error(`Download of ${model.file} failed: HTTP ${response.status}`)
-  }
-  const total = Number(response.headers.get('content-length') ?? 0)
-  console.log(`↓ ${model.file} (${total ? formatMb(total) : 'unknown size'})`)
-
-  let received = 0
+  let started = false
   let lastReport = 0
-  const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
-  body.on('data', (chunk: Buffer) => {
-    received += chunk.length
-    if (total && received - lastReport > total / 20) {
-      lastReport = received
-      process.stdout.write(`  ${Math.round((received / total) * 100)}%\r`)
+  const result = await downloadModel(model, dir, {
+    onProgress: (received) => {
+      if (!started) console.log(`↓ ${model.file} (${formatMb(model.bytes)})`)
+      started = true
+      if (received - lastReport > model.bytes / 20) {
+        lastReport = received
+        process.stdout.write(`  ${Math.round((received / model.bytes) * 100)}%\r`)
+      }
     }
   })
-
-  try {
-    await pipeline(body, createWriteStream(part))
-    const { size } = await stat(part)
-    if (total && size !== total) {
-      throw new Error(`Download of ${model.file} is incomplete (${size} of ${total} bytes)`)
-    }
-    if (existsSync(target)) {
-      // Someone else finished the same file while we were downloading.
-      await rm(part)
-    } else {
-      await rename(part, target)
-    }
-    console.log(`✓ ${model.file} saved`)
-  } catch (error) {
-    await rm(part, { force: true })
-    throw error
-  }
+  console.log(
+    result === 'present'
+      ? `✓ ${model.file} already present, skipping`
+      : `✓ ${model.file} saved (checksum verified)`
+  )
 }
 
 async function main(): Promise<void> {
   const { dir, withAppModel, withTestModel, extraWhisper } = parseArgs(process.argv.slice(2))
-  await mkdir(dir, { recursive: true })
   console.log(`Models folder: ${dir}`)
 
   const wanted: ModelFile[] = [models.vad, models.speakerSegmentation, models.speakerEmbedding]

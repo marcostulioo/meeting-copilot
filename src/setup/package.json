@@ -1,0 +1,4 @@
+{
+  "//": "ES modules, so scripts/setup-models.mts can import model-files.ts straight in Node",
+  "type": "module"
+}
