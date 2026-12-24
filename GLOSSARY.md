@@ -68,6 +68,10 @@ _Avoid_: engine, ASR, speech model
 Producing a recorded Meeting's Final Transcript again from its kept audio, with the current Transcription model, Vocabulary and Speaker separation. Speaker names follow their voices; the Summary stays, marked stale, until the User regenerates it. Only possible while the Meeting's audio is kept.
 _Avoid_: reprocessing, redo
 
+**Echo**:
+The other participants' speech picked up by the microphone when the call plays on speakers instead of headphones. Transcribed, it repeats their words as "Me"; "Me" Segments that say what an "Others" Segment says at the same time are dropped as echo, unless the User turns that off in Settings.
+_Avoid_: feedback, bleed, crosstalk
+
 ### Summary
 
 **Summary**:
