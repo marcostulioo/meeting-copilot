@@ -1,0 +1,79 @@
+# User guide
+
+How Meeting Copilot behaves, screen by screen. The [README](../README.md) has the overview; the vocabulary (Meeting, Segment, Channel, Speaker…) is defined in [`GLOSSARY.md`](../GLOSSARY.md).
+
+## Recording from the menu bar
+
+Meeting Copilot lives in the menu bar: idle, it is just an icon (a record button) with no window and no dock icon. **Start Meeting** in its menu, or **⌥⌘R** (or the shortcut you chose in Settings) from any app, starts recording: the icon turns into a red dot with the elapsed time next to it, and **Stop Meeting** (or ⌥⌘R again) ends the Meeting, which then moves through _Transcribing_, _Separating Speakers_ and _Summarizing_ to _Ready_ in the history window (**Open History**). If something keeps the capture from working, the menu lists it under _Recording_, the title gets a ⚠ and a notification says what to do: a missing Microphone or System Audio Recording permission (with where to allow it; clicking the warning or its notification opens Settings, which links to the right System Settings pane), a permission prompt still waiting for an answer, a microphone that stopped (unplugged), a silent microphone, or no audio from either Channel. A silent system audio is listed too, without the ⚠ or a notification, since it is normal while nobody else talks. **Quit** while recording keeps the audio saved so far, and the next launch offers to finish that Meeting.
+
+## The Provisional Transcript window
+
+When a live Meeting starts, a small **Provisional Transcript** window opens and floats above other apps (full-screen ones included) without taking focus from the call. It shows the Provisional Transcript a few seconds behind the conversation, each Segment labeled **Me** (your microphone) or **Others** (the system audio) with its time, and keeps the latest one in view unless you scroll up to reread. Drag it by its header; its **Stop Meeting** button stops the recording just like the menu bar does, and the window closes once the Meeting stops, however it was stopped. Below the transcript, a **User Notes** field takes whatever you want to flag ("ask about the support schedule", how a client's name is spelled); it saves itself as you type (when you pause, and before the window closes or the Meeting stops), so a crash loses at most the last second of typing and an interrupted Meeting keeps its notes. Closing it doesn't stop the Meeting, and **Show Provisional Transcript** in the menu bar's menu brings it back. It doesn't add a dock icon. After stop, the Final Transcript (a second, full pass over each Channel) replaces the provisional text in the history window; the provisional text is never searched, exported or summarized.
+
+## Importing an audio file
+
+Open the history window, click **Import audio…** and pick a file. Its Meeting moves from _Transcribing_ to _Separating Speakers_ to _Summarizing_ to _Ready_ and shows the Final Transcript as timestamped Segments, each with its Speaker when the voice could be told apart.
+
+## Speakers
+
+The **Speakers** list above the transcript shows the voices found, in order of appearance. **Rename** one (e.g. "Speaker 2" → "Ana") and the transcript (and so the export) uses the name right away; if the Meeting already has a Summary, a **Regenerate Summary** button appears so Action Item owners use the names too. Giving two Speakers the same name merges them (useful when one person was split in two), and clearing a name gives back the label. In a recorded Meeting the list holds the other side of the call ("Speaker 1"… and "Others", which you can name too, e.g. the one person on a one-on-one call) but never "Me".
+
+## User Notes
+
+Every Meeting has a **User Notes** field above its transcript (while it records, the floating window holds the field), with what you typed in the floating window; complete or fix them there (they save themselves the same way). The Summary reads them as context, so what you flagged is reflected in it, but each item still points only to Segments of the transcript as evidence. Editing the notes of a summarized Meeting brings up the same **Regenerate Summary** button as a Speaker rename (one regeneration covers both).
+
+## Summary with evidence
+
+Once summarized, the Meeting gets a generated title (click **Edit title** to change it) and a Summary above the transcript. Each Decision, Action Item (with owner and due date when they were said) and Open Question shows when it was said; clicking it highlights its evidence Segments in the transcript and scrolls to them. If summarizing fails (no API key, no internet, an answer that doesn't validate), the Meeting is still ready with its Final Transcript and shows **Summary failed** with the reason and a **Generate Summary** button to retry.
+
+## Search and delete
+
+Type in the search box to find Meetings by title, by their User Notes or by what was said: accents and case don't matter and results show while you type, with the matched words highlighted. Clicking a result opens the Meeting scrolled to the matching Segment, highlighted, or to its User Notes for a hit in them. **Delete…** in a Meeting asks for confirmation, then removes the Meeting, its transcript, its search entries and any audio still on disk.
+
+## Interrupted Meetings
+
+If Meeting Copilot quits while a Meeting is being recorded or transcribed (a crash, a shutdown, the Mac running out of battery), the next launch shows a banner above the list: each interrupted Meeting with how much audio was saved, a **Finish** button that produces its Final Transcript, Summary and title from that audio, and **Discard…**, which asks first and then deletes the Meeting and its audio. A recorded Meeting whose Final Transcript failed keeps its audio and offers **Try again**.
+
+## Export and copy
+
+**Export…** saves the Meeting as a Markdown file (the name comes from its date and title, e.g. `2026-12-20 1530 Lançamento da versão nova.md`); **Copy Summary** and **Copy Final Transcript** put that part on the clipboard as Markdown, ready to paste into a chat or an email. In the Settings window, **Export each Meeting after its Summary** asks for a folder the first time and from then on writes every Meeting there as soon as its Summary is ready (and again when it is regenerated). If the folder is gone, the history window's sidebar says so and the Meeting is still ready.
+
+An exported Meeting looks like this (the User Notes section is left out when there are none):
+
+```markdown
+# Lançamento da versão nova
+
+- **Date:** 2026-12-20 15:30
+- **Duration:** 0:08
+- **Speakers:** Me, Speaker 1
+
+## Summary
+
+### Decisions
+
+- Lançar a versão nova na sexta (0:02)
+
+### Action Items
+
+- [ ] Preparar o release notes (owner: Ana, due: quinta) (0:04)
+
+### Open Questions
+
+- O suporte estará pronto? (0:06)
+
+## User Notes
+
+Ask about the support schedule.
+
+## Final Transcript
+
+**[0:00] Me:** Bom dia, vamos falar do lançamento.
+
+**[0:02] Speaker 1:** Decidimos lançar a versão nova na sexta.
+```
+
+## Settings
+
+**Settings…** opens the Settings window. At the top, **Recording permissions** says where macOS keeps the two permissions recording needs, each with a button that opens its System Settings pane (Privacy & Security › Microphone, and › Screen & System Audio Recording › _System Audio Recording Only_). Pick the summary provider: **OpenRouter** (default) with its model and your API key, or **Ollama (offline, on this Mac)** with its base URL (must be on localhost) and model. The key is encrypted with Electron's `safeStorage`, whose key lives in the macOS Keychain, and the window only shows whether one is saved, never the key itself. **Summary language** writes every Summary in the Meeting's main language (default) or in a fixed one, e.g. always Portuguese. Changes apply to the next Summary; each Summary says which provider and model produced it.
+
+Under **Transcription**, the **Vocabulary** takes one name or term per line (people, clients, products, jargon: "Thaynara", "Kowalczyk", "Zabbix"); every transcription from then on, imported or recorded, Provisional or Final, is nudged to spell them that way. Whisper's prompt has room for about 200 bytes of terms, so when the list is longer the window says which term is the first one left out; put the ones that matter most first. **Audio after the transcript** decides what happens to a recorded Meeting's audio once its Final Transcript is done: **Delete right away** (default), **Keep for 7 days**, **Keep for 30 days** or **Keep until I delete the Meeting**, e.g. to transcribe it again or build evaluation data. A Meeting whose audio is kept says _Audio kept on this Mac_; choosing a shorter time deletes audio already kept longer (the Meetings stay, with their transcript and Summary). Under **Global shortcut**, **Change shortcut** listens for the next key pressed with Command, Control or Option; if another app (or macOS) already uses it, the window says so and the old shortcut stays.
