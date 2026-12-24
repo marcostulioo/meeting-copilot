@@ -9,7 +9,7 @@ export interface ProcessSample {
   pid: number
   role: ProcessRole
   rssBytes: number
-  /** phys_footprint; null when `footprint` could not read the process. */
+  /** phys_footprint; null when `footprint` could not read the process (e.g. it just exited). */
   footprintBytes: number | null
 }
 
@@ -62,14 +62,20 @@ const stat = (values: number[]): Stat => ({
   steadyBytes: median(values)
 })
 
-/** Sums of the processes `keep` selects, one per sample. */
+/**
+ * Sums of the processes `keep` selects, one per sample. A sample where `footprint` could not
+ * read one of them (it exited in between) is left out of the footprint stats rather than
+ * counted short.
+ */
 function usage(samples: Sample[], keep: (process: ProcessSample) => boolean): Usage {
   const footprints: number[] = []
   const rss: number[] = []
   for (const sample of samples) {
     const kept = sample.processes.filter(keep)
-    footprints.push(kept.reduce((sum, process) => sum + (process.footprintBytes ?? 0), 0))
     rss.push(kept.reduce((sum, process) => sum + process.rssBytes, 0))
+    if (kept.every((process) => process.footprintBytes !== null)) {
+      footprints.push(kept.reduce((sum, process) => sum + (process.footprintBytes ?? 0), 0))
+    }
   }
   return { footprint: stat(footprints), rss: stat(rss) }
 }
@@ -111,10 +117,21 @@ export function summarizePhases(samples: Sample[]): PhaseSummary[] {
   )
 }
 
+/** The benchmark's phases, in the order they run. */
+export type BenchmarkPhase =
+  | 'startup'
+  | 'idle'
+  | 'history-open'
+  | 'history-closed'
+  | 'recording'
+  | 'processing'
+  | 'sidecar-idle-timeout'
+  | 'idle-after-meeting'
+
 /** A budget line: the app's total footprint over some phases must stay under a limit. */
 export interface BudgetRule {
   name: string
-  phases: string[]
+  phases: BenchmarkPhase[]
   /** `steady` for states the app sits in, `peak` for work that comes and goes. */
   measure: 'peak' | 'steady'
   limitBytes: number
@@ -151,7 +168,7 @@ export function checkBudget(summaries: PhaseSummary[], rules: BudgetRule[]): Bud
         ? summary.total.footprint.peakBytes
         : summary.total.footprint.steadyBytes
     for (const summary of summaries) {
-      if (!rule.phases.includes(summary.phase)) continue
+      if (!(rule.phases as string[]).includes(summary.phase)) continue
       if (!worst || value(summary) > value(worst)) worst = summary
     }
     if (!worst) return { ...rule, met: false }

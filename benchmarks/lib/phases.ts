@@ -57,24 +57,29 @@ export async function runPhases(phases: Phase[], options: PhaseRunOptions): Prom
     )
     const sampling = (async () => {
       do {
-        const atMs = now() - origin
+        const startedSampleAt = now()
         const processes = await options.sample()
-        run.samples.push({ phase: phase.name, atMs, processes })
+        run.samples.push({ phase: phase.name, atMs: startedSampleAt - origin, processes })
         if (done) break
-        await Promise.race([sleep(options.intervalMs), settled])
+        // The interval runs from the start of a sample, so slow samples don't stretch it.
+        const wait = Math.max(0, options.intervalMs - (now() - startedSampleAt))
+        await Promise.race([sleep(wait), settled])
       } while (!done)
     })()
 
+    let failure: unknown
     try {
       await Promise.all([work, sampling])
     } catch (error) {
+      failure = error
       await Promise.allSettled([work, sampling])
-      run.phases.push({ name: phase.name, startedAtMs, endedAtMs: now() - origin })
-      run.failedPhase = phase.name
-      run.error = `${phase.name}: ${error instanceof Error ? error.message : String(error)}`
-      return run
     }
     run.phases.push({ name: phase.name, startedAtMs, endedAtMs: now() - origin })
+    if (failure !== undefined) {
+      run.failedPhase = phase.name
+      run.error = `${phase.name}: ${failure instanceof Error ? failure.message : String(failure)}`
+      return run
+    }
   }
   return run
 }

@@ -16,18 +16,20 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { DEV_COMMAND_FILE } from '../../src/recorder/dev-command'
 import models from '../../src/shared/models.json'
 import {
   checkBudget,
   leftBehind,
   MEMORY_BUDGET,
   renderMemoryMarkdown,
+  type BenchmarkPhase,
   summarizePhases,
   type MemoryReport,
   type ProcessSample
 } from '../lib/memory-report'
 import { runPhases, type Phase } from '../lib/phases'
-import { appProcessTree, parseFootprint, parsePs, processRole } from '../lib/processes'
+import { appProcessTree, parseFootprint, parsePs, processRole, type PsRow } from '../lib/processes'
 
 const ROOT = process.cwd()
 const TMP = process.env.TMPDIR ?? '/tmp'
@@ -36,6 +38,8 @@ const STAGE = join(TMP, 'meeting-copilot-benchmark-app')
 const DATA_DIR = join(TMP, 'meeting-copilot-benchmark')
 const DB = join(DATA_DIR, 'meeting-copilot.sqlite')
 const LOG = join(STAGE, 'app.log')
+/** Matches the app's main process (and no helper) in pgrep/pkill. */
+const APP_PROCESS = `MacOS/Electron ${STAGE}`
 const RESULTS = join(ROOT, 'benchmarks/results')
 
 const SOURCE = process.env.BENCHMARK_SOURCE === 'import' ? 'import' : 'live'
@@ -48,22 +52,23 @@ const SIDECAR_TIMEOUT_MS = 4 * 60_000
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const run = (command: string, args: string[]): string =>
   execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+/** Like `run`, but a failing command gives whatever it printed (often a partial answer). */
 const tryRun = (command: string, args: string[]): string => {
   try {
     return run(command, args)
-  } catch {
-    return ''
+  } catch (error) {
+    return String((error as { stdout?: string }).stdout ?? '')
   }
 }
 
 const loadAverage = (): number[] =>
   tryRun('sysctl', ['-n', 'vm.loadavg']).replace(/[{}]/g, '').trim().split(/\s+/).map(Number)
 
+/** Every process on the machine, with its full command line. */
+const readPs = (): PsRow[] => parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args=']))
+
 function readProcesses(rootPid: number): ProcessSample[] {
-  const tree = appProcessTree(
-    parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args='])),
-    rootPid
-  )
+  const tree = appProcessTree(readPs(), rootPid)
   if (tree.length === 0) throw new Error('the app is no longer running')
   const pidArgs = tree.flatMap((row) => ['-p', String(row.pid)])
   const footprints = parseFootprint(
@@ -79,13 +84,13 @@ function readProcesses(rootPid: number): ProcessSample[] {
 
 /** whisper-server processes on the machine that are not the app's (another app, tests, evals). */
 function otherWhisperServers(appPids: Set<number> = new Set()): number {
-  return parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args='])).filter(
+  return readPs().filter(
     (row) => processRole(row.args) === 'whisper-server' && !appPids.has(row.pid)
   ).length
 }
 
-const query = (sql: string): string =>
-  existsSync(DB) ? tryRun('sqlite3', ['-readonly', DB, sql]).trim() : ''
+const query = (sql: string, options: string[] = []): string =>
+  existsSync(DB) ? tryRun('sqlite3', ['-readonly', ...options, DB, sql]).trim() : ''
 
 async function waitFor<T>(
   what: string,
@@ -102,9 +107,7 @@ async function waitFor<T>(
 }
 
 function appPid(): number | undefined {
-  const pid = tryRun('pgrep', ['-f', `MacOS/Electron ${STAGE}`])
-    .trim()
-    .split('\n')[0]
+  const pid = tryRun('pgrep', ['-f', APP_PROCESS]).trim().split('\n')[0]
   return pid ? Number(pid) : undefined
 }
 
@@ -137,9 +140,9 @@ test('memory benchmark', async () => {
   })
   // Quits the app (it stops whisper-server and closes the database first), then makes sure.
   const quit = async (): Promise<void> => {
-    tryRun('pkill', ['-f', `MacOS/Electron ${STAGE}`])
+    tryRun('pkill', ['-f', APP_PROCESS])
     await waitFor('the app to quit', 15_000, () => !appPid()).catch(() =>
-      tryRun('pkill', ['-KILL', '-f', `MacOS/Electron ${STAGE}`])
+      tryRun('pkill', ['-KILL', '-f', APP_PROCESS])
     )
   }
   let pid = 0
@@ -150,7 +153,7 @@ test('memory benchmark', async () => {
     })
 
     const signal = (command?: string): void => {
-      const file = join(DATA_DIR, 'dev-command')
+      const file = join(DATA_DIR, DEV_COMMAND_FILE)
       if (command) writeFileSync(file, command)
       else rmSync(file, { force: true })
       process.kill(pid, 'SIGUSR2')
@@ -161,7 +164,7 @@ test('memory benchmark', async () => {
     let captureBlocked = false
     const started = new Date().toISOString().slice(0, 19)
 
-    const descriptions: Record<string, string> = {
+    const descriptions: Record<BenchmarkPhase, string> = {
       startup: 'launch, until the app settles',
       idle: 'menu bar only',
       'history-open': 'history window open',
@@ -267,19 +270,19 @@ test('memory benchmark', async () => {
     })
     const appPids = new Set(result.samples.flatMap((s) => s.processes.map((p) => p.pid)))
     const summaries = summarizePhases(result.samples)
-    const byPhase = (name: string) => summaries.find((s) => s.phase === name)
-    const compare = (phase: string, comparedWith: string) => {
+    const byPhase = (name: BenchmarkPhase) => summaries.find((s) => s.phase === name)
+    const compare = (phase: BenchmarkPhase, comparedWith: BenchmarkPhase) => {
       const after = byPhase(phase)
       const before = byPhase(comparedWith)
       return after && before ? [{ phase, comparedWith, processes: leftBehind(before, after) }] : []
     }
-    const stage = meetingId ? query(`SELECT stage FROM meetings WHERE id = '${meetingId}'`) : ''
-    const failure = meetingId
-      ? query(`SELECT failure_reason FROM meetings WHERE id = '${meetingId}'`)
-      : ''
-    const summaryFailure = meetingId
-      ? query(`SELECT summary_failure_reason FROM meetings WHERE id = '${meetingId}'`)
-      : ''
+    // One row, fields separated by a unit separator so reasons may hold any punctuation.
+    const [stage = '', failure, summaryFailure] = meetingId
+      ? query(
+          `SELECT stage, COALESCE(failure_reason, ''), COALESCE(summary_failure_reason, '') FROM meetings WHERE id = '${meetingId}'`,
+          ['-separator', '\x1f']
+        ).split('\x1f')
+      : []
     const electron = JSON.parse(
       readFileSync(join(ROOT, 'node_modules/electron/package.json'), 'utf8')
     ) as { version: string }
@@ -308,7 +311,7 @@ test('memory benchmark', async () => {
       phases: result.phases.map((p) => ({
         ...p,
         description:
-          (descriptions[p.name] ?? '') +
+          (descriptions[p.name as BenchmarkPhase] ?? '') +
           (p.name === result.failedPhase ? ' (**stopped early**, see below)' : '') +
           (p.name === 'recording' && captureBlocked ? ' (**capture blocked**, see below)' : '')
       })),

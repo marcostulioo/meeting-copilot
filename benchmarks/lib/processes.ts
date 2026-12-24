@@ -1,20 +1,8 @@
 // Which processes belong to the app and how much memory each one holds, read from `ps` and
 // macOS's `footprint` tool. Parsing only: the benchmark command runs the tools.
 
-/** What a process does for the app, told apart by its command line. */
-export type ProcessRole =
-  | 'main'
-  | 'gpu'
-  | 'network'
-  | 'audio'
-  | 'renderer'
-  | 'utility'
-  | 'speaker-separation'
-  | 'whisper-server'
-  | 'other'
-
 /** Every role, in the order the report lists them. */
-export const PROCESS_ROLES: readonly ProcessRole[] = [
+export const PROCESS_ROLES = [
   'main',
   'gpu',
   'network',
@@ -24,7 +12,10 @@ export const PROCESS_ROLES: readonly ProcessRole[] = [
   'speaker-separation',
   'whisper-server',
   'other'
-]
+] as const
+
+/** What a process does for the app, told apart by its command line. */
+export type ProcessRole = (typeof PROCESS_ROLES)[number]
 
 /** The roles that run Electron itself; the others are the app's sidecars. */
 export const ELECTRON_ROLES: ReadonlySet<ProcessRole> = new Set([

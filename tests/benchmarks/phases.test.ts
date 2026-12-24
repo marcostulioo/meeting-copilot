@@ -157,4 +157,20 @@ describe('runPhases', () => {
     )
     expect(result.error).toBe('idle: afplay missing')
   })
+
+  it('keeps the interval from the start of each sample, however long a sample takes', async () => {
+    const time = virtualTime()
+    const result = await time.drive(
+      runPhases([{ name: 'idle', run: () => time.sleep(3_000) }], {
+        intervalMs: 1_000,
+        now: time.now,
+        sleep: time.sleep,
+        sample: async () => {
+          await time.sleep(400)
+          return [process(1)]
+        }
+      })
+    )
+    expect(result.samples.map((sample) => sample.atMs)).toEqual([0, 1_000, 2_000])
+  })
 })

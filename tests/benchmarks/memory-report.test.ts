@@ -72,12 +72,21 @@ describe('summarizePhase', () => {
     expect(summary.atEnd).toEqual({ renderer: 1 })
   })
 
-  it('counts a process footprint could not read as 0 footprint but keeps its RSS', () => {
-    const summary = summarizePhase('idle', [sample('idle', proc('gpu', null, 60))])
+  it('leaves a sample out of the footprint stats when a process could not be read, but keeps its RSS', () => {
+    const summary = summarizePhase('idle', [
+      sample('idle', proc('main', 40, 120), proc('gpu', 10, 60, 2)),
+      sample('idle', proc('main', 40, 120), proc('gpu', null, 60, 2))
+    ])
     expect(summary.total).toEqual({
-      footprint: { peakBytes: 0, steadyBytes: 0 },
-      rss: { peakBytes: 60 * MB, steadyBytes: 60 * MB }
+      footprint: { peakBytes: 50 * MB, steadyBytes: 50 * MB },
+      rss: { peakBytes: 180 * MB, steadyBytes: 180 * MB }
     })
+    expect(summary.roles.find((role) => role.role === 'main')?.footprint.steadyBytes).toBe(40 * MB)
+  })
+
+  it('has no footprint at all when no sample could be read', () => {
+    const summary = summarizePhase('idle', [sample('idle', proc('gpu', null, 60))])
+    expect(summary.total.footprint).toEqual({ peakBytes: 0, steadyBytes: 0 })
   })
 
   it('has nothing to report for a phase without samples', () => {
