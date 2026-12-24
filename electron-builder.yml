@@ -1,0 +1,63 @@
+# Packages the built app (out/) as "Meeting Copilot.app" and a .dmg for Apple Silicon:
+# `npm run package`, output in dist/. See README › Install and docs/decisions.md.
+appId: io.github.marcostulioo.meetingcopilot
+productName: Meeting Copilot
+copyright: Copyright © 2026 Marcos Tulio
+
+directories:
+  output: dist
+  buildResources: build
+
+# Only what runs: the electron-vite build, the tray icons and package.json. The production
+# dependencies (sherpa-onnx-node and its prebuilt darwin-arm64 addon) are added by
+# electron-builder itself.
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.map'
+
+# The Speaker separation addon is a .node file next to the two dylibs it links with @rpath:
+# native code can't load from inside app.asar, so the whole package goes to app.asar.unpacked.
+asarUnpack:
+  - node_modules/sherpa-onnx-darwin-arm64/**
+
+# The addon ships prebuilt for Node and Electron alike (N-API): nothing to rebuild.
+npmRebuild: false
+
+# Electron ships ~55 UI locales; the app is in English, its Meetings often in Portuguese.
+electronLanguages:
+  - en
+  - pt_BR
+
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.productivity
+  minimumSystemVersion: '14.2'
+  # Ad-hoc signature: no Apple Developer ID (signed, notarized distribution is out of scope).
+  # macOS still gives the app its own identity for privacy permissions, by bundle id.
+  identity: '-'
+  # Hardened runtime matters for notarization only; off, the ad-hoc app needs no entitlements
+  # to use the microphone or load Electron's frameworks.
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    # Idle, the app lives in the menu bar: no dock icon at launch (windows.ts shows it while
+    # the history, Settings or first-run window is open).
+    LSUIElement: true
+    NSMicrophoneUsageDescription: Meeting Copilot records your microphone during a Meeting to transcribe what you say. Audio stays on this Mac.
+    NSAudioCaptureUsageDescription: Meeting Copilot records your Mac's audio during a Meeting to transcribe the other participants. Audio stays on this Mac.
+    # Electron's defaults ask for these; the app never uses them.
+    NSCameraUsageDescription: null
+    NSBluetoothAlwaysUsageDescription: null
+    NSBluetoothPeripheralUsageDescription: null
+
+# Signs again with a stable local certificate when there is one (see the script), so the
+# recording permissions survive updates. Runs before the .dmg is built.
+afterSign: scripts/after-sign.cjs
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  title: ${productName}
