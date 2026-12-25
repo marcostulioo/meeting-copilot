@@ -1,4 +1,5 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { join } from 'node:path'
 import {
   IMPORTABLE_EXTENSIONS,
   type Channel,
@@ -11,6 +12,7 @@ import {
 import type { Recorder } from '../recorder/recorder'
 import type { GlobalShortcut } from '../recorder/global-shortcut'
 import { privacySettingsUrl } from '../recorder/warnings'
+import { assistantConfig } from '../mcp/config'
 import { IpcChannel, type ImportResult } from '../shared/ipc'
 import { openSettingsWindow } from './windows'
 
@@ -53,6 +55,16 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })
+  // The MCP server is built next to this file (see electron.vite.config.ts); the assistant
+  // starts it with this executable, so nothing runs in the app for it.
+  const assistantSnippet = (): string =>
+    assistantConfig({
+      executablePath: app.getPath('exe'),
+      serverPath: join(__dirname, 'mcp-server.js'),
+      dataDir: process.env.MEETING_COPILOT_DATA_DIR || undefined
+    })
+  ipcMain.handle(IpcChannel.getAssistantConfig, () => assistantSnippet())
+  ipcMain.handle(IpcChannel.copyAssistantConfig, () => clipboard.writeText(assistantSnippet()))
   ipcMain.handle(IpcChannel.openPrivacySettings, (_event, channel: Channel) =>
     shell.openExternal(privacySettingsUrl(channel))
   )

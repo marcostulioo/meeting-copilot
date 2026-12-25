@@ -633,6 +633,7 @@ h3 {
 }
 
 .permissions,
+.assistant,
 .setup-section {
   display: grid;
   gap: 10px;
@@ -643,6 +644,7 @@ h3 {
 }
 
 .permissions h2,
+.assistant h2,
 .setup-section h2 {
   font-size: 14px;
   margin: 0;
@@ -665,6 +667,28 @@ h3 {
 
 .permissions li p {
   margin: 0;
+}
+
+.assistant {
+  margin-top: 16px;
+  justify-items: start;
+}
+
+.assistant p {
+  margin: 0;
+}
+
+.assistant .config {
+  justify-self: stretch;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  user-select: text;
 }
 
 /* First-run window (reuses the Settings layout) */

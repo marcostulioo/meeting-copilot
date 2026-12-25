@@ -46,6 +46,8 @@ export const IpcChannel = {
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
   openSettings: 'settings:open-window',
   openPrivacySettings: 'settings:open-privacy-settings',
+  getAssistantConfig: 'settings:get-assistant-config',
+  copyAssistantConfig: 'settings:copy-assistant-config',
   renameSpeaker: 'meetings:rename-speaker',
   setUserNotes: 'meetings:set-user-notes',
   stopMeeting: 'meetings:stop',
@@ -124,6 +126,13 @@ export interface MeetingCopilotApi {
   openSettings(): Promise<void>
   /** Opens the System Settings pane where the User allows recording `channel` (PRIVACY_PANE). */
   openPrivacySettings(channel: Channel): Promise<void>
+  /**
+   * The JSON to paste into an assistant's MCP configuration (e.g. Claude Desktop's) so it can
+   * start the app's read-only MCP server.
+   */
+  getAssistantConfig(): Promise<string>
+  /** Puts that JSON on the clipboard. */
+  copyAssistantConfig(): Promise<void>
   /** The global shortcut that starts and stops a Meeting, and whether it works. */
   getShortcut(): Promise<ShortcutStatus>
   /**

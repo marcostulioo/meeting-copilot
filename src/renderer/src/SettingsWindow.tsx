@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
+import { AssistantSetting } from './AssistantSetting'
 import { AutoExportSetting } from './AutoExportSetting'
 import { RecordingPermissions } from './RecordingPermissions'
 import { ShortcutSetting } from './ShortcutSetting'
@@ -34,7 +35,7 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 /**
  * The Settings window: how to allow recording, summary provider and model, OpenRouter API key,
  * summary language, transcription model, Vocabulary, audio retention, echo removal, global
- * shortcut and auto-export.
+ * shortcut, auto-export and how to let an assistant read the Meetings (MCP).
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -51,6 +52,7 @@ export function SettingsWindow(): React.JSX.Element {
       <RecordingPermissions />
       {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
       {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
+      <AssistantSetting />
     </main>
   )
 }

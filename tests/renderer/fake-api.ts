@@ -452,6 +452,45 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   }
 
   /** The System Settings panes the User asked to open, in order. */
+  /** The assistant configuration the main process builds. */
+  readonly assistantConfig = JSON.stringify(
+    {
+      mcpServers: {
+        'meeting-copilot': {
+          command: '/Applications/Meeting Copilot.app/Contents/MacOS/Meeting Copilot',
+          args: [
+            '/Applications/Meeting Copilot.app/Contents/Resources/app.asar/out/main/mcp-server.js'
+          ],
+          env: { ELECTRON_RUN_AS_NODE: '1' }
+        }
+      }
+    },
+    null,
+    2
+  )
+  /** How many times the User copied it. */
+  assistantConfigCopies = 0
+  private assistantConfigFailure: unknown
+  private copyAssistantConfigFailure: unknown
+
+  assistantConfigWillThrow(error: unknown): void {
+    this.assistantConfigFailure = error
+  }
+
+  copyAssistantConfigWillThrow(error: unknown): void {
+    this.copyAssistantConfigFailure = error
+  }
+
+  async getAssistantConfig(): Promise<string> {
+    if (this.assistantConfigFailure !== undefined) throw this.assistantConfigFailure
+    return this.assistantConfig
+  }
+
+  async copyAssistantConfig(): Promise<void> {
+    if (this.copyAssistantConfigFailure !== undefined) throw this.copyAssistantConfigFailure
+    this.assistantConfigCopies++
+  }
+
   readonly privacySettingsOpened: Channel[] = []
   private privacySettingsFailure: unknown
 
