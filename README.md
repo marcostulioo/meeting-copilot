@@ -34,15 +34,61 @@ The Meetings in these images are the project's **synthetic eval meetings** (scri
 
 <p align="center"><img src="docs/images/provisional-transcript.gif" width="380" alt="The floating Provisional Transcript window filling in as the call goes, then User Notes being typed"></p>
 
-**A Meeting once it is ready.** It has a generated title, a Summary with owners, due dates and timestamps, Speakers renamed from "Speaker 1, 2, 3", your User Notes, and **Export…** / **Copy** buttons that produce Markdown (ready for Obsidian).
+**A Meeting once it is ready.** It has a generated title, a Summary with owners, due dates and timestamps, Speakers renamed from "Speaker 1, 2, 3", your User Notes, and **Export…** / **Copy as context** buttons that produce Markdown made to paste into an assistant like Claude (and still fine in Obsidian).
 
 ![History window: a ready Meeting with its Summary, renamed Speakers and User Notes](docs/images/history-summary.png)
+
+**Copy as context.** One Meeting, or several picked in the history (ticked, by date range or all), goes to the clipboard as one Markdown document for an assistant, within a token budget (150,000 by default). Front matter first, then the Summary with evidence timestamps that also appear in the transcript, your labeled User Notes and a compact Final Transcript with one line per Speaker turn. When it doesn't fit, transcripts are left out first, then User Notes, then Summaries, oldest Meetings first, and the document says what was cut. The exported file and auto-export use the same format:
+
+```markdown
+---
+title: "Lançamento da versão nova"
+date: 2026-12-20T15:30
+duration: "12:34"
+speakers: ["Me", "Ana"]
+source: live
+language: portuguese
+id: "6f1c2a"
+---
+
+# Lançamento da versão nova
+
+_"Me" is the User, who recorded the Meeting._
+
+## Summary
+
+### Decisions
+
+- Lançar a versão nova na sexta [0:05]
+
+### Action Items
+
+- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09]
+
+### Open Questions
+
+- O suporte estará pronto? [0:14]
+
+## User Notes
+
+_Typed by the User; not said in the Meeting._
+
+Ana é a PM do app mobile.
+
+## Final Transcript
+
+[0:00] Me: Bom dia, vamos falar do lançamento.
+
+[0:03] Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
+
+[0:14] Me: Ainda não sabemos se o suporte estará pronto.
+```
 
 **Search across Meetings.** Search covers titles, User Notes and what was said. Accents and case don't matter, and a result opens the Meeting scrolled to the matching Segment.
 
 ![Searching "deploy": hits in three Meetings, and the opened one scrolled to its highlighted Segment](docs/images/search.png)
 
-**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, the global shortcut and auto-export. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
+**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, the global shortcut, auto-export and the context token budget. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
 
 <p align="center"><img src="docs/images/settings-window.png" width="420" alt="Settings window"></p>
 
@@ -361,6 +407,7 @@ The main trade-offs are below. Each of the others, from the SQLite driver to how
 - **Memory budget in phys_footprint, measured from outside.** RSS made the 150 MB idle target impossible, because it counts the Electron framework once per process. phys_footprint is what macOS and Activity Monitor use, so the budget moved there, and the benchmark reads `footprint` and `ps` from a separate process instead of adding code to the app.
 - **One test seam, fakes at process boundaries.** Tests never reach into the store or the sidecar, so the internals stayed free to change over 22 tickets. Coverage gates per area stop well-tested engine code from hiding an untested window.
 - **Echo removed by comparing text, not the signal.** A real echo canceller would run on every frame and could eat the User's voice when both talk. Both Channels are transcribed anyway, so a "Me" Segment is dropped when the "Others" at the same time say the same words in order. The threshold (85%, 3 words or more) sits above the User's most call-like Segment on the eval (0.80), so no real "Me" was dropped. The trade-off: it removes whole Segments, never the echo inside one.
+- **Markdown written for an assistant first.** The main use of an export is pasting it into an assistant as context, so there is one format for the file, auto-export, the clipboard and the MCP server, rendered by a pure engine module. The Summary comes first, evidence is cited with the timestamps the transcript itself shows, and the transcript is compacted into Speaker turns to save tokens. User Notes are included but labeled, so an assistant never puts them in a Speaker's mouth. The token count is a rough estimate (a quarter token per ASCII character, one per other character) rather than a shipped tokenizer. Tokenizers differ between assistants and would add weight to the app, and an estimate that errs high is enough to stay under a budget with headroom.
 - **Deterministic evals.** Summary items are matched to the ground truth by a calibrated lexical rule instead of an LLM judge. Synonyms are missed, so scores are lower bounds, but the same Summary always gets the same score. The synthetic audio is committed because macOS voices change between releases.
 
 - **A packaged app with a stable identity, not a signed one.** macOS ties privacy grants to the code identity. Every dev copy of Electron.app counted as another app, and an ad-hoc signature changes with every build. A self-signed certificate made by a script gives every build the same designated requirement (bundle id plus certificate), so the grants survive updates. electron-builder only signs with trusted identities, so an `afterSign` hook re-signs with `codesign`, which accepts the self-signed one. A Developer ID would also give Gatekeeper approval and notarization, which a single-Mac app doesn't need.

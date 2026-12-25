@@ -44,44 +44,64 @@ If Meeting Copilot quits while a Meeting is being recorded or transcribed (a cra
 
 ## Export and copy
 
-**Export…** saves the Meeting as a Markdown file (the name comes from its date and title, e.g. `2026-12-20 1530 Lançamento da versão nova.md`); **Copy Summary** and **Copy Final Transcript** put that part on the clipboard as Markdown, ready to paste into a chat or an email. In the Settings window, **Export each Meeting after its Summary** asks for a folder the first time and from then on writes every Meeting there as soon as its Summary is ready (and again when it is regenerated). If the folder is gone, the history window's sidebar says so and the Meeting is still ready.
+Every Meeting is written in one Markdown format, made to be pasted into an assistant (Claude, ChatGPT…) as context and still pleasant to read in Obsidian: YAML front matter with the Meeting's details, the Summary first, then your User Notes, then a compact Final Transcript.
 
-An exported Meeting looks like this (the User Notes section is left out when there are none):
+**Copy as context** (in a ready Meeting) puts the whole Meeting on the clipboard and says about how many tokens it is. To give an assistant several Meetings at once, click **Copy as context…** at the top of the history: tick Meetings in the list, or pick a **From**/**To** date range and **Select these dates**, or **Select all**, then **Copy N Meetings**. They go out as one document, oldest first. Only ready Meetings can be ticked; **Cancel** leaves the selection.
+
+The document is kept under the **Context token budget** in Settings (150,000 tokens by default, room for an assistant with a 200k-token window). When the Meetings don't fit, it leaves out, in this order and each time starting from the oldest Meeting: Final Transcripts (the last one it reaches is cut where the budget ends instead), then User Notes, then Summaries. Each shortened part says so in the document ("_Left out to fit the token budget._", "_Final Transcript cut here, after [12:34]…_"), and the notice says how many Meetings were shortened. Every Meeting keeps its title and details. The token count is an estimate (no tokenizer ships with the app) that errs high.
+
+**Export…** saves the Meeting as a Markdown file (the name comes from its date and title, e.g. `2026-12-20 1530 Lançamento da versão nova.md`); a file is never trimmed. **Copy Summary** and **Copy Final Transcript** put just that part on the clipboard, ready to paste into a chat or an email. In the Settings window, **Export each Meeting after its Summary** asks for a folder the first time and from then on writes every Meeting there as soon as its Summary is ready (and again when it is regenerated). If the folder is gone, the history window's sidebar says so and the Meeting is still ready.
+
+An exported Meeting looks like this (sections with nothing in them, like User Notes when there are none, are left out):
 
 ```markdown
+---
+title: "Lançamento da versão nova"
+date: 2026-12-20T15:30
+duration: "12:34"
+speakers: ["Me", "Ana"]
+source: live
+language: portuguese
+id: "6f1c2a"
+---
+
 # Lançamento da versão nova
 
-- **Date:** 2026-12-20 15:30
-- **Duration:** 0:08
-- **Speakers:** Me, Speaker 1
+_"Me" is the User, who recorded the Meeting._
 
 ## Summary
 
 ### Decisions
 
-- Lançar a versão nova na sexta (0:02)
+- Lançar a versão nova na sexta [0:05]
 
 ### Action Items
 
-- [ ] Preparar o release notes (owner: Ana, due: quinta) (0:04)
+- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09]
 
 ### Open Questions
 
-- O suporte estará pronto? (0:06)
+- O suporte estará pronto? [0:14]
 
 ## User Notes
 
-Ask about the support schedule.
+_Typed by the User; not said in the Meeting._
+
+Ana é a PM do app mobile.
 
 ## Final Transcript
 
-**[0:00] Me:** Bom dia, vamos falar do lançamento.
+[0:00] Me: Bom dia, vamos falar do lançamento.
 
-**[0:02] Speaker 1:** Decidimos lançar a versão nova na sexta.
+[0:03] Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
+
+[0:14] Me: Ainda não sabemos se o suporte estará pronto.
 ```
+
+Consecutive Segments of one Speaker are merged into a turn (a new paragraph about every minute), and every timestamp the Summary cites appears in the transcript, inside a turn when needed, so an assistant can check each item against what was said. Several Meetings copied together open with a short preface (how many, the date range, how to read the timestamps) and give each Meeting its details in a `yaml` block under its title instead of front matter.
 
 ## Settings
 
 **Settings…** opens the Settings window. At the top, **Recording permissions** says where macOS keeps the two permissions recording needs, each with a button that opens its System Settings pane (Privacy & Security › Microphone, and › Screen & System Audio Recording › _System Audio Recording Only_). Pick the summary provider: **OpenRouter** (default) with its model and your API key, or **Ollama (offline, on this Mac)** with its base URL (must be on localhost) and model. The key is encrypted with Electron's `safeStorage`, whose key lives in the macOS Keychain, and the window only shows whether one is saved, never the key itself. **Summary language** writes every Summary in the Meeting's main language (default) or in a fixed one, e.g. always Portuguese. Changes apply to the next Summary; each Summary says which provider and model produced it.
 
-Under **Transcription**, **Transcription model** lists the Whisper models Meeting Copilot knows, each with its download size, the memory whisper-server uses while transcribing with it, its speed and its word error rate on the evals' Portuguese meetings: **Large v3 Turbo (q5_0)** (default: about as accurate as the full model at less than half the memory), **Large v3 Turbo** and **Small** (faster, about twice the errors). A model that isn't downloaded can't be picked and shows the command that downloads it (e.g. `npm run setup:models -- --whisper ggml-small.bin`). The picked model is used from the next transcription on: the transcription engine restarts with it, after finishing what it was doing. The **Vocabulary** takes one name or term per line (people, clients, products, jargon: "Thaynara", "Kowalczyk", "Zabbix"); every transcription from then on, imported or recorded, Provisional or Final, is nudged to spell them that way. Whisper's prompt has room for about 200 bytes of terms, so when the list is longer the window says which term is the first one left out; put the ones that matter most first. **Audio after the transcript** decides what happens to a recorded Meeting's audio once its Final Transcript is done: **Delete right away** (default), **Keep for 7 days**, **Keep for 30 days** or **Keep until I delete the Meeting**, e.g. to transcribe it again or build evaluation data. A Meeting whose audio is kept says _Audio kept on this Mac_; choosing a shorter time deletes audio already kept longer (the Meetings stay, with their transcript and Summary). **Remove the call’s echo from what I say** (on by default) is for calls on speakers instead of headphones: the microphone then hears the others too, and their words would show up a second time as **Me**. With it on, a **Me** Segment that says what an **Others** Segment says at the same time is dropped, from the Final Transcript and, when the others' words were transcribed first, from the Provisional Transcript. Only a near-repetition is dropped, of at least three words, so you talking over someone stays; turn it off if something you said goes missing (e.g. you read aloud what the other person was reading at the same moment). Headphones are still best: the echo also makes your own words harder to transcribe while the others talk. Under **Global shortcut**, **Change shortcut** listens for the next key pressed with Command, Control or Option; if another app (or macOS) already uses it, the window says so and the old shortcut stays.
+Under **Transcription**, **Transcription model** lists the Whisper models Meeting Copilot knows, each with its download size, the memory whisper-server uses while transcribing with it, its speed and its word error rate on the evals' Portuguese meetings: **Large v3 Turbo (q5_0)** (default: about as accurate as the full model at less than half the memory), **Large v3 Turbo** and **Small** (faster, about twice the errors). A model that isn't downloaded can't be picked and shows the command that downloads it (e.g. `npm run setup:models -- --whisper ggml-small.bin`). The picked model is used from the next transcription on: the transcription engine restarts with it, after finishing what it was doing. The **Vocabulary** takes one name or term per line (people, clients, products, jargon: "Thaynara", "Kowalczyk", "Zabbix"); every transcription from then on, imported or recorded, Provisional or Final, is nudged to spell them that way. Whisper's prompt has room for about 200 bytes of terms, so when the list is longer the window says which term is the first one left out; put the ones that matter most first. **Audio after the transcript** decides what happens to a recorded Meeting's audio once its Final Transcript is done: **Delete right away** (default), **Keep for 7 days**, **Keep for 30 days** or **Keep until I delete the Meeting**, e.g. to transcribe it again or build evaluation data. A Meeting whose audio is kept says _Audio kept on this Mac_; choosing a shorter time deletes audio already kept longer (the Meetings stay, with their transcript and Summary). **Remove the call’s echo from what I say** (on by default) is for calls on speakers instead of headphones: the microphone then hears the others too, and their words would show up a second time as **Me**. With it on, a **Me** Segment that says what an **Others** Segment says at the same time is dropped, from the Final Transcript and, when the others' words were transcribed first, from the Provisional Transcript. Only a near-repetition is dropped, of at least three words, so you talking over someone stays; turn it off if something you said goes missing (e.g. you read aloud what the other person was reading at the same moment). Headphones are still best: the echo also makes your own words harder to transcribe while the others talk. Under **Global shortcut**, **Change shortcut** listens for the next key pressed with Command, Control or Option; if another app (or macOS) already uses it, the window says so and the old shortcut stays. Under **Export**, **Context token budget** sets about how many tokens **Copy as context** fits its Meetings in (see [Export and copy](#export-and-copy)); it is saved with **Save**.
