@@ -1,0 +1,5 @@
+{"event":"tcc","src":"michold","status":3,"t":1798242380530}
+{"cycle":0,"event":"mic-opening","src":"michold","t":1798242380711}
+{"cycle":0,"event":"mic-open","src":"michold","t":1798242380772}
+{"cycle":0,"event":"mic-closing","src":"michold","t":1798242384775}
+{"cycle":0,"event":"mic-closed","frames":192000,"nonZeroFrames":191487,"src":"michold","t":1798242384780}

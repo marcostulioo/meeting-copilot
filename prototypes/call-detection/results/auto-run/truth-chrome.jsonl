@@ -1,0 +1,21 @@
+{"event":"mic-opening","t":1798242446818,"src":"chrome","cycle":0}
+{"event":"mic-open","t":1798242447259,"src":"chrome","cycle":0,"label":"Padrão - Microfone (MacBook Pro) (Built-in)"}
+{"event":"mic-closing","t":1798242450266,"src":"chrome","cycle":0}
+{"event":"mic-closed","t":1798242450274,"src":"chrome","cycle":0}
+{"event":"mic-opening","t":1798242452282,"src":"chrome","cycle":1}
+{"event":"mic-open","t":1798242452495,"src":"chrome","cycle":1,"label":"Padrão - Microfone (MacBook Pro) (Built-in)"}
+{"event":"mic-closing","t":1798242455501,"src":"chrome","cycle":1}
+{"event":"mic-closed","t":1798242455505,"src":"chrome","cycle":1}
+{"event":"mic-opening","t":1798242457513,"src":"chrome","cycle":2}
+{"event":"mic-open","t":1798242457732,"src":"chrome","cycle":2,"label":"Padrão - Microfone (MacBook Pro) (Built-in)"}
+{"event":"mic-closing","t":1798242460737,"src":"chrome","cycle":2}
+{"event":"mic-closed","t":1798242460740,"src":"chrome","cycle":2}
+{"event":"mic-opening","t":1798242462756,"src":"chrome","cycle":3}
+{"event":"mic-open","t":1798242463007,"src":"chrome","cycle":3,"label":"Padrão - Microfone (MacBook Pro) (Built-in)"}
+{"event":"mic-closing","t":1798242466016,"src":"chrome","cycle":3}
+{"event":"mic-closed","t":1798242466037,"src":"chrome","cycle":3}
+{"event":"mic-opening","t":1798242468613,"src":"chrome","cycle":4}
+{"event":"mic-open","t":1798242468752,"src":"chrome","cycle":4,"label":"Padrão - Microfone (MacBook Pro) (Built-in)"}
+{"event":"mic-closing","t":1798242472614,"src":"chrome","cycle":4}
+{"event":"mic-closed","t":1798242472618,"src":"chrome","cycle":4}
+{"event":"done","t":1798242475613,"src":"chrome"}

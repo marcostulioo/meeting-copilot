@@ -1,0 +1,91 @@
+{"active":["com.mitchellh.ghostty"],"defaultInputDevice":71,"deviceRunning":true,"event":"ready","excludePids":[72093],"processes":31,"responsibleSPI":true,"t":1798242382064,"users":[{"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","obj":112,"pid":72050,"responsiblePid":863}]}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":112,"pid":72050,"reason":"flag","responsiblePid":863,"t":1798242384795}
+{"device":71,"event":"device-running","running":false,"t":1798242384795}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242385349}
+{"device":71,"event":"device-running","running":true,"t":1798242385359}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242388398}
+{"device":71,"event":"device-running","running":false,"t":1798242388398}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242390479}
+{"device":71,"event":"device-running","running":true,"t":1798242390490}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242393529}
+{"device":71,"event":"device-running","running":false,"t":1798242393529}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242395654}
+{"device":71,"event":"device-running","running":true,"t":1798242395666}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242398705}
+{"device":71,"event":"device-running","running":false,"t":1798242398705}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242400790}
+{"device":71,"event":"device-running","running":true,"t":1798242400801}
+{"device":71,"event":"device-running","running":false,"t":1798242403842}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242403843}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242405914}
+{"device":71,"event":"device-running","running":true,"t":1798242405924}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":114,"pid":72183,"reason":"flag","responsiblePid":863,"t":1798242408968}
+{"device":71,"event":"device-running","running":false,"t":1798242408968}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242410028}
+{"device":71,"event":"device-running","running":true,"t":1798242410041}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242413079}
+{"device":71,"event":"device-running","running":false,"t":1798242413079}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242416019}
+{"device":71,"event":"device-running","running":true,"t":1798242416029}
+{"device":71,"event":"device-running","running":false,"t":1798242419067}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242419068}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242425692}
+{"device":71,"event":"device-running","running":true,"t":1798242425703}
+{"device":71,"event":"device-running","running":false,"t":1798242428755}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":115,"pid":72507,"reason":"flag","responsiblePid":863,"t":1798242428756}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":116,"pid":72839,"reason":"flag","responsiblePid":863,"t":1798242429521}
+{"device":71,"event":"device-running","running":true,"t":1798242429529}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":116,"pid":72839,"reason":"flag","responsiblePid":863,"t":1798242431586}
+{"device":71,"event":"device-running","running":false,"t":1798242431604}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":116,"pid":72839,"reason":"flag","responsiblePid":863,"t":1798242433605}
+{"device":71,"event":"device-running","running":true,"t":1798242433607}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":116,"pid":72839,"reason":"flag","responsiblePid":863,"t":1798242435658}
+{"device":71,"event":"device-running","running":false,"t":1798242435659}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":117,"pid":72894,"reason":"flag","responsiblePid":863,"t":1798242436001}
+{"device":71,"event":"device-running","running":true,"t":1798242436012}
+{"device":71,"event":"device-running","running":true,"t":1798242437971}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-start","obj":118,"pid":72901,"reason":"flag","responsiblePid":863,"t":1798242437971}
+{"active":["com.mitchellh.ghostty"],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":118,"pid":72901,"reason":"flag","responsiblePid":863,"t":1798242439990}
+{"device":71,"event":"device-running","running":false,"t":1798242442047}
+{"active":[],"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"input-stop","obj":117,"pid":72894,"reason":"flag","responsiblePid":863,"t":1798242442047}
+{"active":["com.google.Chrome"],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-start","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242447276}
+{"device":71,"event":"device-running","running":true,"t":1798242447287}
+{"active":[],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-stop","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242450289}
+{"device":71,"event":"device-running","running":false,"t":1798242450296}
+{"active":["com.google.Chrome"],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-start","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242452519}
+{"device":71,"event":"device-running","running":true,"t":1798242452529}
+{"active":[],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-stop","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242455521}
+{"device":71,"event":"device-running","running":false,"t":1798242455523}
+{"active":["com.google.Chrome"],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-start","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242457760}
+{"device":71,"event":"device-running","running":true,"t":1798242457772}
+{"active":[],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-stop","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242460765}
+{"device":71,"event":"device-running","running":false,"t":1798242460766}
+{"active":["com.google.Chrome"],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-start","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242463039}
+{"device":71,"event":"device-running","running":true,"t":1798242463051}
+{"device":71,"event":"device-running","running":false,"t":1798242466072}
+{"active":[],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-stop","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242466081}
+{"active":["com.google.Chrome"],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-start","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242468769}
+{"device":71,"event":"device-running","running":true,"t":1798242468782}
+{"active":[],"app":"Google Chrome","appBundleId":"com.google.Chrome","bundleId":"com.google.Chrome.helper","event":"input-stop","obj":119,"pid":73116,"reason":"flag","responsiblePid":73026,"t":1798242472628}
+{"device":71,"event":"device-running","running":false,"t":1798242472629}
+{"active":["com.brave.Browser"],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-start","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242484589}
+{"device":71,"event":"device-running","running":true,"t":1798242484601}
+{"active":[],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-stop","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242487608}
+{"device":71,"event":"device-running","running":false,"t":1798242487614}
+{"active":["com.brave.Browser"],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-start","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242489840}
+{"device":71,"event":"device-running","running":true,"t":1798242489854}
+{"device":71,"event":"device-running","running":false,"t":1798242493635}
+{"active":[],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-stop","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242493636}
+{"active":["com.brave.Browser"],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-start","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242496766}
+{"device":71,"event":"device-running","running":true,"t":1798242496779}
+{"active":[],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-stop","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242500636}
+{"device":71,"event":"device-running","running":false,"t":1798242500636}
+{"active":["com.brave.Browser"],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-start","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242503761}
+{"device":71,"event":"device-running","running":true,"t":1798242503775}
+{"active":[],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-stop","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242507635}
+{"device":71,"event":"device-running","running":false,"t":1798242507635}
+{"active":["com.brave.Browser"],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-start","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242510763}
+{"device":71,"event":"device-running","running":true,"t":1798242510780}
+{"device":71,"event":"device-running","running":false,"t":1798242514639}
+{"active":[],"app":"Brave Browser","appBundleId":"com.brave.Browser","bundleId":"com.brave.Browser.helper","event":"input-stop","obj":120,"pid":73475,"reason":"flag","responsiblePid":73411,"t":1798242514639}
+{"event":"bye","reason":"stdin-eof","t":1798242520820}

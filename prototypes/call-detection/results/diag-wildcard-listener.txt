@@ -1,0 +1,92 @@
+66540 poll 109 pid 48753 piri 0 pir? 0
+66541 poll 110 pid 54162 piri 0 pir? 0
+66541 poll 111 pid 57310 piri 0 pir? 0
+66790 poll 109 pid 48753 piri 0 pir? 0
+66791 poll 110 pid 54162 piri 0 pir? 0
+66792 poll 111 pid 57310 piri 0 pir? 0
+66896 list changed
+66896 list changed
+67040 poll 110 pid 54162 piri 0 pir? 0
+67041 poll 111 pid 57310 piri 0 pir? 0
+67041 poll 112 pid 57312 piri 0 pir? 0
+67085 obj 112 changed pdv# inpt piri 1 pir? 1
+67086 obj 112 changed pdv# outp piri 1 pir? 1
+67290 poll 110 pid 54162 piri 0 pir? 0
+67291 poll 111 pid 57310 piri 0 pir? 0
+67291 poll 112 pid 57312 piri 1 pir? 1
+67540 poll 110 pid 54162 piri 0 pir? 0
+67541 poll 111 pid 57310 piri 0 pir? 0
+67541 poll 112 pid 57312 piri 1 pir? 1
+67790 poll 110 pid 54162 piri 0 pir? 0
+67791 poll 111 pid 57310 piri 0 pir? 0
+67791 poll 112 pid 57312 piri 1 pir? 1
+68041 poll 110 pid 54162 piri 0 pir? 0
+68042 poll 111 pid 57310 piri 0 pir? 0
+68042 poll 112 pid 57312 piri 1 pir? 1
+68291 poll 110 pid 54162 piri 0 pir? 0
+68291 poll 111 pid 57310 piri 0 pir? 0
+68292 poll 112 pid 57312 piri 1 pir? 1
+68540 poll 110 pid 54162 piri 0 pir? 0
+68541 poll 111 pid 57310 piri 0 pir? 0
+68541 poll 112 pid 57312 piri 1 pir? 1
+68791 poll 110 pid 54162 piri 0 pir? 0
+68792 poll 111 pid 57310 piri 0 pir? 0
+68792 poll 112 pid 57312 piri 1 pir? 1
+69040 poll 110 pid 54162 piri 0 pir? 0
+69041 poll 111 pid 57310 piri 0 pir? 0
+69041 poll 112 pid 57312 piri 1 pir? 1
+69196 obj 112 changed pdv# inpt piri 0 pir? 0
+69197 obj 112 changed pdv# outp piri 0 pir? 0
+69205 list changed
+69205 list changed
+69290 poll 110 pid 54162 piri 0 pir? 0
+69291 poll 111 pid 57310 piri 0 pir? 0
+69291 poll 112 pid 0 piri 0 pir? 0
+69540 poll 110 pid 54162 piri 0 pir? 0
+69541 poll 111 pid 57310 piri 0 pir? 0
+69542 poll 112 pid 0 piri 0 pir? 0
+69791 poll 110 pid 54162 piri 0 pir? 0
+69791 poll 111 pid 57310 piri 0 pir? 0
+69792 poll 112 pid 0 piri 0 pir? 0
+70041 poll 110 pid 54162 piri 0 pir? 0
+70041 poll 111 pid 57310 piri 0 pir? 0
+70042 poll 112 pid 0 piri 0 pir? 0
+70293 poll 110 pid 54162 piri 0 pir? 0
+70294 poll 111 pid 57310 piri 0 pir? 0
+70294 poll 112 pid 0 piri 0 pir? 0
+70541 poll 110 pid 54162 piri 0 pir? 0
+70542 poll 111 pid 57310 piri 0 pir? 0
+70542 poll 112 pid 0 piri 0 pir? 0
+70790 poll 110 pid 54162 piri 0 pir? 0
+70791 poll 111 pid 57310 piri 0 pir? 0
+70791 poll 112 pid 0 piri 0 pir? 0
+71041 poll 110 pid 54162 piri 0 pir? 0
+71041 poll 111 pid 57310 piri 0 pir? 0
+71042 poll 112 pid 0 piri 0 pir? 0
+71293 poll 110 pid 54162 piri 0 pir? 0
+71294 poll 111 pid 57310 piri 0 pir? 0
+71295 poll 112 pid 0 piri 0 pir? 0
+71540 poll 110 pid 54162 piri 0 pir? 0
+71541 poll 111 pid 57310 piri 0 pir? 0
+71542 poll 112 pid 0 piri 0 pir? 0
+71790 poll 110 pid 54162 piri 0 pir? 0
+71791 poll 111 pid 57310 piri 0 pir? 0
+71792 poll 112 pid 0 piri 0 pir? 0
+72041 poll 110 pid 54162 piri 0 pir? 0
+72042 poll 111 pid 57310 piri 0 pir? 0
+72042 poll 112 pid 0 piri 0 pir? 0
+72291 poll 110 pid 54162 piri 0 pir? 0
+72291 poll 111 pid 57310 piri 0 pir? 0
+72292 poll 112 pid 0 piri 0 pir? 0
+72540 poll 110 pid 54162 piri 0 pir? 0
+72541 poll 111 pid 57310 piri 0 pir? 0
+72541 poll 112 pid 0 piri 0 pir? 0
+72790 poll 110 pid 54162 piri 0 pir? 0
+72791 poll 111 pid 57310 piri 0 pir? 0
+72791 poll 112 pid 0 piri 0 pir? 0
+73040 poll 110 pid 54162 piri 0 pir? 0
+73041 poll 111 pid 57310 piri 0 pir? 0
+73041 poll 112 pid 0 piri 0 pir? 0
+73290 poll 110 pid 54162 piri 0 pir? 0
+73291 poll 111 pid 57310 piri 0 pir? 0
+73291 poll 112 pid 0 piri 0 pir? 0

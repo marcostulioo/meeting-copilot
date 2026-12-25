@@ -1,0 +1,8 @@
+{"active":[],"defaultInputDevice":71,"deviceRunning":false,"event":"ready","excludePids":[57170],"processes":29,"responsibleSPI":true,"t":1798241939426,"users":[]}
+{"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"debug-process-added","listenErr":0,"obj":112,"pid":57181,"responsiblePid":863,"runningInput":false,"t":1798241940050}
+{"device":71,"event":"device-running","running":true,"t":1798241940310}
+{"device":71,"event":"device-running","running":false,"t":1798241942404}
+{"device":71,"event":"device-running","running":true,"t":1798241944534}
+{"device":71,"event":"device-running","running":false,"t":1798241946625}
+{"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","event":"debug-process-removed","obj":112,"pid":57181,"responsiblePid":863,"t":1798241946636}
+{"event":"bye","reason":"stdin-eof","t":1798241950931}

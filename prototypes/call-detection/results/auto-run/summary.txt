@@ -1,0 +1,10 @@
+opens=22 closes=22
+per-process input-start latency: n=22 median=78 ms min=26 max=593 missed: 0
+per-process input-stop  latency: n=22 median=20 ms min=11 max=65 missed: 0
+device-running true  latency:    n=22 median=88 ms min=36 max=605
+device-running false latency:    n=22 median=22 ms min=13 max=2068
+apps seen in input-start: ['com.brave.Browser', 'com.google.Chrome', 'com.mitchellh.ghostty']
+unmatched input events (possible false positives): 1
+   {"event": "input-stop", "t": 1798242384795, "pid": 72050, "bundleId": "", "app": "Ghostty", "appBundleId": "com.mitchellh.ghostty", "reason": "flag"}
+{"active":["com.mitchellh.ghostty"],"defaultInputDevice":71,"deviceRunning":true,"event":"ready","excludePids":[72093],"processes":31,"responsibleSPI":true,"t":1798242382064,"users":[{"app":"Ghostty","appBundleId":"com.mitchellh.ghostty","bundleId":"","obj":112,"pid":72050,"responsiblePid":863}]}
+{"event":"bye","reason":"stdin-eof","t":1798242520820}

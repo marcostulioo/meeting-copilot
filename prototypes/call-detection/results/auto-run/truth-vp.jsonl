@@ -1,0 +1,13 @@
+{"event":"tcc","src":"michold","status":3,"t":1798242409016}
+{"cycle":0,"event":"mic-opening","src":"michold","t":1798242410000}
+{"cycle":0,"event":"mic-open","src":"michold","t":1798242410060}
+{"cycle":0,"event":"mic-closing","src":"michold","t":1798242413065}
+{"cycle":0,"event":"mic-closed","frames":139200,"nonZeroFrames":131037,"src":"michold","t":1798242413080}
+{"cycle":1,"event":"mic-opening","src":"michold","t":1798242415991}
+{"cycle":1,"event":"mic-open","src":"michold","t":1798242416050}
+{"cycle":1,"event":"mic-closing","src":"michold","t":1798242419054}
+{"cycle":1,"event":"mic-closed","frames":139200,"nonZeroFrames":131997,"src":"michold","t":1798242419068}
+{"cycle":2,"event":"mic-opening","src":"michold","t":1798242425645}
+{"cycle":2,"event":"mic-open","src":"michold","t":1798242425727}
+{"cycle":2,"event":"mic-closing","src":"michold","t":1798242428732}
+{"cycle":2,"event":"mic-closed","frames":139200,"nonZeroFrames":131995,"src":"michold","t":1798242428759}

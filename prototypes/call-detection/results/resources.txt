@@ -1,0 +1,6 @@
+callwatch, Apple M5 16 GB, macOS 26.6.2, swiftc -O (Swift 6.3.3), 2026-12-25
+start:                    phys_footprint 3729 KB (peak 3761 KB), RSS 11.9 MB, cpu 0:00.05
+after 60 s idle:          phys_footprint 3633 KB, RSS 7.8 MB, cpu 0:00.05 (no CPU used while idle), %cpu 0.0
+top, 3 samples x 5 s:     cpu 0.0, idle wakeups 0, 5-6 threads, mem 3.8 MB
+after 10 mic cycles:      phys_footprint 3969 KB, RSS 10.4 MB, cpu 0:00.08 (20 input events)
+binary size: callwatch 115784 bytes

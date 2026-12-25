@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- PROTOTYPE (ticket 30): opens the mic with getUserMedia N times, like a web call, and posts timestamps. -->
+<meta charset="utf-8"><title>callwatch mic test</title>
+<pre id="log"></pre>
+<script>
+const q = new URLSearchParams(location.search);
+const cycles = +(q.get('cycles') || 3), on = +(q.get('on') || 3) * 1000, off = +(q.get('off') || 2) * 1000;
+const src = q.get('src') || navigator.userAgent.match(/(Chrome|Firefox|Safari)\/[\d.]+/)?.[0] || 'browser';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function emit(event, extra = {}) {
+  const line = JSON.stringify({ event, t: Date.now(), src, ...extra });
+  document.getElementById('log').textContent += line + '\n';
+  await fetch('/log', { method: 'POST', body: line }).catch(() => {});
+}
+(async () => {
+  await sleep(+(q.get('wait') || 1) * 1000);
+  for (let i = 0; i < cycles; i++) {
+    await emit('mic-opening', { cycle: i });
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { await emit('error', { error: String(e) }); break; }
+    await emit('mic-open', { cycle: i, label: stream.getAudioTracks()[0]?.label });
+    await sleep(on);
+    await emit('mic-closing', { cycle: i });
+    stream.getTracks().forEach((t) => t.stop());
+    await emit('mic-closed', { cycle: i });
+    await sleep(off);
+  }
+  await emit('done');
+})();
+</script>
