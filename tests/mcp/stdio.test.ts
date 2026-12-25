@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -18,7 +18,23 @@ import { writeMeetings } from '../support/meeting-database'
 let buildDir: string
 let serverPath: string
 let dataDir: string
-const electronBinary = (require('electron') as unknown as string).toString()
+// CI installs without Electron's binary (npm ci --ignore-scripts): that case skips there.
+const electronBinary = resolve(
+  __dirname,
+  '../../node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'
+)
+const runtimes: [string, string, Record<string, string>][] = [
+  ['Node', process.execPath, {}],
+  ...(existsSync(electronBinary)
+    ? [
+        ['Electron as Node', electronBinary, { ELECTRON_RUN_AS_NODE: '1' }] as [
+          string,
+          string,
+          Record<string, string>
+        ]
+      ]
+    : [])
+]
 
 beforeAll(async () => {
   buildDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-mcp-build-'))
@@ -72,60 +88,63 @@ async function startServer(
 const text = (result: Awaited<ReturnType<Client['callTool']>>): string =>
   (result.content as { text?: string }[]).map((block) => block.text ?? '').join('')
 
-describe.each([
-  ['Node', process.execPath, {}],
-  ['Electron as Node', electronBinary, { ELECTRON_RUN_AS_NODE: '1' }]
-])('the MCP server started over stdio with %s', (_runtime, command, extraEnv) => {
-  test('answers the tools, never writes the database, and exits when the assistant leaves', async () => {
-    const before = sha256(join(dataDir, DATABASE_FILE))
-    const { client, pid } = await startServer(command, extraEnv)
+describe.each(runtimes)(
+  'the MCP server started over stdio with %s',
+  (_runtime, command, extraEnv) => {
+    test('answers the tools, never writes the database, and exits when the assistant leaves', async () => {
+      const before = sha256(join(dataDir, DATABASE_FILE))
+      const { client, pid } = await startServer(command, extraEnv)
 
-    const { tools } = await client.listTools()
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'get_meeting',
-      'list_action_items',
-      'search_meetings'
-    ])
-    const found = await client.callTool({
-      name: 'search_meetings',
-      arguments: { query: 'orcamento' }
-    })
-    expect(text(found)).toContain('"id":"planning"')
-    const meeting = await client.callTool({
-      name: 'get_meeting',
-      arguments: { meetingId: 'planning' }
-    })
-    expect(text(meeting)).toContain('# Planejamento')
-    const items = await client.callTool({ name: 'list_action_items', arguments: { owner: 'ana' } })
-    expect(text(items)).toContain('Fechar o orçamento')
+      const { tools } = await client.listTools()
+      expect(tools.map((tool) => tool.name).sort()).toEqual([
+        'get_meeting',
+        'list_action_items',
+        'search_meetings'
+      ])
+      const found = await client.callTool({
+        name: 'search_meetings',
+        arguments: { query: 'orcamento' }
+      })
+      expect(text(found)).toContain('"id":"planning"')
+      const meeting = await client.callTool({
+        name: 'get_meeting',
+        arguments: { meetingId: 'planning' }
+      })
+      expect(text(meeting)).toContain('# Planejamento')
+      const items = await client.callTool({
+        name: 'list_action_items',
+        arguments: { owner: 'ana' }
+      })
+      expect(text(items)).toContain('Fechar o orçamento')
 
-    await client.close()
-    await expect.poll(() => isRunning(pid), { timeout: 5_000 }).toBe(false)
-    expect(sha256(join(dataDir, DATABASE_FILE))).toBe(before)
-  })
-
-  test('sees what the app writes while it is connected', async () => {
-    const { client, pid } = await startServer(command, extraEnv)
-    const rename = (title: string): void => {
-      const app = new DatabaseSync(join(dataDir, DATABASE_FILE))
-      app.prepare('UPDATE meetings SET title = ? WHERE id = ?').run(title, 'planning')
-      app.close()
-    }
-    try {
-      expect(text(await client.callTool({ name: 'search_meetings', arguments: {} }))).toContain(
-        'Planejamento'
-      )
-      rename('Orçamento 2027')
-      expect(text(await client.callTool({ name: 'search_meetings', arguments: {} }))).toContain(
-        'Orçamento 2027'
-      )
-    } finally {
-      rename('Planejamento')
       await client.close()
-    }
-    await expect.poll(() => isRunning(pid), { timeout: 5_000 }).toBe(false)
-  })
-})
+      await expect.poll(() => isRunning(pid), { timeout: 5_000 }).toBe(false)
+      expect(sha256(join(dataDir, DATABASE_FILE))).toBe(before)
+    })
+
+    test('sees what the app writes while it is connected', async () => {
+      const { client, pid } = await startServer(command, extraEnv)
+      const rename = (title: string): void => {
+        const app = new DatabaseSync(join(dataDir, DATABASE_FILE))
+        app.prepare('UPDATE meetings SET title = ? WHERE id = ?').run(title, 'planning')
+        app.close()
+      }
+      try {
+        expect(text(await client.callTool({ name: 'search_meetings', arguments: {} }))).toContain(
+          'Planejamento'
+        )
+        rename('Orçamento 2027')
+        expect(text(await client.callTool({ name: 'search_meetings', arguments: {} }))).toContain(
+          'Orçamento 2027'
+        )
+      } finally {
+        rename('Planejamento')
+        await client.close()
+      }
+      await expect.poll(() => isRunning(pid), { timeout: 5_000 }).toBe(false)
+    })
+  }
+)
 
 function isRunning(pid: number): boolean {
   try {
