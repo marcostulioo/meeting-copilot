@@ -23,7 +23,8 @@ import { dropEchoes, isEcho } from './echo'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
-import { Store } from './store'
+import { readMeetingDetail, USER_SPEAKER } from './meeting-detail'
+import { DATABASE_FILE, Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
   OPENROUTER_BASE_URL,
@@ -318,12 +319,12 @@ interface LiveTranscription {
  * apart), and its rank when two Segments start together (the microphone's first).
  */
 const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
-  microphone: { speaker: 'Me', rank: 0 },
+  microphone: { speaker: USER_SPEAKER, rank: 0 },
   system: { speaker: 'Others', rank: 1 }
 }
 
 /** The Speaker of the microphone Channel: the User, who is never renamed. */
-const userSpeaker = liveChannels.microphone.speaker
+const userSpeaker = USER_SPEAKER
 
 /** A new Meeting, as stored before any of its work is done. */
 const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
@@ -353,7 +354,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const audioDir = join(options.dataDir, 'audio')
   mkdirSync(audioDir, { recursive: true })
 
-  const store = new Store(join(options.dataDir, 'meeting-copilot.sqlite'))
+  const store = new Store(join(options.dataDir, DATABASE_FILE))
   const decoder: AudioDecoder = new AfconvertDecoder()
   const listeners = new Set<EngineEventListener>()
   const inFlight = new Set<Promise<void>>()
@@ -499,18 +500,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   const speakersOf = (id: string): Speaker[] =>
     store.getSpeakers(id).filter((speaker) => speaker.label !== userSpeaker)
 
-  const getMeeting = (id: string): MeetingDetail | undefined => {
-    const meeting = store.getMeeting(id)
-    return (
-      meeting && {
-        ...meeting,
-        finalTranscript: store.getFinalTranscript(id),
-        speakers: speakersOf(id),
-        summary: store.getSummary(id),
-        userNotes: store.getUserNotes(id)
-      }
-    )
-  }
+  const getMeeting = (id: string): MeetingDetail | undefined => readMeetingDetail(store, id)
 
   /** The User may delete a Meeting while its Final Transcript is being produced. */
   const isDeleted = (meetingId: string): boolean => store.getMeeting(meetingId) === undefined

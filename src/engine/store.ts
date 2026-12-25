@@ -3,6 +3,7 @@ import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retransc
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
 import type { CarriedWord } from './transcriber'
 import type {
+  ActionItem,
   Channel,
   Meeting,
   MeetingSource,
@@ -14,6 +15,25 @@ import type {
   Summary,
   SummaryItem
 } from './types'
+
+/** The database's file name, in the app's data folder. */
+export const DATABASE_FILE = 'meeting-copilot.sqlite'
+
+/**
+ * How long a read waits for the database when the app holds a lock it cannot read past (in
+ * WAL mode only a checkpoint that resets the log, or recovering it after a crash, does that).
+ */
+const READ_BUSY_TIMEOUT_MS = 5_000
+
+/** An Action Item of a stored Summary, with the Meeting it came from. */
+export interface StoredActionItem {
+  meetingId: string
+  meetingTitle: string | null
+  meetingCreatedAt: string
+  /** The Summary was made from an earlier Final Transcript (see Summary.stale). */
+  summaryStale: boolean
+  actionItem: ActionItem
+}
 
 /** A Segment as produced by transcription, before it is stored. */
 export interface NewSegment {
@@ -240,21 +260,48 @@ const toSegment = (row: SegmentRow): Segment => ({
   text: row.text
 })
 
-/** SQLite persistence for Meetings and Segments (built-in `node:sqlite`, no native addon). */
+/**
+ * SQLite persistence for Meetings and Segments (built-in `node:sqlite`, no native addon).
+ *
+ * The database is in WAL mode, so a read never waits for a write and a write never waits for
+ * a read: processes outside the app (the MCP server) can read while the app records.
+ */
 export class Store {
   private readonly db: DatabaseSync
 
-  constructor(path: string) {
+  /**
+   * Opens (creating it if needed) and migrates the database at `path`; the app's store.
+   * `readOnly` opens an existing database without ever writing to it, for readers outside the
+   * app: no migration, no journal mode change, and SQLite refuses any write. It throws when
+   * there is no database, or when it is older than this code (the app migrates it on launch).
+   */
+  constructor(path: string, options: { readOnly?: boolean } = {}) {
+    if (options.readOnly) {
+      this.db = new DatabaseSync(path, { readOnly: true, timeout: READ_BUSY_TIMEOUT_MS })
+      // Belt and braces: even a statement that slipped through could not write.
+      this.db.exec('PRAGMA query_only = ON')
+      if (this.schemaVersion() < migrations.length) {
+        this.db.close()
+        throw new Error(
+          'The Meeting Copilot database is from an older version of the app: open Meeting Copilot once to update it.'
+        )
+      }
+      return
+    }
     this.db = new DatabaseSync(path)
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
     this.migrate()
   }
 
-  private migrate(): void {
+  private schemaVersion(): number {
     const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as {
       user_version: number
     }
-    for (let next = version; next < migrations.length; next++) {
+    return version
+  }
+
+  private migrate(): void {
+    for (let next = this.schemaVersion(); next < migrations.length; next++) {
       this.transaction(() => {
         this.db.exec(migrations[next])
         this.db.exec(`PRAGMA user_version = ${next + 1}`)
@@ -298,7 +345,9 @@ export class Store {
   }
 
   listMeetings(): Meeting[] {
-    const rows = this.db.prepare('SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC').all()
+    const rows = this.db
+      .prepare('SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC')
+      .all()
     return (rows as unknown as MeetingRow[]).map(toMeeting)
   }
 
@@ -508,6 +557,30 @@ export class Store {
     }
   }
 
+  /**
+   * Every Action Item of every Summary, newest Meeting first, in the order its Summary lists
+   * them.
+   */
+  listActionItems(): StoredActionItem[] {
+    const rows = this.db
+      .prepare(
+        `SELECT m.id, m.title, m.created_at, s.items, s.stale FROM summaries s
+         JOIN meetings m ON m.id = s.meeting_id
+         ORDER BY m.created_at DESC, m.rowid DESC`
+      )
+      .all() as unknown as (Pick<MeetingRow, 'id' | 'title' | 'created_at'> &
+      Pick<SummaryRow, 'items' | 'stale'>)[]
+    return rows.flatMap((row) =>
+      (JSON.parse(row.items) as SummaryItems).actionItems.map((actionItem) => ({
+        meetingId: row.id,
+        meetingTitle: row.title,
+        meetingCreatedAt: row.created_at,
+        summaryStale: row.stale === 1,
+        actionItem
+      }))
+    )
+  }
+
   /** Records when the Meeting's audio was kept, or that none is kept any more (null). */
   setAudioKeptAt(id: string, keptAt: string | null): void {
     this.db.prepare('UPDATE meetings SET audio_kept_at = ? WHERE id = ?').run(keptAt, id)
@@ -556,8 +629,7 @@ export class Store {
   /** The Meeting's User Notes; empty when the User wrote none. */
   getUserNotes(id: string): string {
     const row = this.db.prepare('SELECT text FROM user_notes WHERE meeting_id = ?').get(id) as
-      | { text: string }
-      | undefined
+      { text: string } | undefined
     return row?.text ?? ''
   }
 
@@ -645,8 +717,7 @@ export class Store {
   /** The setting stored under `key`, parsed from JSON; undefined when it was never set. */
   getSetting<T>(key: string): T | undefined {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined
+      { value: string } | undefined
     return row ? (JSON.parse(row.value) as T) : undefined
   }
 

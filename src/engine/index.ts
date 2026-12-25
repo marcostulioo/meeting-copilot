@@ -21,6 +21,10 @@ export {
   renderMeetingMarkdown
 } from './markdown-export'
 export type { ContextMeeting } from './markdown-export'
+// Read-only access for processes outside the app (the MCP server).
+export { openMeetingReader } from './meeting-reader'
+export type { MeetingReader, StoredActionItem } from './meeting-reader'
+export { DATABASE_FILE } from './store'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 // Which known Whisper models are downloaded, e.g. for a first-run check.
