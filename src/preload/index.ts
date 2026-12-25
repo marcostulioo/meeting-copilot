@@ -15,6 +15,8 @@ const api: MeetingCopilotApi = {
   renameMeeting: (id, title) => ipcRenderer.invoke(IpcChannel.renameMeeting, id, title),
   exportMeeting: (id) => ipcRenderer.invoke(IpcChannel.exportMeeting, id),
   copyMeetingText: (id, part) => ipcRenderer.invoke(IpcChannel.copyMeetingText, id, part),
+  copyMeetingsAsContext: (meetingIds) =>
+    ipcRenderer.invoke(IpcChannel.copyMeetingsAsContext, meetingIds),
   getExportSettings: () => ipcRenderer.invoke(IpcChannel.getExportSettings),
   setExportSettings: (settings) => ipcRenderer.invoke(IpcChannel.setExportSettings, settings),
   chooseExportFolder: () => ipcRenderer.invoke(IpcChannel.chooseExportFolder),
@@ -30,8 +32,7 @@ const api: MeetingCopilotApi = {
   resumeShortcut: () => ipcRenderer.invoke(IpcChannel.resumeShortcut),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
-  setUserNotes: (meetingId, notes) =>
-    ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),
+  setUserNotes: (meetingId, notes) => ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),
   stopMeeting: (meetingId) => ipcRenderer.invoke(IpcChannel.stopMeeting, meetingId),
   getProvisionalTranscript: (meetingId) =>
     ipcRenderer.invoke(IpcChannel.getProvisionalTranscript, meetingId),

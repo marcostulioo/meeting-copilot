@@ -2,6 +2,7 @@
 // calls and events to the Meeting engine; it holds no domain logic.
 import type {
   Channel,
+  ContextCopy,
   CopyablePart,
   EngineEvent,
   ExportSettings,
@@ -35,6 +36,7 @@ export const IpcChannel = {
   renameMeeting: 'meetings:rename',
   exportMeeting: 'meetings:export',
   copyMeetingText: 'meetings:copy-text',
+  copyMeetingsAsContext: 'meetings:copy-as-context',
   getExportSettings: 'settings:get-export',
   setExportSettings: 'settings:set-export',
   chooseExportFolder: 'settings:choose-export-folder',
@@ -102,6 +104,11 @@ export interface MeetingCopilotApi {
   exportMeeting(id: string): Promise<string | null>
   /** Puts the Meeting's Summary or Final Transcript, as Markdown, on the clipboard. */
   copyMeetingText(id: string, part: CopyablePart): Promise<void>
+  /**
+   * Puts the Meetings on the clipboard as one Markdown document for an assistant, within the
+   * context token budget in Settings; resolves with how it fit.
+   */
+  copyMeetingsAsContext(meetingIds: string[]): Promise<ContextCopy>
   getExportSettings(): Promise<ExportSettings>
   /** The engine refuses to turn auto-export on without an absolute folder. */
   setExportSettings(settings: ExportSettings): Promise<void>

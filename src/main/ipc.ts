@@ -2,6 +2,7 @@ import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import {
   IMPORTABLE_EXTENSIONS,
   type Channel,
+  type ContextCopy,
   type CopyablePart,
   type ExportSettings,
   type MeetingEngine,
@@ -86,7 +87,10 @@ export function registerIpc(
       try {
         result.imported.push(await engine.importFile(filePath))
       } catch (error) {
-        result.failed.push({ filePath, reason: error instanceof Error ? error.message : String(error) })
+        result.failed.push({
+          filePath,
+          reason: error instanceof Error ? error.message : String(error)
+        })
       }
     }
     return result
@@ -111,6 +115,11 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.copyMeetingText, (_event, id: string, part: CopyablePart) =>
     clipboard.writeText(engine.meetingText(id, part))
   )
+  ipcMain.handle(IpcChannel.copyMeetingsAsContext, (_event, meetingIds: string[]): ContextCopy => {
+    const { markdown, ...fit } = engine.contextExport(meetingIds)
+    clipboard.writeText(markdown)
+    return fit
+  })
   ipcMain.handle(IpcChannel.getExportSettings, () => engine.getExportSettings())
   ipcMain.handle(IpcChannel.setExportSettings, (_event, settings: ExportSettings) =>
     engine.setExportSettings(settings)

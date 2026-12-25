@@ -251,6 +251,9 @@ export interface ContextExport {
   trimmedMeetings: number
 }
 
+/** What "Copy as context" tells the User once the document is on the clipboard. */
+export type ContextCopy = Omit<ContextExport, 'markdown'>
+
 /** Which part of a Meeting the User copies to the clipboard. */
 export type CopyablePart = 'summary' | 'transcript'
 

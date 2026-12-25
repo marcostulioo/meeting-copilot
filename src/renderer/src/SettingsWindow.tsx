@@ -241,6 +241,21 @@ function SummarySettings({
         <legend>Export</legend>
         <AutoExportSetting />
         <p className="hint">Saved as soon as you change it.</p>
+        <label className="field">
+          Context token budget
+          <input
+            type="number"
+            min={1000}
+            step={1000}
+            value={Number.isNaN(draft.contextTokenBudget) ? '' : draft.contextTokenBudget}
+            onChange={(event) => change({ contextTokenBudget: event.target.valueAsNumber })}
+          />
+        </label>
+        <p className="hint">
+          About how many tokens &quot;Copy as context&quot; fits several Meetings in. Past it, Final
+          Transcripts are left out first, then User Notes, then Summaries, oldest Meetings first.
+          150,000 suits an assistant with a 200k-token window.
+        </p>
       </fieldset>
 
       <div className="settings-actions">

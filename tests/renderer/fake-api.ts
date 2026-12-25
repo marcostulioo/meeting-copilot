@@ -1,5 +1,6 @@
 import type {
   Channel,
+  ContextCopy,
   CopyablePart,
   EngineEvent,
   ExportSettings,
@@ -54,6 +55,14 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** What the User put on the clipboard, in order. */
   readonly clipboard: { meetingId: string; part: CopyablePart }[] = []
   private copyFailure: unknown
+  /** The Meetings of each "Copy as context", in the order the window gave them. */
+  readonly contextCopies: string[][] = []
+  private nextContext: Omit<ContextCopy, 'meetingCount'> = {
+    tokenEstimate: 100,
+    tokenBudget: 150_000,
+    trimmedMeetings: 0
+  }
+  private contextCopyFailure: unknown
   /** The auto-export setting as the engine stores it. */
   exportSettings: ExportSettings = { autoExport: false, folder: null }
   private settingsFailure: unknown
@@ -96,6 +105,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       })
     ],
     removeEcho: true,
+    contextTokenBudget: 150_000,
     openRouterApiKey: 'missing'
   }
   /** Every change the window asked for, in order. */
@@ -240,6 +250,15 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.nextExport = () => Promise.reject(error)
   }
 
+  /** How the next "Copy as context" fits its token budget. */
+  contextWillBe(result: Omit<ContextCopy, 'meetingCount'>): void {
+    this.nextContext = result
+  }
+
+  contextCopyWillThrow(error: unknown): void {
+    this.contextCopyFailure = error
+  }
+
   copyWillThrow(error: unknown): void {
     this.copyFailure = error
   }
@@ -362,6 +381,12 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   async copyMeetingText(meetingId: string, part: CopyablePart): Promise<void> {
     if (this.copyFailure !== undefined) throw this.copyFailure
     this.clipboard.push({ meetingId, part })
+  }
+
+  async copyMeetingsAsContext(meetingIds: string[]): Promise<ContextCopy> {
+    if (this.contextCopyFailure !== undefined) throw this.contextCopyFailure
+    this.contextCopies.push(meetingIds)
+    return { ...this.nextContext, meetingCount: new Set(meetingIds).size }
   }
 
   async getExportSettings(): Promise<ExportSettings> {

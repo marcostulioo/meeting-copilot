@@ -11,6 +11,7 @@ import type {
   SummaryItem
 } from '../../engine/types'
 import {
+  contextCopiedText,
   errorText,
   formatDate,
   formatDuration,
@@ -546,7 +547,10 @@ function SummaryList<T extends SummaryItem>({
   )
 }
 
-/** Export to a Markdown file, and copy the Summary or the Final Transcript to the clipboard. */
+/**
+ * Export to a Markdown file, and copy the whole Meeting as context for an assistant, or its
+ * Summary or Final Transcript alone, to the clipboard.
+ */
 function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Element {
   const api = window.meetingCopilot
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null)
@@ -573,10 +577,19 @@ function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Eleme
       return done
     }, 'Could not copy')
 
+  const copyAsContext = (): Promise<void> =>
+    run(
+      async () => contextCopiedText(await api.copyMeetingsAsContext([meeting.id])),
+      'Could not copy'
+    )
+
   return (
     <div className="export-actions">
       <button type="button" onClick={exportFile}>
         Export…
+      </button>
+      <button type="button" onClick={copyAsContext}>
+        Copy as context
       </button>
       {meeting.summary && (
         <button type="button" onClick={() => copy('summary', 'Summary copied')}>

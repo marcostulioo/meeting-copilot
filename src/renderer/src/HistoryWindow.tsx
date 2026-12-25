@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Meeting, MeetingDetail, SearchHit, SearchMatch } from '../../engine/types'
+import { ContextCopyPanel } from './ContextCopyPanel'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
@@ -14,6 +15,9 @@ export function HistoryWindow(): React.JSX.Element {
   const [importError, setImportError] = useState<string | null>(null)
   const [exportFailure, setExportFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  // "Copy as context…": while on, ready Meetings in the list get a checkbox.
+  const [selecting, setSelecting] = useState(false)
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
   const latestSearch = useRef(0)
@@ -127,6 +131,14 @@ export function HistoryWindow(): React.JSX.Element {
     if (selectedId) setDetail(await api.getMeeting(selectedId))
   }
 
+  const readyMeetings = meetings.filter((m) => m.stage === 'ready')
+
+  function toggle(meetingId: string): void {
+    const next = new Set(ticked)
+    if (!next.delete(meetingId)) next.add(meetingId)
+    setTicked(next)
+  }
+
   /** Shows a Meeting, scrolled to where a search hit matched (the top for a title or none). */
   function open(meetingId: string, match: SearchMatch | null): void {
     setSelectedId(meetingId)
@@ -143,6 +155,11 @@ export function HistoryWindow(): React.JSX.Element {
               <button type="button" onClick={importAudio}>
                 Import audio…
               </button>
+              {!selecting && (
+                <button type="button" onClick={() => setSelecting(true)}>
+                  Copy as context…
+                </button>
+              )}
               <button type="button" onClick={() => void api.openSettings()}>
                 Settings…
               </button>
@@ -157,6 +174,17 @@ export function HistoryWindow(): React.JSX.Element {
             onChange={(event) => setQuery(event.target.value)}
           />
         </header>
+        {selecting && (
+          <ContextCopyPanel
+            meetings={readyMeetings}
+            ticked={ticked}
+            onTick={setTicked}
+            onClose={() => {
+              setSelecting(false)
+              setTicked(new Set())
+            }}
+          />
+        )}
         <InterruptedMeetings meetings={meetings.filter((m) => m.stage === 'interrupted')} />
         {importError && <p className="error">{importError}</p>}
         {exportFailure && <p className="error">{exportFailure}</p>}
@@ -168,7 +196,15 @@ export function HistoryWindow(): React.JSX.Element {
         ) : (
           <ul className="meeting-list">
             {meetings.map((meeting) => (
-              <li key={meeting.id}>
+              <li key={meeting.id} className={selecting ? 'selectable' : undefined}>
+                {selecting && meeting.stage === 'ready' && (
+                  <input
+                    type="checkbox"
+                    aria-label={meeting.title ?? UNTITLED}
+                    checked={ticked.has(meeting.id)}
+                    onChange={() => toggle(meeting.id)}
+                  />
+                )}
                 <button
                   type="button"
                   className={meeting.id === selectedId ? 'meeting-item selected' : 'meeting-item'}
