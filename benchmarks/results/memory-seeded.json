@@ -1,0 +1,563 @@
+{
+  "date": "2026-12-25",
+  "machine": {
+    "chip": "Apple M5",
+    "memoryGb": 16,
+    "macos": "26.6.2"
+  },
+  "versions": {
+    "Electron": "45.8.2",
+    "whisper.cpp": "1.9.6",
+    "Whisper model": "ggml-large-v3-turbo-q5_0.bin"
+  },
+  "load": {
+    "before": [
+      6.12,
+      9.47,
+      10.48
+    ],
+    "after": [
+      30.96,
+      15.57,
+      12.58
+    ],
+    "otherWhisperServersBefore": 1,
+    "otherWhisperServersAfter": 3
+  },
+  "clipSeconds": 168,
+  "source": "seeded",
+  "meetingsSeeded": 30,
+  "phases": [
+    {
+      "name": "startup",
+      "startedAtMs": 0,
+      "endedAtMs": 15003,
+      "description": "launch, until the app settles"
+    },
+    {
+      "name": "idle",
+      "startedAtMs": 15003,
+      "endedAtMs": 45005,
+      "description": "menu bar only"
+    },
+    {
+      "name": "history-open",
+      "startedAtMs": 45005,
+      "endedAtMs": 65009,
+      "description": "history window open"
+    },
+    {
+      "name": "history-closed",
+      "startedAtMs": 65009,
+      "endedAtMs": 85013,
+      "description": "history window closed"
+    },
+    {
+      "name": "mcp-connected",
+      "startedAtMs": 85013,
+      "endedAtMs": 126567,
+      "description": "an assistant connected to the MCP server, calling its tools, for 30 s"
+    },
+    {
+      "name": "mcp-disconnected",
+      "startedAtMs": 126567,
+      "endedAtMs": 132044,
+      "description": "the assistant disconnected: the MCP server exits"
+    }
+  ],
+  "summaries": [
+    {
+      "phase": "startup",
+      "samples": 15,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 30705224,
+            "steadyBytes": 30508616
+          },
+          "rss": {
+            "peakBytes": 128401408,
+            "steadyBytes": 105693184
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 40485800,
+            "steadyBytes": 10781608
+          },
+          "rss": {
+            "peakBytes": 63619072,
+            "steadyBytes": 51707904
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 6718328,
+            "steadyBytes": 6685560
+          },
+          "rss": {
+            "peakBytes": 44793856,
+            "steadyBytes": 36274176
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 77876584,
+          "steadyBytes": 47975784
+        },
+        "rss": {
+          "peakBytes": 236814336,
+          "steadyBytes": 193675264
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 77876584,
+          "steadyBytes": 47975784
+        },
+        "rss": {
+          "peakBytes": 236814336,
+          "steadyBytes": 193675264
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "idle",
+      "samples": 30,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 30508616,
+            "steadyBytes": 30443080
+          },
+          "rss": {
+            "peakBytes": 105332736,
+            "steadyBytes": 104513536
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 10781608,
+            "steadyBytes": 10781608
+          },
+          "rss": {
+            "peakBytes": 52101120,
+            "steadyBytes": 51281920
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 6685560,
+            "steadyBytes": 6685560
+          },
+          "rss": {
+            "peakBytes": 36208640,
+            "steadyBytes": 36192256
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 47975784,
+          "steadyBytes": 47910248
+        },
+        "rss": {
+          "peakBytes": 193101824,
+          "steadyBytes": 192118784
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 47975784,
+          "steadyBytes": 47910248
+        },
+        "rss": {
+          "peakBytes": 193101824,
+          "steadyBytes": 192118784
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "history-open",
+      "samples": 20,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 42976936,
+            "steadyBytes": 42092200
+          },
+          "rss": {
+            "peakBytes": 130138112,
+            "steadyBytes": 120889344
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 147932192,
+            "steadyBytes": 53249056
+          },
+          "rss": {
+            "peakBytes": 73105408,
+            "steadyBytes": 63356928
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7553912,
+            "steadyBytes": 7553912
+          },
+          "rss": {
+            "peakBytes": 34881536,
+            "steadyBytes": 33013760
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 35505376,
+            "steadyBytes": 31794400
+          },
+          "rss": {
+            "peakBytes": 102105088,
+            "steadyBytes": 100564992
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 231805728,
+          "steadyBytes": 138384160
+        },
+        "rss": {
+          "peakBytes": 338018304,
+          "steadyBytes": 318709760
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 231805728,
+          "steadyBytes": 138384160
+        },
+        "rss": {
+          "peakBytes": 338018304,
+          "steadyBytes": 318709760
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "renderer": 1
+      }
+    },
+    {
+      "phase": "history-closed",
+      "samples": 20,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 39978664,
+            "steadyBytes": 39724712
+          },
+          "rss": {
+            "peakBytes": 127254528,
+            "steadyBytes": 126828544
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 35406856,
+            "steadyBytes": 18105352
+          },
+          "rss": {
+            "peakBytes": 63864832,
+            "steadyBytes": 63848448
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 31671520,
+            "steadyBytes": 7455608
+          },
+          "rss": {
+            "peakBytes": 34537472,
+            "steadyBytes": 34283520
+          }
+        },
+        {
+          "role": "renderer",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 0,
+            "steadyBytes": 0
+          },
+          "rss": {
+            "peakBytes": 96862208,
+            "steadyBytes": 0
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 67161640,
+          "steadyBytes": 65277480
+        },
+        "rss": {
+          "peakBytes": 317669376,
+          "steadyBytes": 225263616
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 67161640,
+          "steadyBytes": 65277480
+        },
+        "rss": {
+          "peakBytes": 317669376,
+          "steadyBytes": 225263616
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    },
+    {
+      "phase": "mcp-connected",
+      "samples": 32,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 39667368,
+            "steadyBytes": 39601820
+          },
+          "rss": {
+            "peakBytes": 45826048,
+            "steadyBytes": 28721152
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 18121736,
+            "steadyBytes": 18121736
+          },
+          "rss": {
+            "peakBytes": 33685504,
+            "steadyBytes": 22020096
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7455608,
+            "steadyBytes": 7455608
+          },
+          "rss": {
+            "peakBytes": 19300352,
+            "steadyBytes": 15228928
+          }
+        },
+        {
+          "role": "mcp-server",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 32769200,
+            "steadyBytes": 29852824
+          },
+          "rss": {
+            "peakBytes": 71385088,
+            "steadyBytes": 44679168
+          }
+        },
+        {
+          "role": "other",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 0,
+            "steadyBytes": 0
+          },
+          "rss": {
+            "peakBytes": 33357824,
+            "steadyBytes": 0
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 65244712,
+          "steadyBytes": 65170960
+        },
+        "rss": {
+          "peakBytes": 98811904,
+          "steadyBytes": 66568192
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 97948328,
+          "steadyBytes": 95097536
+        },
+        "rss": {
+          "peakBytes": 141082624,
+          "steadyBytes": 105381888
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1,
+        "other": 1
+      }
+    },
+    {
+      "phase": "mcp-disconnected",
+      "samples": 6,
+      "roles": [
+        {
+          "role": "main",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 39519888,
+            "steadyBytes": 39519888
+          },
+          "rss": {
+            "peakBytes": 22872064,
+            "steadyBytes": 21381120
+          }
+        },
+        {
+          "role": "gpu",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 18105328,
+            "steadyBytes": 18088944
+          },
+          "rss": {
+            "peakBytes": 16220160,
+            "steadyBytes": 16089088
+          }
+        },
+        {
+          "role": "network",
+          "processes": 1,
+          "footprint": {
+            "peakBytes": 7422840,
+            "steadyBytes": 7422840
+          },
+          "rss": {
+            "peakBytes": 11223040,
+            "steadyBytes": 10780672
+          }
+        }
+      ],
+      "electron": {
+        "footprint": {
+          "peakBytes": 65048056,
+          "steadyBytes": 65031672
+        },
+        "rss": {
+          "peakBytes": 49872896,
+          "steadyBytes": 48259072
+        }
+      },
+      "total": {
+        "footprint": {
+          "peakBytes": 65048056,
+          "steadyBytes": 65031672
+        },
+        "rss": {
+          "peakBytes": 49872896,
+          "steadyBytes": 48259072
+        }
+      },
+      "atEnd": {
+        "main": 1,
+        "gpu": 1,
+        "network": 1
+      }
+    }
+  ],
+  "budget": [
+    {
+      "name": "Idle (menu bar only)",
+      "phases": [
+        "idle",
+        "history-closed",
+        "idle-after-meeting"
+      ],
+      "measure": "steady",
+      "limitBytes": 157286400,
+      "measuredBytes": 65277480,
+      "worstPhase": "history-closed",
+      "met": true
+    },
+    {
+      "name": "MCP server, assistant connected",
+      "phases": [
+        "mcp-connected"
+      ],
+      "roles": [
+        "mcp-server"
+      ],
+      "measure": "steady",
+      "limitBytes": 83886080,
+      "measuredBytes": 29852824,
+      "worstPhase": "mcp-connected",
+      "met": true
+    }
+  ],
+  "leftBehind": [
+    {
+      "phase": "history-closed",
+      "comparedWith": "idle",
+      "processes": {}
+    },
+    {
+      "phase": "mcp-disconnected",
+      "comparedWith": "history-closed",
+      "processes": {}
+    }
+  ]
+}

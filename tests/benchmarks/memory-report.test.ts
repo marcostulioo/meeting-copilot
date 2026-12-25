@@ -142,6 +142,38 @@ describe('checkBudget', () => {
   })
 })
 
+describe('the MCP server budget', () => {
+  it("measures only the server's own process while an assistant is connected", () => {
+    const summaries = summarizePhases([
+      sample('mcp-connected', proc('main', 40, 120), proc('mcp-server', 30, 90)),
+      sample('mcp-connected', proc('main', 40, 120), proc('mcp-server', 34, 95))
+    ])
+    const rule = checkBudget(summaries, MEMORY_BUDGET).find((check) =>
+      check.name.startsWith('MCP server')
+    )
+    expect(rule).toMatchObject({ measuredBytes: 32 * MB, worstPhase: 'mcp-connected', met: true })
+  })
+
+  it('adds up the roles a rule names, and fails when none of them ran', () => {
+    const summaries = summarizePhases([
+      sample('idle', proc('main', 40, 120), proc('gpu', 20, 60), proc('network', 6, 30))
+    ])
+    const [both, absent] = checkBudget(summaries, [
+      {
+        name: 'main+gpu',
+        phases: ['idle'],
+        roles: ['main', 'gpu'],
+        measure: 'peak',
+        limitBytes: 100 * MB
+      },
+      { name: 'server', phases: ['idle'], roles: ['mcp-server'], measure: 'steady', limitBytes: MB }
+    ])
+    expect(both).toMatchObject({ measuredBytes: 60 * MB, met: true })
+    expect(absent).toMatchObject({ met: false })
+    expect(absent.measuredBytes).toBeUndefined()
+  })
+})
+
 describe('leftBehind', () => {
   it('lists the processes alive at the end of a phase that were not at the end of the one before', () => {
     const [before, after] = summarizePhases([
@@ -225,5 +257,12 @@ describe('renderMemoryMarkdown', () => {
     expect(markdown).toContain('**Note:** both Channels stayed pending')
     expect(markdown).toContain('| processing |  | n/a | n/a | 0 / 0 | 0 / 0 |')
     expect(markdown).toContain('**The run stopped early:** recording: the Meeting did not start')
+  })
+
+  it('says when the Meetings were written straight to the database instead', () => {
+    const markdown = renderMemoryMarkdown({ ...report, source: 'seeded', meetingsSeeded: 30 })
+    expect(markdown).toContain(
+      'Meetings: 30 written to the database before launch (no recording or import).'
+    )
   })
 })

@@ -11,6 +11,8 @@ export const PROCESS_ROLES = [
   'utility',
   'speaker-separation',
   'whisper-server',
+  // Started by an assistant, not by the app; the benchmark samples it next to the app's tree.
+  'mcp-server',
   'other'
 ] as const
 
@@ -43,6 +45,8 @@ const UTILITY_ROLES: Record<string, ProcessRole> = {
 
 export function processRole(args: string): ProcessRole {
   if (/(^|\/)whisper-server( |$)/.test(args)) return 'whisper-server'
+  // Electron's binary (or Node) running the server entry: before 'main', whose binary it shares.
+  if (/(^|\/)mcp-server\.js( |$)/.test(args)) return 'mcp-server'
   const type = /--type=(\S+)/.exec(args)?.[1]
   if (type === 'gpu-process') return 'gpu'
   if (type === 'renderer') return 'renderer'

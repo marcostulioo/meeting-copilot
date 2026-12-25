@@ -8,10 +8,19 @@
 //   BENCHMARK_SOURCE=import npm run benchmark:memory
 //       imports the clip instead of recording it: no capture permissions needed, and the
 //       processing phase (Final Transcript, Speaker separation) is the same pipeline
+//   BENCHMARK_SOURCE=seeded npm run benchmark:memory
+//       no Meeting at all: writes Meetings straight to the database before launch, then only
+//       idle, the history window and the MCP phases (about 3 minutes)
+//
+// Every run ends with an assistant connecting to the MCP server (ticket 29), started as an
+// assistant starts it: Electron's binary running out/main/mcp-server.js as Node, outside the
+// app's process tree, so it is sampled by pid next to the app's processes.
 //
 // It plays a pt-BR clip with `afplay` while recording, so keep the volume up and nobody
 // talking; it takes about 10 minutes. The models come from your installed ones. Close other
 // heavy work first: the report records the load average and other whisper-server processes.
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,6 +39,7 @@ import {
 } from '../lib/memory-report'
 import { runPhases, type Phase } from '../lib/phases'
 import { appProcessTree, parseFootprint, parsePs, processRole, type PsRow } from '../lib/processes'
+import { writeMeetings, type FixtureMeeting } from '../../tests/support/meeting-database'
 
 const ROOT = process.cwd()
 const TMP = process.env.TMPDIR ?? '/tmp'
@@ -38,11 +48,19 @@ const STAGE = join(TMP, 'meeting-copilot-benchmark-app')
 const DATA_DIR = join(TMP, 'meeting-copilot-benchmark')
 const DB = join(DATA_DIR, 'meeting-copilot.sqlite')
 const LOG = join(STAGE, 'app.log')
-/** Matches the app's main process (and no helper) in pgrep/pkill. */
-const APP_PROCESS = `MacOS/Electron ${STAGE}`
+/** Matches the app's main process (and no helper, nor the MCP server) in pgrep/pkill. */
+const APP_PROCESS = `MacOS/Electron ${STAGE}$`
+const ELECTRON_APP =
+  process.env.MEETING_COPILOT_ELECTRON_APP || join(ROOT, 'node_modules/electron/dist/Electron.app')
 const RESULTS = join(ROOT, 'benchmarks/results')
 
-const SOURCE = process.env.BENCHMARK_SOURCE === 'import' ? 'import' : 'live'
+const SOURCE =
+  process.env.BENCHMARK_SOURCE === 'import' || process.env.BENCHMARK_SOURCE === 'seeded'
+    ? process.env.BENCHMARK_SOURCE
+    : 'live'
+/** Meetings written before launch with BENCHMARK_SOURCE=seeded. */
+const SEEDED_MEETINGS = 30
+const MCP_CONNECTED_MS = 30_000
 const IDLE_MS = 30_000
 const WINDOW_MS = 20_000
 const STARTUP_SETTLE_MS = 15_000
@@ -67,9 +85,14 @@ const loadAverage = (): number[] =>
 /** Every process on the machine, with its full command line. */
 const readPs = (): PsRow[] => parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,rss=,args=']))
 
+/** Processes outside the app's tree to sample too (the MCP server while it runs). */
+const extraPids = new Set<number>()
+
 function readProcesses(rootPid: number): ProcessSample[] {
-  const tree = appProcessTree(readPs(), rootPid)
-  if (tree.length === 0) throw new Error('the app is no longer running')
+  const rows = readPs()
+  const appTree = appProcessTree(rows, rootPid)
+  if (appTree.length === 0) throw new Error('the app is no longer running')
+  const tree = [...appTree, ...rows.filter((row) => extraPids.has(row.pid))]
   const pidArgs = tree.flatMap((row) => ['-p', String(row.pid)])
   const footprints = parseFootprint(
     tryRun('footprint', ['--noCategories', '-f', 'bytes', ...pidArgs])
@@ -106,6 +129,40 @@ async function waitFor<T>(
   throw new Error(`timed out waiting for ${what}`)
 }
 
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Meetings of 45 minutes, each with a Summary, as the app would have stored them. */
+function seededMeetings(): FixtureMeeting[] {
+  const script = readFileSync(join(ROOT, 'benchmarks/fixtures/meeting-ptbr.txt'), 'utf8')
+    .split(/(?<=[.!?])\s+/)
+    .filter(Boolean)
+  return Array.from({ length: SEEDED_MEETINGS }, (_, i) => ({
+    id: `seeded-${i}`,
+    title: `Reunião ${i + 1}`,
+    createdAt: new Date(Date.now() - (i + 1) * 86_400_000),
+    durationMs: 45 * 60_000,
+    segments: Array.from({ length: 540 }, (_, j) => ({
+      speaker: `Speaker ${(j % 3) + 1}`,
+      startMs: j * 5_000,
+      text: script[j % script.length]
+    })),
+    summary: {
+      decisions: [{ text: 'Seguir com o plano do trimestre', evidence: [3] }],
+      actionItems: [
+        { text: 'Revisar o orçamento', owner: 'Ana', dueDate: 'sexta', evidence: [10] },
+        { text: 'Mandar o resumo para o time', owner: 'Bruno', evidence: [20] }
+      ]
+    }
+  }))
+}
+
 function appPid(): number | undefined {
   const pid = tryRun('pgrep', ['-f', APP_PROCESS]).trim().split('\n')[0]
   return pid ? Number(pid) : undefined
@@ -116,6 +173,7 @@ test('memory benchmark', async () => {
   rmSync(DATA_DIR, { recursive: true, force: true })
   mkdirSync(DATA_DIR, { recursive: true })
 
+  if (SOURCE === 'seeded') await writeMeetings(seededMeetings(), DATA_DIR)
   const clip = join(DATA_DIR, 'meeting-ptbr.aiff')
   run('say', [
     '-v',
@@ -175,7 +233,9 @@ test('memory benchmark', async () => {
           ? 'Final Transcript, Speaker separation, Summary'
           : `importing the ${clipSeconds} s clip: Final Transcript, Speaker separation, Summary`,
       'sidecar-idle-timeout': "waiting for whisper-server's idle timeout",
-      'idle-after-meeting': 'menu bar only again, sidecars gone'
+      'idle-after-meeting': 'menu bar only again, sidecars gone',
+      'mcp-connected': `an assistant connected to the MCP server, calling its tools, for ${MCP_CONNECTED_MS / 1000} s`,
+      'mcp-disconnected': 'the assistant disconnected: the MCP server exits'
     }
     const recording: Phase = {
       name: 'recording',
@@ -263,8 +323,53 @@ test('memory benchmark', async () => {
       },
       { name: 'idle-after-meeting', run: () => sleep(IDLE_MS) }
     ]
+    let mcpPid = 0
+    const mcpPhases: Phase[] = [
+      {
+        name: 'mcp-connected',
+        run: async () => {
+          const transport = new StdioClientTransport({
+            command: join(ELECTRON_APP, 'Contents/MacOS/Electron'),
+            args: [join(STAGE, 'out/main/mcp-server.js')],
+            env: { ELECTRON_RUN_AS_NODE: '1', MEETING_COPILOT_DATA_DIR: DATA_DIR },
+            stderr: 'ignore'
+          })
+          const client = new Client({ name: 'memory-benchmark', version: '1.0.0' })
+          await client.connect(transport)
+          mcpPid = transport.pid ?? 0
+          extraPids.add(mcpPid)
+          const deadline = Date.now() + MCP_CONNECTED_MS
+          try {
+            // What an assistant does: search, read the Meetings it found, list Action Items.
+            while (Date.now() < deadline) {
+              const found = await client.callTool({ name: 'search_meetings', arguments: {} })
+              const { meetings } = JSON.parse(
+                (found.content as { text?: string }[]).map((block) => block.text ?? '').join('')
+              ) as { meetings: { id: string }[] }
+              const ids = meetings.map((meeting) => meeting.id)
+              for (const id of ids.slice(0, 5)) {
+                await client.callTool({ name: 'get_meeting', arguments: { meetingId: id } })
+              }
+              await client.callTool({ name: 'search_meetings', arguments: { query: 'orçamento' } })
+              await client.callTool({ name: 'list_action_items', arguments: {} })
+              await sleep(3_000)
+            }
+          } finally {
+            await client.close()
+          }
+        }
+      },
+      {
+        name: 'mcp-disconnected',
+        run: async () => {
+          await waitFor('the MCP server to exit', 10_000, () => !isRunning(mcpPid))
+          await sleep(5_000)
+        }
+      }
+    ]
 
-    const result = await runPhases(phases, {
+    const meetingPhases = SOURCE === 'seeded' ? phases.slice(0, 4) : phases
+    const result = await runPhases([...meetingPhases, ...mcpPhases], {
       intervalMs: 1_000,
       sample: async () => readProcesses(pid)
     })
@@ -308,6 +413,7 @@ test('memory benchmark', async () => {
       },
       clipSeconds,
       source: SOURCE,
+      ...(SOURCE === 'seeded' ? { meetingsSeeded: SEEDED_MEETINGS } : {}),
       phases: result.phases.map((p) => ({
         ...p,
         description:
@@ -316,8 +422,21 @@ test('memory benchmark', async () => {
           (p.name === 'recording' && captureBlocked ? ' (**capture blocked**, see below)' : '')
       })),
       summaries,
-      budget: checkBudget(summaries, MEMORY_BUDGET),
-      leftBehind: [...compare('history-closed', 'idle'), ...compare('idle-after-meeting', 'idle')],
+      // Only the rules this run can measure (a seeded run has no Meeting to measure).
+      budget: checkBudget(
+        summaries,
+        MEMORY_BUDGET.filter((rule) =>
+          rule.phases.some((phase) => result.phases.some((ran) => ran.name === phase))
+        )
+      ),
+      leftBehind: [
+        ...compare('history-closed', 'idle'),
+        ...compare('idle-after-meeting', 'idle'),
+        ...compare(
+          'mcp-disconnected',
+          SOURCE === 'seeded' ? 'history-closed' : 'idle-after-meeting'
+        )
+      ],
       meeting: stage
         ? { stage, failure: failure || undefined, summaryFailure: summaryFailure || undefined }
         : undefined,

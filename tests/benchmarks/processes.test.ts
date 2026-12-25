@@ -36,6 +36,12 @@ describe('processRole', () => {
       'renderer'
     ],
     ['/opt/homebrew/bin/whisper-server --model /m/ggml.bin --port 5000', 'whisper-server'],
+    ['/x/Electron.app/Contents/MacOS/Electron /tmp/stage/out/main/mcp-server.js', 'mcp-server'],
+    [
+      '/Applications/Meeting Copilot.app/Contents/MacOS/Meeting Copilot /Applications/Meeting Copilot.app/Contents/Resources/app.asar/out/main/mcp-server.js',
+      'mcp-server'
+    ],
+    ['node out/main/mcp-server.js', 'mcp-server'],
     ['/x/chrome_crashpad_handler --monitor-self', 'other']
   ])('%s is %s', (args, role) => {
     expect(processRole(args)).toBe(role)

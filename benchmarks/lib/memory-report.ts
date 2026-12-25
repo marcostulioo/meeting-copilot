@@ -128,11 +128,17 @@ export type BenchmarkPhase =
   | 'processing'
   | 'sidecar-idle-timeout'
   | 'idle-after-meeting'
+  | 'mcp-connected'
+  | 'mcp-disconnected'
 
-/** A budget line: the app's total footprint over some phases must stay under a limit. */
+/**
+ * A budget line: the footprint over some phases must stay under a limit; the app's total, or
+ * only the processes of `roles` (their steady or peak values added up).
+ */
 export interface BudgetRule {
   name: string
   phases: BenchmarkPhase[]
+  roles?: ProcessRole[]
   /** `steady` for states the app sits in, `peak` for work that comes and goes. */
   measure: 'peak' | 'steady'
   limitBytes: number
@@ -158,16 +164,30 @@ export const MEMORY_BUDGET: BudgetRule[] = [
     phases: ['recording', 'processing'],
     measure: 'peak',
     limitBytes: 2560 * MB
+  },
+  {
+    // Ticket 29: the process an assistant starts; the app itself is unchanged.
+    name: 'MCP server, assistant connected',
+    phases: ['mcp-connected'],
+    roles: ['mcp-server'],
+    measure: 'steady',
+    limitBytes: 80 * MB
   }
 ]
 
 export function checkBudget(summaries: PhaseSummary[], rules: BudgetRule[]): BudgetCheck[] {
   return rules.map((rule) => {
     let worst: PhaseSummary | undefined
-    const value = (summary: PhaseSummary): number | undefined =>
-      rule.measure === 'peak'
-        ? summary.total.footprint?.peakBytes
-        : summary.total.footprint?.steadyBytes
+    const pick = (stat: Stat | null | undefined): number | undefined =>
+      rule.measure === 'peak' ? stat?.peakBytes : stat?.steadyBytes
+    const value = (summary: PhaseSummary): number | undefined => {
+      if (!rule.roles) return pick(summary.total.footprint)
+      const values = summary.roles
+        .filter((role) => rule.roles!.includes(role.role))
+        .map((role) => pick(role.footprint))
+      if (values.length === 0 || values.some((bytes) => bytes === undefined)) return undefined
+      return values.reduce<number>((sum, bytes) => sum + bytes!, 0)
+    }
     let measuredBytes: number | undefined
     for (const summary of summaries) {
       if (!(rule.phases as string[]).includes(summary.phase)) continue
@@ -212,8 +232,13 @@ export interface MemoryReport {
     otherWhisperServersAfter: number
   }
   clipSeconds: number
-  /** How the clip became a Meeting: recorded live through the capture, or imported as a file. */
-  source: 'live' | 'import'
+  /**
+   * How the clip became a Meeting: recorded live through the capture, or imported as a file;
+   * or no clip, with Meetings written straight to the database before launch (`seeded`).
+   */
+  source: 'live' | 'import' | 'seeded'
+  /** How many Meetings were written before launch, when `seeded`. */
+  meetingsSeeded?: number
   phases: { name: string; description: string; startedAtMs: number; endedAtMs: number }[]
   summaries: PhaseSummary[]
   budget: BudgetCheck[]
@@ -254,7 +279,9 @@ export function renderMemoryMarkdown(report: MemoryReport): string {
       `other whisper-server processes on the machine: ${load.otherWhisperServersBefore} / ${load.otherWhisperServersAfter}. ` +
       (report.source === 'live'
         ? `Meeting: ${report.clipSeconds} s clip recorded live as system audio.`
-        : `Meeting: ${report.clipSeconds} s clip imported as a file (no live recording).`),
+        : report.source === 'import'
+          ? `Meeting: ${report.clipSeconds} s clip imported as a file (no live recording).`
+          : `Meetings: ${report.meetingsSeeded ?? 0} written to the database before launch (no recording or import).`),
     ''
   )
   lines.push(
