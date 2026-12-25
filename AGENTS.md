@@ -14,6 +14,15 @@ Personal, local-first, bot-free meeting assistant for macOS (Electron + TypeScri
 - `npm run test:coverage` enforces thresholds and must pass before a ticket is done: engine (`src/engine`), recorder (`src/recorder`), first-run setup (`src/setup`), `evals/lib` and `benchmarks/lib` ≥ 90% lines/statements/functions and ≥ 80% branches; renderer (`src/renderer`) ≥ 80% on all four. The source of truth is `vitest.config.mts`. Never lower a threshold to make a change pass; add the missing tests.
 - Excluded from coverage, on purpose: the Electron main process, preload and IPC wiring (kept thin, no domain logic) and entry files. If logic creeps into them, move it into the engine or a tested module instead of excluding it.
 
+## Resource budget
+
+The app is used every day on a 16 GB Mac, so every change keeps it light. These are acceptance criteria for every ticket that adds work or a process:
+
+- Idle (menu bar only) stays at about 45–75 MB phys_footprint; a feature adds at most ~5 MB idle.
+- The peak during a Meeting does not grow: background work (e.g. indexing) queues behind whisper-server instead of running beside it.
+- Nothing new stays resident: extra processes start on demand and exit when idle, and `npm run benchmark:memory` shows it (add a phase for any new process).
+- Event-driven over polling; no new always-on timers beyond the existing hourly housekeeping.
+
 ## Agent skills
 
 ### Issue tracker

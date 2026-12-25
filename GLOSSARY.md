@@ -89,3 +89,25 @@ _Avoid_: task, to-do
 **Open Question**:
 A question raised in the Meeting that was left unanswered.
 _Avoid_: pending item, issue
+
+### Organizing and reusing Meetings
+
+**Folder**:
+A named group of Meetings chosen by the User. A Meeting is in at most one Folder, or in none; Folders don't nest.
+_Avoid_: tag, project, label
+
+**Context export**:
+One or more Meetings rendered as Markdown meant to be pasted into, or served to, an assistant app as context: Summary first, then a compact Final Transcript.
+_Avoid_: dump, bundle
+
+**Question**:
+Something the User asks across their recent Meetings from inside the app. Questions and their Answers are not stored.
+_Avoid_: query, prompt, chat
+
+**Answer**:
+The reply to a Question, built only from Segments of the User's recent Meetings, each claim backed by a Citation; when no Segment supports it, the Answer says so.
+_Avoid_: response, completion
+
+**Citation**:
+A link from an Answer to the Segment it relies on, opening the Meeting at that Segment.
+_Avoid_: source, reference
