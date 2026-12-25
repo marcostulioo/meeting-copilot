@@ -22,6 +22,7 @@ The app is used every day on a 16 GB Mac, so every change keeps it light. These 
 - The peak during a Meeting does not grow: background work (e.g. indexing) queues behind whisper-server instead of running beside it.
 - Nothing new stays resident: extra processes start on demand and exit when idle, and `npm run benchmark:memory` shows it (add a phase for any new process).
 - Event-driven over polling; no new always-on timers beyond the existing hourly housekeeping.
+- Exception: an opt-in, event-driven native helper (e.g. call detection) may stay running while its Setting is on, if it stays under ~10 MB and 0% CPU idle.
 
 ## Agent skills
 
