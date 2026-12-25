@@ -37,9 +37,9 @@ The Meetings in these images are the project's **synthetic eval meetings** (scri
 
 <p align="center"><img src="docs/images/provisional-transcript.gif" width="380" alt="The floating Provisional Transcript window filling in as the call goes, then User Notes being typed"></p>
 
-**A Meeting once it is ready.** It has a generated title, a Summary with owners, due dates and timestamps, Speakers renamed from "Speaker 1, 2, 3", your User Notes, and **Export…** / **Copy as context** buttons that produce Markdown made to paste into an assistant like Claude (and still fine in Obsidian).
+**A Meeting once it is ready.** It has a generated title, a Summary with owners, due dates and timestamps, Speakers renamed from "Speaker 1, 2, 3", your User Notes, and **Export…** / **Copy as context** buttons that produce Markdown made to paste into an assistant like Claude (and still fine in Obsidian). Meetings can be grouped into **Folders**: the sidebar filters the history (and search) by Folder, a Meeting moves through its **Folder** menu or by dragging it onto a Folder, and the export names its Folder.
 
-![History window: a ready Meeting with its Summary, renamed Speakers and User Notes](docs/images/history-summary.png)
+![History window: the "Engenharia" Folder selected in the sidebar, and one of its Meetings open with its Summary, Folder menu and renamed Speakers](docs/images/history-summary.png)
 
 **Copy as context.** One Meeting, or several picked in the history (ticked, by date range or all), goes to the clipboard as one Markdown document for an assistant, within a token budget (150,000 by default). Front matter first, then the Summary with evidence timestamps that also appear in the transcript, your labeled User Notes and a compact Final Transcript with one line per Speaker turn. When it doesn't fit, transcripts are left out first, then User Notes, then Summaries, oldest Meetings first, and the document says what was cut.
 
@@ -473,7 +473,7 @@ What building it taught:
 - **v1.1, in progress** (tickets in [`.scratch/v1.1/issues/`](.scratch/v1.1/issues/)):
   - ✅ **Context export:** Markdown made to paste into an assistant, single or several Meetings within a token budget.
   - ✅ **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app (it gets a Folder filter with Folders).
-  - 🚧 **Folders:** group Meetings, filter the history and scope search and exports.
+  - ✅ **Folders:** group Meetings, filter the history by Folder, search within one, copy a whole Folder as context; the export names the Folder.
   - 🚧 **Call detection:** an event-driven Core Audio helper (~4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. The [prototype](https://github.com/marcostulioo/meeting-copilot/tree/prototype/call-detection) is done.
   - ⏳ **Search by meaning, then questions with Citations** over recent Meetings: local embeddings that expire after 7–30 days, in an on-demand process.
 - **Later:** a Developer ID signed, notarized build; checking echo removal on a real speaker and microphone (a signal-level check could catch echo Whisper mishears too much to match by text); re-transcribing imported files (the app keeps no copy of them today).
@@ -488,6 +488,8 @@ Audio never leaves your Mac ([ADR 0001](docs/adr/0001-audio-never-leaves-the-mac
 ## How the demo images were made
 
 The shell that built this project has no Screen Recording permission, so the windows were captured **offscreen** instead. A throwaway Electron script ran the real engine, IPC bridge, preload and renderer bundles on a temporary `MEETING_COPILOT_DATA_DIR`. It imported four synthetic meetings (real transcription and Speaker separation), fed a fifth into a live Meeting frame by frame (real Provisional Transcript), and rendered each window with offscreen rendering at 2× before saving it with `webContents.capturePage()`. The Summaries came from a local stand-in provider that answered with the dataset's ground truth, inside that temporary folder only. The GIFs were assembled from captured frames with `gifsicle`. The Copy as context and Settings images were captured the same way, offscreen at 2×, from the real renderer bundle with a stand-in preload that serves four synthetic Meetings; the token count shown is the real formatter's estimate for the two ticked Meetings.
+
+The history image was retaken for Folders (ticket 27) the same way, with one difference: its six Meetings' transcripts and Speaker turns came from the dataset scripts, answered by the test suite's fake `whisper-server` and fake Speaker separation process, instead of from real transcription. The engine, IPC, preload and renderer were the real ones.
 
 ## License
 
