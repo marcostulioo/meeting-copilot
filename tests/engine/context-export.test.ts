@@ -41,6 +41,7 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   mainLanguage: 'english',
   summaryFailureReason: null,
   audioKeptAt: null,
+  folder: null,
   finalTranscript: [],
   speakers: [],
   summary: null,

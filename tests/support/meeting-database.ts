@@ -59,7 +59,8 @@ export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string
         durationMs: meeting.durationMs ?? null,
         mainLanguage: null,
         summaryFailureReason: null,
-        audioKeptAt: null
+        audioKeptAt: null,
+        folder: null
       })
       store.saveFinalTranscript(
         meeting.id,

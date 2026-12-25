@@ -12,7 +12,8 @@ const meeting = (stage: MeetingStage): Meeting => ({
   durationMs: null,
   mainLanguage: null,
   summaryFailureReason: null,
-  audioKeptAt: null
+  audioKeptAt: null,
+  folder: null
 })
 
 describe('at launch', () => {

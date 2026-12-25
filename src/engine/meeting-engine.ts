@@ -43,6 +43,8 @@ import type {
   EngineEvent,
   EngineEventListener,
   ExportSettings,
+  Folder,
+  FolderScope,
   Meeting,
   MeetingDetail,
   MeetingMarkdown,
@@ -191,15 +193,40 @@ export interface MeetingEngine {
    * not ready. Resolves once it is transcribing.
    */
   retranscribeMeeting(meetingId: string): Promise<void>
-  /** Meetings, most recent first. */
-  listMeetings(): Meeting[]
+  /**
+   * Meetings, most recent first: all of them, or only those in a Folder (or in none) when given
+   * a scope.
+   */
+  listMeetings(scope?: FolderScope): Meeting[]
   getMeeting(id: string): MeetingDetail | undefined
   /**
    * Full-text search over Meeting titles, User Notes and Final Transcript Segments, best
-   * matches first (titles, then User Notes, then Segments).
+   * matches first (titles, then User Notes, then Segments), within a Folder (or the Meetings in
+   * none) when given a scope.
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
-  searchMeetings(query: string): SearchHit[]
+  searchMeetings(query: string, scope?: FolderScope): SearchHit[]
+  /** The User's Folders by name, each with how many Meetings are in it. */
+  listFolders(): Folder[]
+  /**
+   * Creates an empty Folder with the name, trimmed. Throws for a blank name or one another
+   * Folder has (ignoring case).
+   */
+  createFolder(name: string): Folder
+  /**
+   * Renames a Folder, with the same rules as `createFolder`; its Meetings show and export the
+   * new name. Throws for an unknown Folder.
+   */
+  renameFolder(id: string, name: string): void
+  /**
+   * Deletes a Folder; its Meetings stay, in no Folder. Does nothing for an unknown Folder.
+   */
+  deleteFolder(id: string): void
+  /**
+   * Puts a Meeting in a Folder (out of the one it was in, if any), or in none for null, at any
+   * stage. Throws for an unknown Meeting or Folder.
+   */
+  moveMeeting(meetingId: string, folderId: string | null): void
   /**
    * Sets the Meeting's title, trimmed; search follows it, and later Summaries keep it instead
    * of the generated one. Throws for a blank title or an unknown Meeting.
@@ -234,7 +261,7 @@ export interface MeetingEngine {
   regenerateSummary(id: string): Promise<void>
   /**
    * The Meeting as Markdown made to be read by an assistant and by the User: YAML front matter
-   * (title, date, duration, Speakers, source, language, ID), then the Summary with the
+   * (title, date, duration, Speakers, Folder, source, language, ID), then the Summary with the
    * timestamps of its evidence, the User Notes and a compact Final Transcript (a turn per
    * Speaker); and a file name from its date and title. Throws for an unknown Meeting.
    */
@@ -334,7 +361,8 @@ const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date)
   durationMs: null,
   mainLanguage: null,
   summaryFailureReason: null,
-  audioKeptAt: null
+  audioKeptAt: null,
+  folder: null
 })
 /**
  * Tuned by the diarization eval (`npm run eval:der`, evals/results/der.md): the lowest DER on
@@ -1016,6 +1044,20 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   // The check alone must not keep a process (a test, a script) alive.
   audioRetentionTimer.unref()
 
+  /**
+   * A Folder name as stored: trimmed, not blank and not another Folder's (ignoring case; the
+   * Folder `renaming` may keep its own name in another case).
+   */
+  const folderName = (name: string, renaming?: string): string => {
+    const trimmed = nonBlank('A Folder name')(name)
+    const key = trimmed.toLocaleLowerCase()
+    const taken = store
+      .listFolders()
+      .find((f) => f.id !== renaming && f.name.toLocaleLowerCase() === key)
+    if (taken) throw new Error(`There is already a Folder named “${taken.name}”`)
+    return trimmed
+  }
+
   const requireMeeting = (id: string): MeetingDetail => {
     assertOpen()
     const meeting = getMeeting(id)
@@ -1127,7 +1169,38 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return store.getProvisionalTranscript(meetingId)
     },
 
-    listMeetings: () => store.listMeetings(),
+    listMeetings: (scope) => store.listMeetings(scope),
+
+    listFolders() {
+      assertOpen()
+      return store.listFolders()
+    },
+
+    createFolder(name) {
+      assertOpen()
+      const folder: Folder = { id: randomUUID(), name: folderName(name), meetingCount: 0 }
+      store.insertFolder(folder.id, folder.name, now().toISOString())
+      return folder
+    },
+
+    renameFolder(id, name) {
+      assertOpen()
+      if (!store.renameFolder(id, folderName(name, id))) throw new Error(`Folder not found: ${id}`)
+    },
+
+    deleteFolder(id) {
+      assertOpen()
+      store.deleteFolder(id)
+    },
+
+    moveMeeting(meetingId, folderId) {
+      assertOpen()
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      if (folderId !== null && !store.listFolders().some((f) => f.id === folderId)) {
+        throw new Error(`Folder not found: ${folderId}`)
+      }
+      store.setFolder(meetingId, folderId)
+    },
 
     getMeeting,
 
@@ -1190,9 +1263,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       track(summarize(id))
     },
 
-    searchMeetings(query) {
+    searchMeetings(query, scope) {
       assertOpen()
-      return store.search(query)
+      return store.search(query, scope)
     },
 
     renameMeeting(id, title) {

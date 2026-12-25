@@ -29,6 +29,7 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   mainLanguage: 'english',
   summaryFailureReason: null,
   audioKeptAt: null,
+  folder: null,
   finalTranscript: [],
   speakers: [],
   summary: null,
@@ -231,10 +232,7 @@ describe('the Markdown of a Meeting', () => {
   })
 
   test('names the Folder the Meeting is in', () => {
-    const { markdown } = renderMeetingMarkdown({
-      ...aMeeting(),
-      folder: { name: 'Product' }
-    })
+    const { markdown } = renderMeetingMarkdown(aMeeting({ folder: { id: 'f1', name: 'Product' } }))
 
     expect(markdown).toContain('duration: "1:02:03"\nfolder: "Product"\nsource: live\n')
   })

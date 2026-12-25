@@ -20,7 +20,6 @@ export {
   renderCopyableText,
   renderMeetingMarkdown
 } from './markdown-export'
-export type { ContextMeeting } from './markdown-export'
 // Read-only access for processes outside the app (the MCP server).
 export { openMeetingReader } from './meeting-reader'
 export type { MeetingReader, StoredActionItem } from './meeting-reader'

@@ -45,6 +45,28 @@ export interface Meeting {
    * its Final Transcript; null when no audio is kept (deleted, never kept, or imported).
    */
   audioKeptAt: string | null
+  /** The Folder the User put the Meeting in; null while it is in none. */
+  folder: FolderRef | null
+}
+
+/** A named group of Meetings chosen by the User. Folders don't nest. */
+export interface Folder {
+  id: string
+  /** Unique among Folders, ignoring case. */
+  name: string
+  /** How many Meetings are in it. */
+  meetingCount: number
+}
+
+/** Which Folder a Meeting is in, as a Meeting carries it. */
+export type FolderRef = Pick<Folder, 'id' | 'name'>
+
+/**
+ * Which Meetings a list or a search covers: the ones in the Folder `folderId`, or, for null, the
+ * ones in no Folder. Without a scope, every Meeting.
+ */
+export interface FolderScope {
+  folderId: string | null
 }
 
 export interface Segment {

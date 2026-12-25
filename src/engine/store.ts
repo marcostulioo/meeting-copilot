@@ -5,6 +5,8 @@ import type { CarriedWord } from './transcriber'
 import type {
   ActionItem,
   Channel,
+  Folder,
+  FolderScope,
   Meeting,
   MeetingSource,
   MeetingStage,
@@ -180,6 +182,19 @@ const migrations: string[] = [
   // Re-transcription (ticket 23): a Summary made from a Final Transcript replaced since.
   `
   ALTER TABLE summaries ADD COLUMN stale INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Folders (ticket 27): a Meeting is in at most one, or none (folder_id NULL). Deleting a
+  // Folder leaves its Meetings in none (ON DELETE SET NULL). The engine refuses names that differ
+  // only in case; the index backs it up for ASCII letters.
+  `
+  CREATE TABLE folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX folders_by_name ON folders(name COLLATE NOCASE);
+  ALTER TABLE meetings ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE SET NULL;
+  CREATE INDEX meetings_by_folder ON meetings(folder_id);
   `
 ]
 
@@ -188,6 +203,22 @@ const SEGMENTS_WITH_SPEAKER_NAMES = `FROM segments s
   LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker`
 /** A Segment's Speaker as the User named them, or its label. */
 const SPEAKER_NAME = 'COALESCE(n.name, s.speaker)'
+
+/** Meetings ("m") with the name of their Folder, for MeetingRow. */
+const MEETINGS_WITH_FOLDERS = `SELECT m.*, f.name AS folder_name FROM meetings m
+  LEFT JOIN folders f ON f.id = m.folder_id`
+
+/**
+ * SQL that keeps the Meetings ("m") in a FolderScope, with its parameters: every Meeting without
+ * one, those in no Folder for a null `folderId`.
+ */
+function folderFilter(scope: FolderScope | undefined): {
+  sql: string
+  params: { folder?: string | null }
+} {
+  if (!scope) return { sql: '1', params: {} }
+  return { sql: 'm.folder_id IS :folder', params: { folder: scope.folderId } }
+}
 
 const SEARCH_LIMIT = 50
 /** Tokens of context the excerpt keeps around a match in a Segment. */
@@ -204,6 +235,9 @@ interface MeetingRow {
   main_language: string | null
   summary_failure_reason: string | null
   audio_kept_at: string | null
+  folder_id: string | null
+  /** From the Meeting's Folder (see MEETINGS_WITH_FOLDERS). */
+  folder_name: string | null
 }
 
 interface SummaryRow {
@@ -248,7 +282,8 @@ const toMeeting = (row: MeetingRow): Meeting => ({
   durationMs: row.duration_ms,
   mainLanguage: row.main_language,
   summaryFailureReason: row.summary_failure_reason,
-  audioKeptAt: row.audio_kept_at
+  audioKeptAt: row.audio_kept_at,
+  folder: row.folder_id === null ? null : { id: row.folder_id, name: row.folder_name! }
 })
 
 const toSegment = (row: SegmentRow): Segment => ({
@@ -340,13 +375,54 @@ export class Store {
   }
 
   getMeeting(id: string): Meeting | undefined {
-    const row = this.db.prepare('SELECT * FROM meetings WHERE id = ?').get(id)
+    const row = this.db.prepare(`${MEETINGS_WITH_FOLDERS} WHERE m.id = ?`).get(id)
     return row ? toMeeting(row as unknown as MeetingRow) : undefined
   }
 
-  listMeetings(): Meeting[] {
-    const rows = this.db.prepare('SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC').all()
+  /** Meetings in the scope (all without one), most recent first. */
+  listMeetings(scope?: FolderScope): Meeting[] {
+    const filter = folderFilter(scope)
+    const rows = this.db
+      .prepare(
+        `${MEETINGS_WITH_FOLDERS} WHERE ${filter.sql} ORDER BY m.created_at DESC, m.rowid DESC`
+      )
+      .all(filter.params)
     return (rows as unknown as MeetingRow[]).map(toMeeting)
+  }
+
+  /** Folders by name (ignoring case), each with how many Meetings are in it. */
+  listFolders(): Folder[] {
+    return this.db
+      .prepare(
+        `SELECT f.id, f.name, COUNT(m.id) AS meetingCount FROM folders f
+         LEFT JOIN meetings m ON m.folder_id = f.id
+         GROUP BY f.id ORDER BY f.name COLLATE NOCASE, f.name`
+      )
+      .all() as unknown as Folder[]
+  }
+
+  insertFolder(id: string, name: string, createdAt: string): void {
+    this.db
+      .prepare('INSERT INTO folders (id, name, created_at) VALUES (?, ?, ?)')
+      .run(id, name, createdAt)
+  }
+
+  /** Returns false when there is no such Folder. */
+  renameFolder(id: string, name: string): boolean {
+    return this.db.prepare('UPDATE folders SET name = ? WHERE id = ?').run(name, id).changes > 0
+  }
+
+  /**
+   * Deletes the Folder; its Meetings are left in none (ON DELETE SET NULL). Returns false when
+   * there was no such Folder.
+   */
+  deleteFolder(id: string): boolean {
+    return this.db.prepare('DELETE FROM folders WHERE id = ?').run(id).changes > 0
+  }
+
+  /** Puts the Meeting in the Folder, or in none for null. */
+  setFolder(meetingId: string, folderId: string | null): void {
+    this.db.prepare('UPDATE meetings SET folder_id = ? WHERE id = ?').run(folderId, meetingId)
   }
 
   setStage(id: string, stage: MeetingStage, failureReason: string | null): void {
@@ -667,9 +743,10 @@ export class Store {
    * come first, then User Notes, then Segments, each ranked by FTS5's bm25 (best first). At
    * most `limit` hits.
    */
-  search(query: string, limit = SEARCH_LIMIT): SearchHit[] {
+  search(query: string, scope?: FolderScope, limit = SEARCH_LIMIT): SearchHit[] {
     const match = toMatchQuery(query)
     if (!match) return []
+    const filter = folderFilter(scope)
     const rows = this.db
       .prepare(
         `SELECT * FROM (
@@ -682,7 +759,7 @@ export class Store {
                   CASE field WHEN 'title' THEN 0 ELSE 1 END AS source_order, rank AS score
            FROM meeting_text_fts
            JOIN meetings m ON m.id = meeting_text_fts.meeting_id
-           WHERE meeting_text_fts MATCH :match
+           WHERE meeting_text_fts MATCH :match AND ${filter.sql}
            UNION ALL
            SELECT m.id, m.title, m.created_at, 'segment', s.id, s.start_ms,
                   snippet(segments_fts, 0, :start, :end, '…', :tokens),
@@ -690,7 +767,7 @@ export class Store {
            FROM segments_fts
            JOIN segments s ON s.id = segments_fts.rowid
            JOIN meetings m ON m.id = s.meeting_id
-           WHERE segments_fts MATCH :match
+           WHERE segments_fts MATCH :match AND ${filter.sql}
          )
          ORDER BY source_order, score, start_ms
          LIMIT :limit`
@@ -700,7 +777,8 @@ export class Store {
         end: MATCH_END,
         tokens: EXCERPT_TOKENS,
         match,
-        limit
+        limit,
+        ...filter.params
       }) as unknown as HitRow[]
     return rows.map((row) => ({
       meetingId: row.meeting_id,

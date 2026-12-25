@@ -13,14 +13,6 @@ import type {
   SummaryItem
 } from './types'
 
-/**
- * A Meeting to render, with the Folder it is in when it is in one (the same shape Folders give
- * a Meeting).
- */
-export interface ContextMeeting extends MeetingDetail {
-  folder?: { name: string } | null
-}
-
 /** Shown for a Meeting that has no generated or edited title yet. */
 export const UNTITLED_MEETING = 'Untitled Meeting'
 
@@ -103,7 +95,7 @@ const yamlString = (text: string): string => JSON.stringify(text)
  * title, date (local, "2026-12-20T15:30"), duration (quoted, or YAML 1.1 would read "1:02:03"
  * as a number), Speakers, Folder, source, main language and ID.
  */
-function metadataLines(meeting: ContextMeeting): string[] {
+function metadataLines(meeting: MeetingDetail): string[] {
   const { date, time } = localDateTime(meeting.createdAt)
   const speakers = speakersOf(meeting.finalTranscript)
   return [
@@ -223,12 +215,12 @@ interface Kept {
 
 /** A Meeting with the parts of its Markdown worked out once. */
 interface MeetingParts {
-  meeting: ContextMeeting
+  meeting: MeetingDetail
   turns: Turn[]
   notes: string
 }
 
-const partsOf = (meeting: ContextMeeting): MeetingParts => ({
+const partsOf = (meeting: MeetingDetail): MeetingParts => ({
   meeting,
   turns: turnsOf(meeting.finalTranscript, citedSegments(meeting.summary)),
   notes: meeting.userNotes.trim()
@@ -299,7 +291,7 @@ function meetingLines(
  * User's, not said in the Meeting) and Final Transcript. Sections with nothing to show are
  * left out. This is the exported and auto-exported file; nothing is trimmed.
  */
-export function renderMeetingMarkdown(meeting: ContextMeeting): MeetingMarkdown {
+export function renderMeetingMarkdown(meeting: MeetingDetail): MeetingMarkdown {
   const parts = partsOf(meeting)
   return {
     fileName: exportFileName(meeting),
@@ -332,7 +324,7 @@ function tokenThirds(text: string): number {
 export const estimateTokens = (text: string): number => Math.ceil(tokenThirds(text) / 3)
 
 /** The opening of a document of several Meetings: what they are and how to read them. */
-function prefaceLines(meetings: ContextMeeting[], trimmed: boolean, tokenBudget: number): string[] {
+function prefaceLines(meetings: MeetingDetail[], trimmed: boolean, tokenBudget: number): string[] {
   const first = localDateTime(meetings[0].createdAt).date
   const last = localDateTime(meetings[meetings.length - 1].createdAt).date
   const me = meetings.some(spokeAsMe)
@@ -369,7 +361,7 @@ function prefaceLines(meetings: ContextMeeting[], trimmed: boolean, tokenBudget:
  * budget with very many Meetings. Throws for no Meetings.
  */
 export function renderContext(
-  meetings: ContextMeeting[],
+  meetings: MeetingDetail[],
   { tokenBudget }: { tokenBudget: number }
 ): ContextExport {
   if (meetings.length === 0) throw new Error('Pick at least one Meeting to copy')

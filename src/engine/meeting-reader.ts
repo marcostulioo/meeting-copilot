@@ -52,7 +52,7 @@ export function openMeetingReader(dataDir: string): MeetingReader {
   return {
     listMeetings: () => open().listMeetings(),
     getMeeting: (id) => readMeetingDetail(open(), id),
-    searchMeetings: (query, limit) => open().search(query, limit),
+    searchMeetings: (query, limit) => open().search(query, undefined, limit),
     listActionItems: () => open().listActionItems(),
     close() {
       closed = true
