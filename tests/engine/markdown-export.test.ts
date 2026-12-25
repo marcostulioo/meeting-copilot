@@ -231,7 +231,10 @@ describe('the Markdown of a Meeting', () => {
   })
 
   test('names the Folder the Meeting is in', () => {
-    const { markdown } = renderMeetingMarkdown({ ...aMeeting(), folder: 'Product' })
+    const { markdown } = renderMeetingMarkdown({
+      ...aMeeting(),
+      folder: { name: 'Product' }
+    })
 
     expect(markdown).toContain('duration: "1:02:03"\nfolder: "Product"\nsource: live\n')
   })

@@ -13,9 +13,12 @@ import type {
   SummaryItem
 } from './types'
 
-/** A Meeting to render, with the name of its Folder when it is in one. */
+/**
+ * A Meeting to render, with the Folder it is in when it is in one (the same shape Folders give
+ * a Meeting).
+ */
 export interface ContextMeeting extends MeetingDetail {
-  folder?: string | null
+  folder?: { name: string } | null
 }
 
 /** Shown for a Meeting that has no generated or edited title yet. */
@@ -110,7 +113,7 @@ function metadataLines(meeting: ContextMeeting): string[] {
       ? []
       : [`duration: ${yamlString(formatTimestamp(meeting.durationMs))}`]),
     ...(speakers.length > 0 ? [`speakers: [${speakers.map(yamlString).join(', ')}]`] : []),
-    ...(meeting.folder ? [`folder: ${yamlString(meeting.folder)}`] : []),
+    ...(meeting.folder ? [`folder: ${yamlString(oneLine(meeting.folder.name))}`] : []),
     `source: ${meeting.source}`,
     ...(meeting.mainLanguage ? [`language: ${meeting.mainLanguage}`] : []),
     `id: ${yamlString(meeting.id)}`
@@ -203,42 +206,47 @@ const turnLine = (turn: Turn): string =>
 
 const transcriptLines = (turns: Turn[]): string[] => turns.flatMap((t) => [turnLine(t), ''])
 
+/** The Speaker of the microphone: the User, who recorded the Meeting. */
+const ME = 'Me'
 const ME_IS_THE_USER = '_"Me" is the User, who recorded the Meeting._'
+const spokeAsMe = (meeting: MeetingDetail): boolean =>
+  meeting.finalTranscript.some((s) => s.speaker === ME)
 const LEFT_OUT = '_Left out to fit the token budget._'
 
 /** How much of a Meeting goes into a document: the rest is left out to fit a token budget. */
-interface Detail {
+interface Kept {
   /** How many turns of the Final Transcript, from the start. */
   turns: number
   userNotes: boolean
   summary: boolean
 }
 
-/** A Meeting with what its Markdown is made of worked out once. */
-interface Prepared {
+/** A Meeting with the parts of its Markdown worked out once. */
+interface MeetingParts {
   meeting: ContextMeeting
   turns: Turn[]
   notes: string
 }
 
-const prepare = (meeting: ContextMeeting): Prepared => ({
+const partsOf = (meeting: ContextMeeting): MeetingParts => ({
   meeting,
   turns: turnsOf(meeting.finalTranscript, citedSegments(meeting.summary)),
   notes: meeting.userNotes.trim()
 })
 
-const allOf = ({ turns }: Prepared): Detail => ({
+const everything = ({ turns }: MeetingParts): Kept => ({
   turns: turns.length,
   userNotes: true,
   summary: true
 })
 
-/** Whether `detail` leaves out anything the Meeting has. */
-const isTrimmed = ({ meeting, turns, notes }: Prepared, detail: Detail): boolean =>
-  detail.turns < turns.length ||
-  (!detail.userNotes && notes !== '') ||
-  (!detail.summary && meeting.summary !== null)
+/** Whether `kept` leaves out anything the Meeting has. */
+const isTrimmed = ({ meeting, turns, notes }: MeetingParts, kept: Kept): boolean =>
+  kept.turns < turns.length ||
+  (!kept.userNotes && notes !== '') ||
+  (!kept.summary && meeting.summary !== null)
 
+/** The Final Transcript's first `kept` turns, saying where it was cut or that it was left out. */
 function transcriptSection(turns: Turn[], kept: number): string[] {
   if (turns.length === 0) return []
   if (kept === 0) return ['## Final Transcript', '', LEFT_OUT, '']
@@ -249,12 +257,12 @@ function transcriptSection(turns: Turn[], kept: number): string[] {
 }
 
 /**
- * A Meeting's Markdown, as much of it as `detail` keeps. On its own it opens with YAML front
+ * A Meeting's Markdown, as much of it as `kept` says. On its own it opens with YAML front
  * matter; inside a document of several Meetings its details go in a YAML block under its title.
  */
 function meetingLines(
-  { meeting, turns, notes }: Prepared,
-  detail: Detail,
+  { meeting, turns, notes }: MeetingParts,
+  kept: Kept,
   alone: boolean
 ): string[] {
   const details = metadataLines(meeting)
@@ -263,14 +271,12 @@ function meetingLines(
     `# ${titleOf(meeting)}`,
     '',
     ...(alone ? [] : ['```yaml', ...details, '```', '']),
-    ...(alone && meeting.finalTranscript.some((s) => s.speaker === 'Me')
-      ? [ME_IS_THE_USER, '']
-      : []),
+    ...(alone && spokeAsMe(meeting) ? [ME_IS_THE_USER, ''] : []),
     ...(meeting.summary
       ? [
           '## Summary',
           '',
-          ...(detail.summary
+          ...(kept.summary
             ? summaryLines(meeting.summary, meeting.finalTranscript, 3)
             : [LEFT_OUT, ''])
         ]
@@ -279,12 +285,12 @@ function meetingLines(
       ? [
           '## User Notes',
           '',
-          ...(detail.userNotes
+          ...(kept.userNotes
             ? ['_Typed by the User; not said in the Meeting._', '', notes, '']
             : [LEFT_OUT, ''])
         ]
       : []),
-    ...transcriptSection(turns, detail.turns)
+    ...transcriptSection(turns, kept.turns)
   ]
 }
 
@@ -294,10 +300,10 @@ function meetingLines(
  * left out. This is the exported and auto-exported file; nothing is trimmed.
  */
 export function renderMeetingMarkdown(meeting: ContextMeeting): MeetingMarkdown {
-  const prepared = prepare(meeting)
+  const parts = partsOf(meeting)
   return {
     fileName: exportFileName(meeting),
-    markdown: meetingLines(prepared, allOf(prepared), true).join('\n')
+    markdown: meetingLines(parts, everything(parts), true).join('\n')
   }
 }
 
@@ -305,33 +311,34 @@ export function renderMeetingMarkdown(meeting: ContextMeeting): MeetingMarkdown 
 export const DEFAULT_CONTEXT_TOKEN_BUDGET = 150_000
 
 /**
- * Cost of `text` in quarter tokens: an ASCII character is a quarter of a token (English runs
- * at about four characters a token), any other character a whole one (accented letters often
- * split a word; a CJK character is about a token). Rough on purpose: no tokenizer is shipped,
- * and it errs towards too many tokens, so the document stays under the budget.
+ * Cost of `text` in thirds of a token: an ASCII character is a third of a token, any other
+ * character a whole one (an accented letter often splits a word; a CJK character is about a
+ * token). English runs at about four characters a token and Portuguese, timestamps and Markdown
+ * nearer three, so this errs towards too many tokens and the document stays under the budget.
+ * Rough on purpose: tokenizers differ between assistants, and none is shipped.
  */
-function quarterTokens(text: string): number {
-  let quarters = 0
+function tokenThirds(text: string): number {
+  let thirds = 0
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i)
     // A surrogate pair (an emoji) counts once, on its high half.
     if (code >= 0xdc00 && code <= 0xdfff) continue
-    quarters += code < 0x80 ? 1 : 4
+    thirds += code < 0x80 ? 1 : 3
   }
-  return quarters
+  return thirds
 }
 
-/** Rough number of tokens an assistant reads in `text` (see `quarterTokens`). */
-export const estimateTokens = (text: string): number => Math.ceil(quarterTokens(text) / 4)
+/** Rough number of tokens an assistant reads in `text` (see `tokenThirds`); it errs high. */
+export const estimateTokens = (text: string): number => Math.ceil(tokenThirds(text) / 3)
 
 /** The opening of a document of several Meetings: what they are and how to read them. */
 function prefaceLines(meetings: ContextMeeting[], trimmed: boolean, tokenBudget: number): string[] {
   const first = localDateTime(meetings[0].createdAt).date
   const last = localDateTime(meetings[meetings.length - 1].createdAt).date
-  const me = meetings.some((m) => m.finalTranscript.some((s) => s.speaker === 'Me'))
+  const me = meetings.some(spokeAsMe)
   const intro = [
     `${meetings.length} Meetings, oldest first.`,
-    "Each Summary's [m:ss] timestamps point into the Final Transcript below it.",
+    "[m:ss] are times in each Meeting; a Summary's point into the Final Transcript below it.",
     ...(me ? ['"Me" is the User, who recorded the Meetings.'] : []),
     ...(trimmed
       ? [
@@ -367,57 +374,56 @@ export function renderContext(
 ): ContextExport {
   if (meetings.length === 0) throw new Error('Pick at least one Meeting to copy')
   const ordered = [...meetings].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  const prepared = ordered.map(prepare)
-  const alone = prepared.length === 1
-  const details = prepared.map(allOf)
-  // Each Meeting's Markdown and its cost, worked out again only when its detail changes.
-  const blocks = prepared.map((p, i) => meetingLines(p, details[i], alone).join('\n'))
-  const costs = blocks.map(quarterTokens)
-  const trimmed = (): boolean => prepared.some((p, i) => isTrimmed(p, details[i]))
+  const meetingParts = ordered.map(partsOf)
+  const alone = meetingParts.length === 1
+  const kept = meetingParts.map(everything)
+  // Each Meeting's Markdown and its cost, worked out again only when what it keeps changes.
+  const blocks = meetingParts.map((p, i) => meetingLines(p, kept[i], alone).join('\n'))
+  const costs = blocks.map(tokenThirds)
+  const trimmed = (): boolean => meetingParts.some((p, i) => isTrimmed(p, kept[i]))
   const preface = (): string =>
     alone ? '' : prefaceLines(ordered, trimmed(), tokenBudget).join('\n')
   const parts = (): string[] => (alone ? blocks : [preface(), ...blocks])
   const fits = (): boolean => {
-    // The parts are joined by newlines, a quarter token each.
-    const opening = alone ? 0 : quarterTokens(preface()) + 1
-    const quarters = costs.reduce((sum, cost) => sum + cost, opening + costs.length - 1)
-    return Math.ceil(quarters / 4) <= tokenBudget
+    // The parts are joined by newlines, a third of a token each.
+    const opening = alone ? 0 : tokenThirds(preface()) + 1
+    const thirds = costs.reduce((sum, cost) => sum + cost, opening + costs.length - 1)
+    return Math.ceil(thirds / 3) <= tokenBudget
   }
-  const fitsWith = (i: number, detail: Detail): boolean => {
-    details[i] = detail
-    blocks[i] = meetingLines(prepared[i], detail, alone).join('\n')
-    costs[i] = quarterTokens(blocks[i])
+  /** Makes Meeting `i` keep only `keep`, and says whether the document fits now. */
+  const keepAndCheck = (i: number, keep: Partial<Kept>): boolean => {
+    kept[i] = { ...kept[i], ...keep }
+    blocks[i] = meetingLines(meetingParts[i], kept[i], alone).join('\n')
+    costs[i] = tokenThirds(blocks[i])
     return fits()
   }
-
-  if (!fits()) {
-    for (let i = 0; i < prepared.length && !fits(); i++) {
-      const whole = details[i].turns
-      if (whole === 0 || !fitsWith(i, { ...details[i], turns: 0 })) continue
-      // Without its transcript it fits: keep as many of its first turns as still fit.
-      let [low, high] = [0, whole]
-      while (high - low > 1) {
-        const middle = Math.floor((low + high) / 2)
-        if (fitsWith(i, { ...details[i], turns: middle })) low = middle
-        else high = middle
-      }
-      fitsWith(i, { ...details[i], turns: low })
-    }
-    for (let i = 0; i < prepared.length && !fits(); i++) {
-      fitsWith(i, { ...details[i], userNotes: false })
-    }
-    for (let i = 0; i < prepared.length && !fits(); i++) {
-      fitsWith(i, { ...details[i], summary: false })
-    }
+  /** Leaves `part` out of each Meeting, oldest first, until the document fits. */
+  const leaveOut = (part: 'userNotes' | 'summary'): void => {
+    for (let i = 0; i < meetingParts.length && !fits(); i++) keepAndCheck(i, { [part]: false })
   }
+
+  for (let i = 0; i < meetingParts.length && !fits(); i++) {
+    const whole = kept[i].turns
+    if (whole === 0 || !keepAndCheck(i, { turns: 0 })) continue
+    // Without its transcript it fits: keep as many of its first turns as still fit.
+    let [low, high] = [0, whole]
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2)
+      if (keepAndCheck(i, { turns: middle })) low = middle
+      else high = middle
+    }
+    keepAndCheck(i, { turns: low })
+  }
+  leaveOut('userNotes')
+  leaveOut('summary')
 
   const markdown = parts().join('\n')
   return {
     markdown,
-    meetingCount: prepared.length,
+    meetingCount: meetingParts.length,
     tokenEstimate: estimateTokens(markdown),
     tokenBudget,
-    trimmedMeetings: prepared.filter((p, i) => isTrimmed(p, details[i])).length
+    trimmedMeetings: meetingParts.filter((p, i) => isTrimmed(p, kept[i])).length
   }
 }
 
@@ -433,7 +439,5 @@ export function renderCopyableText(meeting: MeetingDetail, part: CopyablePart): 
   if (meeting.finalTranscript.length === 0) {
     throw new Error('This Meeting has no Final Transcript to copy')
   }
-  return transcriptLines(turnsOf(meeting.finalTranscript, citedSegments(meeting.summary))).join(
-    '\n'
-  )
+  return transcriptLines(partsOf(meeting).turns).join('\n')
 }

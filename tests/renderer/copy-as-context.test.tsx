@@ -130,6 +130,35 @@ describe('copying several Meetings as context', () => {
     expect(screen.getByRole('button', { name: 'Copy as context…' })).toBeInTheDocument()
   })
 
+  test('says so when no ready Meeting falls in the dates', async () => {
+    transcribed('Kickoff', new Date(2026, 11, 1, 9, 0))
+    render(<HistoryWindow />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy as context…' }))
+    const panel = screen.getByRole('group', { name: 'Copy as context' })
+
+    await userEvent.type(within(panel).getByLabelText('From'), '2026-12-05')
+    await userEvent.type(within(panel).getByLabelText('To'), '2026-12-02')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Select these dates' }))
+
+    expect(within(panel).getByRole('status')).toHaveTextContent('No ready Meetings in these dates')
+    expect(screen.getByRole('button', { name: 'Copy 0 Meetings' })).toBeDisabled()
+  })
+
+  test('leaves the search while selecting, so every ticked Meeting is in view', async () => {
+    transcribed('Kickoff', new Date(2026, 11, 1, 9, 0))
+    render(<HistoryWindow />)
+    const search = await screen.findByRole('searchbox', { name: 'Search Meetings' })
+    await userEvent.type(search, 'deploy')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy as context…' }))
+
+    expect(search).toHaveValue('')
+    expect(search).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Kickoff' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(search).toBeEnabled()
+  })
+
   test('shows why copying failed', async () => {
     transcribed('Kickoff', new Date(2026, 11, 1, 9, 0))
     api.contextCopyWillThrow(new Error('disk full'))

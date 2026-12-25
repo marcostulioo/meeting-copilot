@@ -60,6 +60,10 @@ _Avoid_: full transcript
 A continuous stretch of a transcript with one Speaker and a time range.
 _Avoid_: line, sentence, chunk
 
+**Turn**:
+Consecutive Segments of one Speaker shown as one paragraph with one timestamp: how a Context export writes the Final Transcript compactly (a long one is split about every minute).
+_Avoid_: utterance, block
+
 **Transcription model**:
 The Whisper model that produces every transcript, picked by the User in Settings among the known models downloaded to this Mac.
 _Avoid_: engine, ASR, speech model

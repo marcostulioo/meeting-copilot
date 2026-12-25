@@ -52,7 +52,7 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
 const longMeeting = (id: string, day: number, turns: number): MeetingDetail =>
   aMeeting({
     id,
-    title: `Call ${id}`,
+    title: `Sync ${id}`,
     createdAt: new Date(2026, 0, day, 10, 0).toISOString(),
     userNotes: `Notes of ${id}.`,
     summary: aSummary(`Decision of ${id}`, 1),
@@ -119,7 +119,7 @@ describe('the context of several Meetings', () => {
         '',
         '# Meeting context',
         '',
-        '2 Meetings, oldest first. Each Summary\'s [m:ss] timestamps point into the Final Transcript below it. "Me" is the User, who recorded the Meetings.',
+        '2 Meetings, oldest first. [m:ss] are times in each Meeting; a Summary\'s point into the Final Transcript below it. "Me" is the User, who recorded the Meetings.',
         '',
         '# Weekly sync',
         '',
@@ -166,7 +166,7 @@ describe('the context of several Meetings', () => {
 
     expect(context.tokenEstimate).toBeLessThanOrEqual(full - 1_500)
     expect(context.trimmedMeetings).toBe(2)
-    const [, a, b, c] = context.markdown.split(/^# Call /m)
+    const [, a, b, c] = context.markdown.split(/^# Sync /m)
     expect(a).toContain('## Final Transcript\n\n_Left out to fit the token budget._\n')
     expect(b).toContain('_Final Transcript cut here, after [')
     expect(c).toContain('[9:09] Ana: c says')
@@ -187,7 +187,7 @@ describe('the context of several Meetings', () => {
 
     for (let budget = full; budget >= 0; budget -= 25) {
       const context = renderContext(meetings, { tokenBudget: budget })
-      const parts = context.markdown.split(/^# Call /m).slice(1)
+      const parts = context.markdown.split(/^# Sync /m).slice(1)
       const state = parts.map((part) => ({
         transcriptOut: part.includes(`## Final Transcript\n\n_${left}_`),
         transcriptWhole: !part.includes('Final Transcript cut here') && part.includes('says'),
@@ -235,8 +235,9 @@ describe('the context of several Meetings', () => {
 describe('the token estimate', () => {
   test.each([
     ['nothing', '', 0],
-    ['English, about four characters a token', 'abcd'.repeat(25), 25],
+    ['ASCII, a third of a token a character', 'abc'.repeat(25), 25],
     ['accented letters, a token each', 'ação', 3],
+    ['an emoji, one token', '🎉', 1],
     ['Chinese, a token a character', '会议纪要', 4]
   ])('counts %s', (_case, text, tokens) => {
     expect(estimateTokens(text)).toBe(tokens)

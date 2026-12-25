@@ -38,6 +38,9 @@ export function ContextCopyPanel({
       return (from === '' || day >= from) && (to === '' || day <= to)
     })
     onTick(new Set(inRange.map((m) => m.id)))
+    setNotice(
+      inRange.length === 0 ? { text: 'No ready Meetings in these dates', failed: false } : null
+    )
   }
 
   async function copy(): Promise<void> {

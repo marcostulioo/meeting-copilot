@@ -156,7 +156,14 @@ export function HistoryWindow(): React.JSX.Element {
                 Import audio…
               </button>
               {!selecting && (
-                <button type="button" onClick={() => setSelecting(true)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Ticks must stay in view: search results have no checkboxes.
+                    setQuery('')
+                    setSelecting(true)
+                  }}
+                >
                   Copy as context…
                 </button>
               )}
@@ -170,6 +177,7 @@ export function HistoryWindow(): React.JSX.Element {
             className="search"
             aria-label="Search Meetings"
             placeholder="Search titles and transcripts"
+            disabled={selecting}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
