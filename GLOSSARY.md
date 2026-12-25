@@ -104,6 +104,10 @@ _Avoid_: tag, project, label
 One or more Meetings rendered as Markdown meant to be pasted into, or served to, an assistant app as context: Summary first, then a compact Final Transcript.
 _Avoid_: dump, bundle
 
+**Assistant**:
+An app outside Meeting Copilot that the User chats with (e.g. Claude Desktop) and that reads the User's Meetings through Meeting Copilot's read-only MCP server, which the assistant starts and stops itself. What it reads follows the assistant's data policy.
+_Avoid_: client, agent, bot
+
 **Question**:
 Something the User asks across their recent Meetings from inside the app. Questions and their Answers are not stored.
 _Avoid_: query, prompt, chat

@@ -26,6 +26,7 @@ Notes taken by hand during meetings are incomplete, and the usual fixes have a p
 - **Measured, not assumed.** WER, DER, provisional latency and memory per phase are measured on committed datasets, and the results are versioned in the repo. The default Whisper model and the clustering threshold were picked from these numbers.
 - **Made to feed your assistant.** Export and **Copy as context** render one or many Meetings as Markdown for an LLM: front matter, the Summary first with evidence timestamps, labeled User Notes and a compact transcript, trimmed to a token budget so it fits a context window.
 - **Light enough to leave running.** About 45–75 MB idle in the menu bar; whisper-server, Speaker separation and every other extra process start on demand and exit when idle. The budget is an acceptance criterion for every change, checked with `npm run benchmark:memory`.
+- **Your Meetings in your assistant, read-only.** A local MCP server ships inside the app, so Claude Desktop (or any MCP client) can search Meetings, read one and list Action Items. The assistant starts it with the app's own binary; it opens the database read-only and costs the app nothing while unused ([ADR 0005](docs/adr/0005-assistants-read-meetings-through-a-read-only-mcp-server.md)).
 - **Built to fail safely.** Audio is written as a valid WAV on every frame, so a crash, even a SIGKILL, loses at most the last 100 ms frame. The next launch offers to finish the Meeting from that audio.
 
 ## Demo
@@ -98,6 +99,10 @@ Ana é a PM do app mobile.
 
 <p align="center"><img src="docs/images/settings-window.png" width="420" alt="Settings window"></p>
 
+**Your Meetings in an assistant (MCP).** Settings shows the configuration to paste into Claude Desktop, with this app's paths filled in. From then on you can ask Claude things like _"what did we decide about the budget last week?"_ or _"list my open Action Items"_: it calls the app's read-only tools and reads the same Markdown the app exports. [Details](#use-your-meetings-in-an-assistant-mcp).
+
+<p align="center"><img src="docs/images/assistant-settings.png" width="420" alt="Settings: the assistant section with the Claude Desktop configuration, a copy button and the data policy warning"></p>
+
 **The menu bar** (not pictured: macOS menus can't be captured offscreen). While idle, the app is just a record-button icon, with no window and no dock icon. **Start Meeting** (or **⌥⌘R** from any app) turns the icon into a red dot with the elapsed time. Missing permissions and silent Channels show up as warnings in the menu and as notifications, which lead to the right System Settings pane. [User guide](docs/user-guide.md) covers every screen in detail.
 
 ## Results
@@ -158,10 +163,11 @@ Budget: **under ~150 MB idle**, **under ~2.5 GB for everything during a Meeting*
 | Recording (capture + Provisional Transcript windows, whisper-server)¹ |            853 / 1066 MB |
 | Processing (Final Transcript, Speaker separation)²                    |            909 / 1065 MB |
 | Idle again, sidecars gone                                             |               72 / 72 MB |
+| MCP server while an assistant is connected (its own process)³         |               28 / 31 MB |
 
 Budget met in every phase measured: idle stays at 45–76 MB and the worst moment is ~1.1 GB. About three quarters of a Meeting's memory is whisper-server (670–820 MB), which exits 3 minutes after its last job. The Speaker separation process (~210 MB) exits as soon as it answers.
 
-¹ **Pending:** the live run's capture was blocked by an unanswered macOS permission prompt, so it recorded silence. A recording with real audio should land around 1.2 GB and still needs measuring. ² Measured on an import of the same clip, which goes through the same Final Transcript and separation. [Import run](benchmarks/results/memory-import.md) · [live run](benchmarks/results/memory-live.md) · [method](docs/architecture.md#memory-benchmark-method).
+¹ **Pending:** the live run's capture was blocked by an unanswered macOS permission prompt, so it recorded silence. A recording with real audio should land around 1.2 GB and still needs measuring. ² Measured on an import of the same clip, which goes through the same Final Transcript and separation. ³ Started by the assistant, outside the app; the app stayed at the same footprint and nothing was left behind after disconnecting. [Import run](benchmarks/results/memory-import.md) · [live run](benchmarks/results/memory-live.md) · [seeded run with the MCP server](benchmarks/results/memory-seeded.md) · [method](docs/architecture.md#memory-benchmark-method).
 
 ### Summaries
 
@@ -292,6 +298,39 @@ Open the `.dmg` and drag **Meeting Copilot** to **Applications** (the app alone 
 
 Signed and notarized distribution (Apple Developer ID, hardened runtime, notarization) is out of scope: it needs a paid Apple Developer account, and the app is built for one Mac. Packaging also stays out of CI, since macOS runner minutes are costly on a private repo.
 
+### Use your Meetings in an assistant (MCP)
+
+Meeting Copilot ships a local, read-only [MCP](https://modelcontextprotocol.io) server. An assistant that speaks MCP over stdio, such as Claude Desktop, starts it when it needs it and stops it when it quits. The app does not need to be running, and nothing runs in the app for it.
+
+1. Open **Settings…** › _Use your Meetings in an assistant_ and click **Copy configuration**.
+2. In Claude Desktop, open **Settings › Developer › Edit Config**. Merge the copied JSON into `~/Library/Application Support/Claude/claude_desktop_config.json`, next to any servers already there, and restart Claude Desktop.
+
+For the app in `/Applications` the snippet is:
+
+```json
+{
+  "mcpServers": {
+    "meeting-copilot": {
+      "command": "/Applications/Meeting Copilot.app/Contents/MacOS/Meeting Copilot",
+      "args": [
+        "/Applications/Meeting Copilot.app/Contents/Resources/app.asar/out/main/mcp-server.js"
+      ],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+`ELECTRON_RUN_AS_NODE` makes the app's binary run the server as plain Node: no window, no Dock icon, no second copy of the app. From source, after `npm run build`, use `"command": "node", "args": ["<repo>/out/main/mcp-server.js"]` (or `npm run --silent mcp` to try it in a terminal). Set `MEETING_COPILOT_DATA_DIR` in `env` to read another data folder.
+
+| Tool                | What it does                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_meetings`   | Searches titles, User Notes and transcripts like the app does (`query`, optional `since`/`until` dates, `limit` up to 25), with excerpts. Without a query, lists the most recent Meetings.          |
+| `get_meeting`       | One Meeting as the export's Markdown: Summary with evidence times, User Notes and Final Transcript. `part` picks the Summary or the transcript alone; long Meetings come in 50,000-character pages. |
+| `list_action_items` | Action Items with owner, due date and Meeting, filtered by `owner`, `due` and dates (`limit` up to 200).                                                                                            |
+
+The server opens the database read-only and never writes to it, never touches audio or the API key, and reads while the app records (the database is in WAL mode). **Meeting text the assistant reads follows the assistant's data policy, not the OpenRouter zero-retention guarantee** that covers Summaries. While connected it uses about 28 MB (phys_footprint, 31 MB peak), the app's own footprint does not change, and it exits when the assistant disconnects ([seeded run](benchmarks/results/memory-seeded.md)).
+
 ## How to run
 
 To work on the code: run it from source.
@@ -334,6 +373,7 @@ npm run build          # typecheck and build to out/
 npm start              # run the built app
 npm run typecheck      # main/engine and renderer
 npm run check:capture  # scripted manual check of the live capture (see the testing strategy)
+npm run --silent mcp   # the MCP server from out/ on stdin/stdout (after npm run build)
 ```
 
 ### Environment variables
@@ -368,13 +408,14 @@ npm run test:watch     # watch mode
 npm run test:coverage  # with coverage; fails below the thresholds
 ```
 
-Six Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **setup** (model checks and downloads against a local HTTP server), **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, and a fake separation process. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
+Seven Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **setup** (model checks and downloads against a local HTTP server), **mcp** (the MCP server through the SDK's real client, in memory and over stdio with Node and Electron's binary), **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, and a fake separation process. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
 
 | Coverage gate (`vitest.config.mts`)                               | Lines / statements / functions | Branches |
 | ----------------------------------------------------------------- | ------------------------------ | -------- |
 | Meeting engine (`src/engine`)                                     | ≥ 90%                          | ≥ 80%    |
 | Recorder (`src/recorder`)                                         | ≥ 90%                          | ≥ 80%    |
 | First-run setup (`src/setup`)                                     | ≥ 90%                          | ≥ 80%    |
+| MCP server (`src/mcp`)                                            | ≥ 90%                          | ≥ 80%    |
 | Renderer (`src/renderer`)                                         | ≥ 80%                          | ≥ 80%    |
 | Eval harness (`evals/lib`) and benchmark logic (`benchmarks/lib`) | ≥ 90%                          | ≥ 80%    |
 
@@ -398,7 +439,7 @@ OPENROUTER_API_KEY=sk-or-… npm run eval:summary -- --yes   # runs it (a few ce
 npm run benchmark:memory                    # memory per process and phase, against the budget
 ```
 
-`benchmark:memory` builds the app, launches it on a throwaway data folder and samples every app process once per second from outside the app. `BENCHMARK_SOURCE=import` needs no capture permissions.
+`benchmark:memory` builds the app, launches it on a throwaway data folder and samples every app process once per second from outside the app, and ends with an assistant connected to the MCP server. `BENCHMARK_SOURCE=import` needs no capture permissions; `BENCHMARK_SOURCE=seeded` skips the Meeting and measures idle, the history window and the MCP server over 30 seeded Meetings in about 3 minutes.
 
 ## Decisions and learnings
 
@@ -431,7 +472,7 @@ What building it taught:
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
 - **v1.1, in progress** (tickets in [`.scratch/v1.1/issues/`](.scratch/v1.1/issues/)):
   - ✅ **Context export:** Markdown made to paste into an assistant, single or several Meetings within a token budget.
-  - 🚧 **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app.
+  - ✅ **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app (it gets a Folder filter with Folders).
   - 🚧 **Folders:** group Meetings, filter the history and scope search and exports.
   - 🚧 **Call detection:** an event-driven Core Audio helper (~4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. The [prototype](https://github.com/marcostulioo/meeting-copilot/tree/prototype/call-detection) is done.
   - ⏳ **Search by meaning, then questions with Citations** over recent Meetings: local embeddings that expire after 7–30 days, in an on-demand process.
@@ -440,7 +481,7 @@ What building it taught:
 
 ## Privacy
 
-Audio never leaves your Mac ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md)), and whisper-server listens only on `127.0.0.1`. To produce a Summary, only the **transcript text** and your **User Notes** go to OpenRouter, and only to zero-data-retention endpoints of providers that don't collect data. This is enforced in code and can't be configured ([ADR 0003](docs/adr/0003-summaries-via-openrouter-open-weight-models.md)). Each Summary records which provider and model produced it. To keep even the text on your Mac, pick Ollama in Settings. Its base URL must be on this Mac. Your OpenRouter API key is stored only encrypted (Electron `safeStorage`, macOS Keychain) and is never shown again. Recorded audio is deleted once its Final Transcript is done, unless you choose to keep it for a while. Voice embeddings are never stored.
+Audio never leaves your Mac ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md)), and whisper-server listens only on `127.0.0.1`. To produce a Summary, only the **transcript text** and your **User Notes** go to OpenRouter, and only to zero-data-retention endpoints of providers that don't collect data. This is enforced in code and can't be configured ([ADR 0003](docs/adr/0003-summaries-via-openrouter-open-weight-models.md)). Each Summary records which provider and model produced it. To keep even the text on your Mac, pick Ollama in Settings. Its base URL must be on this Mac. Your OpenRouter API key is stored only encrypted (Electron `safeStorage`, macOS Keychain) and is never shown again. If you connect an assistant to the MCP server, the Meeting text it reads goes to that assistant under its own data policy; the server itself only reads the database on this Mac. Recorded audio is deleted once its Final Transcript is done, unless you choose to keep it for a while. Voice embeddings are never stored.
 
 **Consent:** recording people without telling them may be illegal where you live and against your company's policy. Tell the people you meet with, and follow the rules that apply to you.
 
