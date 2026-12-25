@@ -6,6 +6,7 @@ import {
   type ContextCopy,
   type CopyablePart,
   type ExportSettings,
+  type FolderScope,
   type MeetingEngine,
   type Settings
 } from '../engine'
@@ -22,9 +23,22 @@ export function registerIpc(
   recorder: Recorder,
   shortcut: GlobalShortcut
 ): void {
-  ipcMain.handle(IpcChannel.listMeetings, () => engine.listMeetings())
+  ipcMain.handle(IpcChannel.listMeetings, (_event, scope?: FolderScope) =>
+    engine.listMeetings(scope)
+  )
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
-  ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string) => engine.searchMeetings(query))
+  ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string, scope?: FolderScope) =>
+    engine.searchMeetings(query, scope)
+  )
+  ipcMain.handle(IpcChannel.listFolders, () => engine.listFolders())
+  ipcMain.handle(IpcChannel.createFolder, (_event, name: string) => engine.createFolder(name))
+  ipcMain.handle(IpcChannel.renameFolder, (_event, id: string, name: string) =>
+    engine.renameFolder(id, name)
+  )
+  ipcMain.handle(IpcChannel.deleteFolder, (_event, id: string) => engine.deleteFolder(id))
+  ipcMain.handle(IpcChannel.moveMeeting, (_event, meetingId: string, folderId: string | null) =>
+    engine.moveMeeting(meetingId, folderId)
+  )
   ipcMain.handle(IpcChannel.deleteMeeting, (_event, id: string) => engine.deleteMeeting(id))
   ipcMain.handle(IpcChannel.finishMeeting, (_event, id: string) => engine.finishMeeting(id))
   ipcMain.handle(IpcChannel.retranscribeMeeting, (_event, id: string) =>

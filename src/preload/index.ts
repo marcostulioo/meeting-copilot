@@ -4,9 +4,15 @@ import type { DownloadProgress } from '../setup/types'
 import { IpcChannel, type MeetingCopilotApi } from '../shared/ipc'
 
 const api: MeetingCopilotApi = {
-  listMeetings: () => ipcRenderer.invoke(IpcChannel.listMeetings),
+  listMeetings: (scope) => ipcRenderer.invoke(IpcChannel.listMeetings, scope),
   getMeeting: (id) => ipcRenderer.invoke(IpcChannel.getMeeting, id),
-  searchMeetings: (query) => ipcRenderer.invoke(IpcChannel.searchMeetings, query),
+  searchMeetings: (query, scope) => ipcRenderer.invoke(IpcChannel.searchMeetings, query, scope),
+  listFolders: () => ipcRenderer.invoke(IpcChannel.listFolders),
+  createFolder: (name) => ipcRenderer.invoke(IpcChannel.createFolder, name),
+  renameFolder: (id, name) => ipcRenderer.invoke(IpcChannel.renameFolder, id, name),
+  deleteFolder: (id) => ipcRenderer.invoke(IpcChannel.deleteFolder, id),
+  moveMeeting: (meetingId, folderId) =>
+    ipcRenderer.invoke(IpcChannel.moveMeeting, meetingId, folderId),
   deleteMeeting: (id) => ipcRenderer.invoke(IpcChannel.deleteMeeting, id),
   finishMeeting: (id) => ipcRenderer.invoke(IpcChannel.finishMeeting, id),
   retranscribeMeeting: (id) => ipcRenderer.invoke(IpcChannel.retranscribeMeeting, id),

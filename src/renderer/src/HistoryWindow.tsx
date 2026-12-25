@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Meeting, MeetingDetail, SearchHit, SearchMatch } from '../../engine/types'
+import type {
+  Folder,
+  FolderScope,
+  Meeting,
+  MeetingDetail,
+  SearchHit,
+  SearchMatch
+} from '../../engine/types'
 import { ContextCopyPanel } from './ContextCopyPanel'
+import { FolderList, MEETING_DRAG_TYPE } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
 import { MeetingView, StageBadge, type Highlight } from './MeetingView'
@@ -9,6 +17,12 @@ export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
   const api = window.meetingCopilot
   const [meetings, setMeetings] = useState<Meeting[]>([])
+  // The Meetings the list shows: all of them (undefined), a Folder's or those in none.
+  const [scope, setScope] = useState<FolderScope | undefined>()
+  const [folders, setFolders] = useState<Folder[]>([])
+  const [moveError, setMoveError] = useState<string | null>(null)
+  // Interrupted Meetings are shown whatever the Folder, so they are listed apart.
+  const [interrupted, setInterrupted] = useState<Meeting[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
   const [highlight, setHighlight] = useState<Highlight | null>(null)
@@ -26,7 +40,20 @@ export function HistoryWindow(): React.JSX.Element {
   currentQuery.current = query
   const searching = query.trim() !== ''
 
-  const refreshList = useCallback(async () => setMeetings(await api.listMeetings()), [api])
+  // Engine events re-list the Meetings; a ref keeps the subscription stable across Folders.
+  const currentScope = useRef(scope)
+  currentScope.current = scope
+
+  const refreshList = useCallback(async () => {
+    const [all, shown, folderList] = await Promise.all([
+      api.listMeetings(),
+      currentScope.current ? api.listMeetings(currentScope.current) : null,
+      api.listFolders()
+    ])
+    setInterrupted(all.filter((m) => m.stage === 'interrupted'))
+    setMeetings(shown ?? all)
+    setFolders(folderList)
+  }, [api])
 
   const runSearch = useCallback(
     async (text: string) => {
@@ -38,7 +65,7 @@ export function HistoryWindow(): React.JSX.Element {
         return
       }
       try {
-        const found = await api.searchMeetings(text)
+        const found = await api.searchMeetings(text, currentScope.current)
         if (search === latestSearch.current) setHits(found)
       } catch (error) {
         if (search !== latestSearch.current) return
@@ -51,7 +78,8 @@ export function HistoryWindow(): React.JSX.Element {
 
   useEffect(() => {
     void refreshList()
-  }, [refreshList])
+    void runSearch(currentQuery.current)
+  }, [refreshList, runSearch, scope])
 
   useEffect(() => {
     void runSearch(query)
@@ -83,7 +111,7 @@ export function HistoryWindow(): React.JSX.Element {
 
   // Meetings by ID, so an auto-export failure can name the Meeting it was about.
   const titles = useRef(new Map<string, string | null>())
-  titles.current = new Map(meetings.map((m) => [m.id, m.title]))
+  titles.current = new Map([...interrupted, ...meetings].map((m) => [m.id, m.title]))
 
   useEffect(
     () =>
@@ -122,6 +150,22 @@ export function HistoryWindow(): React.JSX.Element {
       await refreshList()
     } catch (error) {
       setImportError(errorText(error))
+    }
+  }
+
+  /** Moves a Meeting to a Folder (or to none), then shows where it is now. Throws on failure. */
+  async function moveMeeting(meetingId: string, folderId: string | null): Promise<void> {
+    setMoveError(null)
+    await api.moveMeeting(meetingId, folderId)
+    await refreshSelected()
+  }
+
+  /** A Meeting dropped on a Folder: a failure shows in the sidebar. */
+  async function dropMeeting(meetingId: string, folderId: string | null): Promise<void> {
+    try {
+      await moveMeeting(meetingId, folderId)
+    } catch (error) {
+      setMoveError(errorText(error))
     }
   }
 
@@ -164,7 +208,7 @@ export function HistoryWindow(): React.JSX.Element {
             type="search"
             className="search"
             aria-label="Search Meetings"
-            placeholder="Search titles and transcripts"
+            placeholder={searchPlaceholder(scope, folders)}
             disabled={selecting}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -183,6 +227,13 @@ export function HistoryWindow(): React.JSX.Element {
             </button>
           )}
         </header>
+        <FolderList
+          folders={folders}
+          scope={scope}
+          onSelect={setScope}
+          onChanged={refreshSelected}
+          onMove={dropMeeting}
+        />
         {selecting && (
           <ContextCopyPanel
             meetings={readyMeetings}
@@ -194,16 +245,17 @@ export function HistoryWindow(): React.JSX.Element {
             }}
           />
         )}
-        <InterruptedMeetings meetings={meetings.filter((m) => m.stage === 'interrupted')} />
+        <InterruptedMeetings meetings={interrupted} />
+        {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
         {importError && <p className="error">{importError}</p>}
         {exportFailure && <p className="error">{exportFailure}</p>}
         {searching && searchError && <p className="error">Search failed: {searchError}</p>}
         {searching ? (
           hits && <SearchResults query={query} hits={hits} onOpen={open} />
         ) : meetings.length === 0 ? (
-          <p className="empty">No Meetings yet. Import an mp3, m4a or wav file to start.</p>
+          <p className="empty">{emptyListText(scope, folders)}</p>
         ) : (
-          <ul className="meeting-list">
+          <ul className="meeting-list" aria-label="Meetings">
             {meetings.map((meeting) => (
               <li key={meeting.id} className={selecting ? 'selectable' : undefined}>
                 {selecting && meeting.stage === 'ready' && (
@@ -218,6 +270,11 @@ export function HistoryWindow(): React.JSX.Element {
                   type="button"
                   className={meeting.id === selectedId ? 'meeting-item selected' : 'meeting-item'}
                   onClick={() => open(meeting.id, null)}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(MEETING_DRAG_TYPE, meeting.id)
+                    event.dataTransfer.effectAllowed = 'move'
+                  }}
                 >
                   <span className="meeting-title">{meeting.title ?? UNTITLED}</span>
                   <span className="meeting-meta">
@@ -235,6 +292,8 @@ export function HistoryWindow(): React.JSX.Element {
           <MeetingView
             key={detail.id}
             meeting={detail}
+            folders={folders}
+            onMove={(folderId) => moveMeeting(detail.id, folderId)}
             highlight={highlight}
             onChanged={refreshSelected}
             // The engine's "meeting-deleted" event updates the list and closes the Meeting.
@@ -246,6 +305,22 @@ export function HistoryWindow(): React.JSX.Element {
       </main>
     </div>
   )
+}
+
+const folderNameIn = (scope: FolderScope | undefined, folders: Folder[]): string | undefined =>
+  folders.find((f) => f.id === scope?.folderId)?.name
+
+function searchPlaceholder(scope: FolderScope | undefined, folders: Folder[]): string {
+  if (!scope) return 'Search titles and transcripts'
+  return scope.folderId === null
+    ? 'Search Meetings in no folder'
+    : `Search in ${folderNameIn(scope, folders) ?? 'this folder'}`
+}
+
+function emptyListText(scope: FolderScope | undefined, folders: Folder[]): string {
+  if (!scope) return 'No Meetings yet. Import an mp3, m4a or wav file to start.'
+  if (scope.folderId === null) return 'Every Meeting is in a folder.'
+  return `No Meetings in ${folderNameIn(scope, folders) ?? 'this folder'} yet.`
 }
 
 /** Where a hit matched, as the result says it. */

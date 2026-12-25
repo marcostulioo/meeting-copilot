@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type {
   ActionItem,
   CopyablePart,
+  Folder,
   Meeting,
   MeetingDetail,
   SearchMatch,
@@ -20,6 +21,7 @@ import {
   stageLabel,
   UNTITLED
 } from './format'
+import { FolderPicker } from './Folders'
 import { UserNotesField } from './UserNotesField'
 
 /**
@@ -35,11 +37,17 @@ export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element
 /** A Meeting's detail: title, stage, Summary with evidence links, User Notes and Final Transcript. */
 export function MeetingView({
   meeting,
+  folders,
+  onMove,
   highlight,
   onChanged,
   onDelete
 }: {
   meeting: MeetingDetail
+  /** The Folders the Meeting can be moved to. */
+  folders: Folder[]
+  /** Moves the Meeting to a Folder, or to none for null; rejects when the engine refuses. */
+  onMove(folderId: string | null): Promise<void>
   /** Where a search result pointed to. */
   highlight: Highlight | null
   /** Called after the User changed the Meeting (its title or a Speaker's name), to load it again. */
@@ -132,6 +140,7 @@ export function MeetingView({
           <TitleEditor meeting={meeting} onSaved={onChanged} />
           <DeleteMeeting onDelete={onDelete} />
         </div>
+        <FolderPicker folder={meeting.folder} folders={folders} onMove={onMove} />
         <p className="meeting-meta">
           {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} ·{' '}
           {meeting.source === 'imported' ? 'Imported' : 'Recorded'} <StageBadge meeting={meeting} />

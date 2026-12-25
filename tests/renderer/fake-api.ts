@@ -4,6 +4,8 @@ import type {
   CopyablePart,
   EngineEvent,
   ExportSettings,
+  Folder,
+  FolderScope,
   Meeting,
   MeetingDetail,
   SearchHit,
@@ -28,6 +30,14 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private readonly meetings = new Map<string, MeetingDetail>()
   private readonly listeners = new Set<(event: EngineEvent) => void>()
   private readonly searchAnswers = new Map<string, SearchHit[]>()
+  /** Folders by ID, as the engine stores them (their Meeting counts are computed). */
+  private readonly folders = new Map<string, Pick<Folder, 'id' | 'name'>>()
+  private nextFolderId = 0
+  private folderFailure: unknown
+  /** The scope of each search the window made, in order (undefined: all Meetings). */
+  readonly searchScopes: (FolderScope | undefined)[] = []
+  /** Every Meeting move the window asked for, in order. */
+  readonly moves: { meetingId: string; folderId: string | null }[] = []
   private nextDelete: (id: string) => Promise<void> = async (id) => {
     this.meetings.delete(id)
     this.emit({ type: 'meeting-deleted', meetingId: id })
@@ -304,8 +314,15 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     }
   }
 
-  async listMeetings(): Promise<Meeting[]> {
+  /** Like the engine: whether the Meeting is in the scope (every one is without a scope). */
+  private inScope(meetingId: string, scope: FolderScope | undefined): boolean {
+    if (!scope) return true
+    return (this.meetings.get(meetingId)?.folder?.id ?? null) === scope.folderId
+  }
+
+  async listMeetings(scope?: FolderScope): Promise<Meeting[]> {
     return [...this.meetings.values()]
+      .filter((meeting) => this.inScope(meeting.id, scope))
       .map(
         ({ finalTranscript: _, speakers: __, summary: ___, userNotes: ____, ...meeting }) => meeting
       )
@@ -330,12 +347,80 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     }
   }
 
-  async searchMeetings(query: string): Promise<SearchHit[]> {
+  async searchMeetings(query: string, scope?: FolderScope): Promise<SearchHit[]> {
     this.searches.push(query)
+    this.searchScopes.push(scope)
     const held = this.heldSearches
     if (held) await new Promise<void>((resolve) => held.set(query, resolve))
     if (this.searchError) throw this.searchError
-    return this.searchAnswers.get(query) ?? []
+    return (this.searchAnswers.get(query) ?? []).filter((hit) => this.inScope(hit.meetingId, scope))
+  }
+
+  /** Adds a Folder, as the engine would have stored it. */
+  saveFolder(name: string): Pick<Folder, 'id' | 'name'> {
+    const folder = { id: `folder-${++this.nextFolderId}`, name }
+    this.folders.set(folder.id, folder)
+    return folder
+  }
+
+  /** Makes the next Folder commands (create, rename, delete, move) fail, as the engine refuses them. */
+  foldersWillThrow(error: unknown): void {
+    this.folderFailure = error
+  }
+
+  private checkFolderName(name: string, renaming?: string): string {
+    const trimmed = name.trim()
+    if (trimmed === '') throw new Error('A Folder name cannot be blank')
+    const taken = [...this.folders.values()].find(
+      (f) => f.id !== renaming && f.name.toLowerCase() === trimmed.toLowerCase()
+    )
+    if (taken) throw new Error(`There is already a Folder named “${taken.name}”`)
+    return trimmed
+  }
+
+  async listFolders(): Promise<Folder[]> {
+    const meetings = [...this.meetings.values()]
+    return [...this.folders.values()]
+      .map((folder) => ({
+        ...folder,
+        meetingCount: meetings.filter((m) => m.folder?.id === folder.id).length
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async createFolder(name: string): Promise<Folder> {
+    if (this.folderFailure !== undefined) throw this.folderFailure
+    return { ...this.saveFolder(this.checkFolderName(name)), meetingCount: 0 }
+  }
+
+  /** Like the engine: the new name shows on the Folder's Meetings too. */
+  async renameFolder(id: string, name: string): Promise<void> {
+    if (this.folderFailure !== undefined) throw this.folderFailure
+    const folder = this.folders.get(id)
+    if (!folder) throw new Error(`Folder not found: ${id}`)
+    folder.name = this.checkFolderName(name, id)
+    for (const meeting of this.meetings.values()) {
+      if (meeting.folder?.id === id) this.save({ ...meeting, folder: { ...folder } })
+    }
+  }
+
+  /** Like the engine: its Meetings stay, in no Folder. */
+  async deleteFolder(id: string): Promise<void> {
+    if (this.folderFailure !== undefined) throw this.folderFailure
+    this.folders.delete(id)
+    for (const meeting of this.meetings.values()) {
+      if (meeting.folder?.id === id) this.save({ ...meeting, folder: null })
+    }
+  }
+
+  async moveMeeting(meetingId: string, folderId: string | null): Promise<void> {
+    if (this.folderFailure !== undefined) throw this.folderFailure
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+    const folder = folderId === null ? null : this.folders.get(folderId)
+    if (folder === undefined) throw new Error(`Folder not found: ${folderId}`)
+    this.moves.push({ meetingId, folderId })
+    this.save({ ...meeting, folder: folder && { ...folder } })
   }
 
   /** Like the engine: forgets the Meeting and announces "meeting-deleted". */
@@ -663,6 +748,7 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     mainLanguage: 'portuguese',
     summaryFailureReason: null,
     audioKeptAt: null,
+    folder: null,
     finalTranscript: [],
     summary: null,
     userNotes: '',

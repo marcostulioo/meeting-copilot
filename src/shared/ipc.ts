@@ -6,6 +6,8 @@ import type {
   CopyablePart,
   EngineEvent,
   ExportSettings,
+  Folder,
+  FolderScope,
   Meeting,
   MeetingDetail,
   SearchHit,
@@ -28,6 +30,11 @@ export const IpcChannel = {
   listMeetings: 'meetings:list',
   getMeeting: 'meetings:get',
   searchMeetings: 'meetings:search',
+  moveMeeting: 'meetings:move',
+  listFolders: 'folders:list',
+  createFolder: 'folders:create',
+  renameFolder: 'folders:rename',
+  deleteFolder: 'folders:delete',
   deleteMeeting: 'meetings:delete',
   finishMeeting: 'meetings:finish',
   retranscribeMeeting: 'meetings:retranscribe',
@@ -86,9 +93,19 @@ export interface ImportResult {
 }
 
 export interface MeetingCopilotApi {
-  listMeetings(): Promise<Meeting[]>
+  /** All Meetings, or those in one Folder (or in none) when given a scope. */
+  listMeetings(scope?: FolderScope): Promise<Meeting[]>
   getMeeting(id: string): Promise<MeetingDetail | undefined>
-  searchMeetings(query: string): Promise<SearchHit[]>
+  /** Searches all Meetings, or those in one Folder (or in none) when given a scope. */
+  searchMeetings(query: string, scope?: FolderScope): Promise<SearchHit[]>
+  listFolders(): Promise<Folder[]>
+  /** The engine refuses a blank name or one another Folder has. */
+  createFolder(name: string): Promise<Folder>
+  renameFolder(id: string, name: string): Promise<void>
+  /** Its Meetings stay, in no Folder. */
+  deleteFolder(id: string): Promise<void>
+  /** Puts the Meeting in the Folder, or in none for null. */
+  moveMeeting(meetingId: string, folderId: string | null): Promise<void>
   deleteMeeting(id: string): Promise<void>
   /**
    * Finishes an interrupted Meeting from the audio saved so far; also retries a recorded

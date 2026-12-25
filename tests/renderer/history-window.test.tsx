@@ -26,7 +26,9 @@ describe('history window', () => {
 
     render(<HistoryWindow />)
 
-    const items = await screen.findAllByRole('listitem')
+    const items = within(await screen.findByRole('list', { name: 'Meetings' })).getAllByRole(
+      'listitem'
+    )
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Untitled Meeting')
     expect(items[0]).toHaveTextContent('—')

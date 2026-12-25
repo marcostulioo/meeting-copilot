@@ -1083,4 +1083,155 @@ h3 {
 
 .meeting-list li.selectable input[type='checkbox'] {
   margin-left: 6px;
+
+/* Folders (sidebar filter, drop targets) and the Folder menu of a Meeting. */
+.folders {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.folder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+
+.folder-item:hover {
+  background: color-mix(in srgb, var(--selected) 50%, transparent);
+}
+
+.folder-item.selected {
+  background: var(--selected);
+}
+
+.folder-item.drop-target {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.folders .link-button,
+.folder-actions .link-button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px 12px;
+  cursor: pointer;
+}
+
+.folders .link-button.danger {
+  color: var(--danger);
+}
+
+.folder-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.folder-actions.confirm {
+  display: grid;
+  gap: 6px;
+  margin: 6px 4px 0;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.folder-actions.confirm p {
+  margin: 0;
+}
+
+.folder-actions.confirm button,
+.folder-form button {
+  justify-self: start;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.folder-actions.confirm button.danger {
+  color: var(--danger);
+}
+
+.folder-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 4px 0;
+  flex-basis: 100%;
+}
+
+.folder-form .search {
+  flex: 1 1 100%;
+}
+
+.folder-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.folders .error {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.folder-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.folder-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.folder-picker .error {
+  margin: 0;
+}
+
+.meeting-item[draggable='true'] {
+  -webkit-user-drag: element;
 }
