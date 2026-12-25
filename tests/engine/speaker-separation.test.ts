@@ -400,8 +400,8 @@ describe('the export of a Meeting', () => {
     t.engine.renameSpeaker(meeting.id, 'Speaker 2', 'Ana')
 
     const { markdown } = t.engine.exportMarkdown(meeting.id)
-    expect(markdown).toContain('**Speakers:** Speaker 1, Ana')
-    expect(markdown).toContain('Ana:** Frase 2.')
+    expect(markdown).toContain('speakers: ["Speaker 1", "Ana"]')
+    expect(markdown).toContain('Ana: Frase 2.')
     expect(markdown).not.toContain('Speaker 2')
   })
 })

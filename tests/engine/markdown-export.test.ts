@@ -3,7 +3,8 @@ import {
   renderCopyableText,
   renderMeetingMarkdown,
   type MeetingDetail,
-  type Segment
+  type Segment,
+  type Summary
 } from '../../src/engine'
 
 // The Markdown is a pure function of a Meeting, so these cases build Meetings by hand.
@@ -35,8 +36,19 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   ...overrides
 })
 
+const aSummary = (overrides: Partial<Summary> = {}): Summary => ({
+  decisions: [],
+  actionItems: [],
+  openQuestions: [],
+  provider: 'openrouter',
+  model: 'x/y',
+  createdAt: '2026-01-05T10:00:00.000Z',
+  stale: false,
+  ...overrides
+})
+
 describe('the Markdown of a Meeting', () => {
-  test('lists the Speakers in the order they first spoke and labels each Segment', () => {
+  test('starts with front matter, then the title and a turn per Speaker', () => {
     const { markdown } = renderMeetingMarkdown(
       aMeeting({
         finalTranscript: [
@@ -50,41 +62,129 @@ describe('the Markdown of a Meeting', () => {
 
     expect(markdown).toBe(
       [
+        '---',
+        'title: "Weekly sync"',
+        'date: 2026-01-05T09:07',
+        'duration: "1:02:03"',
+        'speakers: ["Me", "Ana"]',
+        'source: live',
+        'language: english',
+        'id: "m1"',
+        '---',
+        '',
         '# Weekly sync',
         '',
-        '- **Date:** 2026-01-05 09:07',
-        '- **Duration:** 1:02:03',
-        '- **Speakers:** Me, Ana',
+        '_"Me" is the User, who recorded the Meeting._',
         '',
         '## Final Transcript',
         '',
-        '**[0:00] Me:** Good morning.',
+        '[0:00] Me: Good morning.',
         '',
-        '**[0:03] Ana:** Morning!',
+        '[0:03] Ana: Morning!',
         '',
-        '**[1:00:05] Me:** Wrapping up.',
+        '[1:00:05] Me: Wrapping up.',
         '',
-        '**[1:01:40]** Bye.',
+        '[1:01:40] Bye.',
         ''
       ].join('\n')
     )
   })
 
-  test('puts the User Notes between the Summary and the Final Transcript', () => {
+  test('merges consecutive Segments of one Speaker into a turn of up to a minute', () => {
+    const { markdown } = renderMeetingMarkdown(
+      aMeeting({
+        source: 'imported',
+        finalTranscript: [
+          segment(1, 0, 'Ana', 'First.'),
+          segment(2, 3_000, 'Ana', 'Second.'),
+          segment(3, 59_000, 'Ana', 'Still the first minute.'),
+          segment(4, 60_000, 'Ana', 'A new paragraph.'),
+          segment(5, 64_000, 'Bruno', 'My turn.'),
+          segment(6, 70_000, null, 'Unknown voice.'),
+          segment(7, 72_000, null, 'Same unknown voice.')
+        ]
+      })
+    )
+
+    expect(markdown).toContain(
+      [
+        '## Final Transcript',
+        '',
+        '[0:00] Ana: First. Second. Still the first minute.',
+        '',
+        '[1:00] Ana: A new paragraph.',
+        '',
+        '[1:04] Bruno: My turn.',
+        '',
+        '[1:10] Unknown voice. Same unknown voice.',
+        ''
+      ].join('\n')
+    )
+    expect(markdown).toContain('source: imported\n')
+    expect(markdown).not.toContain('"Me" is the User')
+  })
+
+  test('puts the Summary first, citing evidence with the timestamps the transcript shows', () => {
     const { markdown } = renderMeetingMarkdown(
       aMeeting({
         userNotes: '  Ask Ana about the budget.\nCheck the deadline.  ',
-        finalTranscript: [segment(1, 0, 'Me', 'Hi.')],
-        summary: {
-          decisions: [],
-          actionItems: [],
-          openQuestions: [],
-          provider: 'ollama',
-          model: 'qwen3:8b',
-          createdAt: '2026-01-05T10:00:00.000Z',
-          stale: false
-        }
+        finalTranscript: [
+          segment(1, 0, 'Ana', 'We ship on Friday.'),
+          segment(2, 4_000, 'Ana', 'I will write the notes.'),
+          segment(3, 9_000, 'Me', 'Is support ready?')
+        ],
+        summary: aSummary({
+          decisions: [{ text: 'Ship on Friday', evidenceSegmentIds: [1] }],
+          actionItems: [
+            { text: 'Write the notes', owner: 'Ana', dueDate: 'Thursday', evidenceSegmentIds: [2] },
+            { text: 'Tell support', owner: null, dueDate: null, evidenceSegmentIds: [3, 1, 3] }
+          ],
+          openQuestions: [{ text: 'Is support\nready?', evidenceSegmentIds: [3] }]
+        })
       })
+    )
+
+    expect(markdown).toContain(
+      [
+        '# Weekly sync',
+        '',
+        '_"Me" is the User, who recorded the Meeting._',
+        '',
+        '## Summary',
+        '',
+        '### Decisions',
+        '',
+        '- Ship on Friday [0:00]',
+        '',
+        '### Action Items',
+        '',
+        '- [ ] Write the notes (owner: Ana; due: Thursday) [0:04]',
+        '- [ ] Tell support [0:00] [0:09]',
+        '',
+        '### Open Questions',
+        '',
+        '- Is support ready? [0:09]',
+        '',
+        '## User Notes',
+        '',
+        '_Typed by the User; not said in the Meeting._',
+        '',
+        'Ask Ana about the budget.\nCheck the deadline.',
+        '',
+        '## Final Transcript',
+        '',
+        // The turn starts at 0:00; the evidence Segment inside it gets its own timestamp.
+        '[0:00] Ana: We ship on Friday. [0:04] I will write the notes.',
+        '',
+        '[0:09] Me: Is support ready?',
+        ''
+      ].join('\n')
+    )
+  })
+
+  test('says so when the Summary has nothing in a section', () => {
+    const { markdown } = renderMeetingMarkdown(
+      aMeeting({ finalTranscript: [segment(1, 0, 'Me', 'Hi.')], summary: aSummary() })
     )
 
     expect(markdown).toContain(
@@ -100,12 +200,6 @@ describe('the Markdown of a Meeting', () => {
         '### Open Questions',
         '',
         '_No Open Questions were left._',
-        '',
-        '## User Notes',
-        '',
-        'Ask Ana about the budget.\nCheck the deadline.',
-        '',
-        '## Final Transcript',
         ''
       ].join('\n')
     )
@@ -113,16 +207,46 @@ describe('the Markdown of a Meeting', () => {
 
   test('writes nothing for blank User Notes, an unknown duration or an empty transcript', () => {
     const { markdown } = renderMeetingMarkdown(
-      aMeeting({ userNotes: '   ', durationMs: null, stage: 'transcribing' })
+      aMeeting({
+        userNotes: '   ',
+        durationMs: null,
+        mainLanguage: null,
+        stage: 'transcribing'
+      })
     )
 
-    expect(markdown).toBe(['# Weekly sync', '', '- **Date:** 2026-01-05 09:07', ''].join('\n'))
+    expect(markdown).toBe(
+      [
+        '---',
+        'title: "Weekly sync"',
+        'date: 2026-01-05T09:07',
+        'source: live',
+        'id: "m1"',
+        '---',
+        '',
+        '# Weekly sync',
+        ''
+      ].join('\n')
+    )
+  })
+
+  test('names the Folder the Meeting is in', () => {
+    const { markdown } = renderMeetingMarkdown({ ...aMeeting(), folder: 'Product' })
+
+    expect(markdown).toContain('duration: "1:02:03"\nfolder: "Product"\nsource: live\n')
+  })
+
+  test('quotes front matter values so any title stays valid YAML', () => {
+    const { markdown } = renderMeetingMarkdown(aMeeting({ title: 'Q1: "plan" \\ review\n' }))
+
+    expect(markdown).toContain('title: "Q1: \\"plan\\" \\\\ review"\n')
+    expect(markdown).toContain('# Q1: "plan" \\ review\n')
   })
 
   test('keeps a multi-line title on one line', () => {
     const { markdown, fileName } = renderMeetingMarkdown(aMeeting({ title: 'Weekly\n  sync ' }))
 
-    expect(markdown.split('\n')[0]).toBe('# Weekly sync')
+    expect(markdown).toContain('\n# Weekly sync\n')
     expect(fileName).toBe('2026-01-05 0907 Weekly sync.md')
   })
 
@@ -130,28 +254,27 @@ describe('the Markdown of a Meeting', () => {
     const { markdown } = renderMeetingMarkdown(
       aMeeting({
         finalTranscript: [segment(1, 0, 'Me', 'Hi.')],
-        summary: {
+        summary: aSummary({
           decisions: [{ text: 'Ship it', evidenceSegmentIds: [99] }],
           actionItems: [
             { text: 'Write the notes', owner: null, dueDate: 'Friday', evidenceSegmentIds: [1] }
-          ],
-          openQuestions: [],
-          provider: 'openrouter',
-          model: 'x/y',
-          createdAt: '2026-01-05T10:00:00.000Z',
-          stale: false
-        }
+          ]
+        })
       })
     )
 
     expect(markdown).toContain('- Ship it\n')
-    expect(markdown).toContain('- [ ] Write the notes (due: Friday) (0:00)\n')
+    expect(markdown).toContain('- [ ] Write the notes (due: Friday) [0:00]\n')
   })
 })
 
 describe('the file name of an export', () => {
   test.each([
-    ['a title with slashes and colons', 'Q1: plan / review', '2026-01-05 0907 Q1- plan - review.md'],
+    [
+      'a title with slashes and colons',
+      'Q1: plan / review',
+      '2026-01-05 0907 Q1- plan - review.md'
+    ],
     ['a title starting with dots', '...hidden', '2026-01-05 0907 hidden.md'],
     ['a title with control characters', 'Tab\there', '2026-01-05 0907 Tab here.md'],
     ['a title made only of dots', '...', '2026-01-05 0907 Untitled Meeting.md'],
@@ -190,6 +313,6 @@ describe('the text the User copies', () => {
       'transcript'
     )
 
-    expect(text).toBe('**[0:01] Speaker 1:** Olá.\n')
+    expect(text).toBe('[0:01] Speaker 1: Olá.\n')
   })
 })

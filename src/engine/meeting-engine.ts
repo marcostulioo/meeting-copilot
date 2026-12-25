@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
-import { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
+import { renderContext, renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import {
   CHANNELS,
   LiveRecording,
@@ -36,6 +36,7 @@ import {
   type Transcription
 } from './transcriber'
 import type {
+  ContextExport,
   CopyablePart,
   Channel,
   EngineEvent,
@@ -231,9 +232,10 @@ export interface MeetingEngine {
    */
   regenerateSummary(id: string): Promise<void>
   /**
-   * The Meeting as Markdown (title, date, duration, Speakers, Summary with the timestamps of
-   * its evidence, User Notes, Final Transcript) and a file name from its date and title.
-   * Throws for an unknown Meeting.
+   * The Meeting as Markdown made to be read by an assistant and by the User: YAML front matter
+   * (title, date, duration, Speakers, source, language, ID), then the Summary with the
+   * timestamps of its evidence, the User Notes and a compact Final Transcript (a turn per
+   * Speaker); and a file name from its date and title. Throws for an unknown Meeting.
    */
   exportMarkdown(id: string): MeetingMarkdown
   /** Writes the Meeting's Markdown to `filePath`, replacing any file there. */
@@ -243,6 +245,13 @@ export interface MeetingEngine {
    * the Meeting has none.
    */
   meetingText(id: string, part: CopyablePart): string
+  /**
+   * "Copy as context": the Meetings (repeats ignored) as one Markdown document, oldest first,
+   * made to fit the context token budget in Settings by leaving out Final Transcripts first,
+   * then User Notes, then Summaries, oldest Meetings first. One Meeting gives its exported
+   * Markdown when it fits. Throws for no Meetings or an unknown one.
+   */
+  contextExport(ids: string[]): ContextExport
   /** Whether Meetings are exported automatically after each Summary, and to which folder. */
   getExportSettings(): ExportSettings
   /**
@@ -1143,6 +1152,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     },
 
     meetingText: (id, part) => renderCopyableText(requireMeeting(id), part),
+
+    contextExport(ids) {
+      assertOpen()
+      const meetings = [...new Set(ids)].map(requireMeeting)
+      return renderContext(meetings, { tokenBudget: storedSettings().contextTokenBudget })
+    },
 
     getExportSettings() {
       assertOpen()

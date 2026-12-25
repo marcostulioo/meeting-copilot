@@ -105,6 +105,11 @@ export interface Settings {
    * speakers instead of headphones. On by default.
    */
   removeEcho: boolean
+  /**
+   * About how many tokens "Copy as context" fits several Meetings in (see `ContextExport`):
+   * 150,000 by default, room for an assistant with a 200k-token context window.
+   */
+  contextTokenBudget: number
 }
 
 /** A Whisper model the User can transcribe with, and what the evals measured of it. */
@@ -229,6 +234,21 @@ export interface SearchHit {
 export interface MeetingMarkdown {
   fileName: string
   markdown: string
+}
+
+/**
+ * Meetings rendered as one Markdown document to paste into an assistant as context, and how it
+ * fit the token budget.
+ */
+export interface ContextExport {
+  markdown: string
+  meetingCount: number
+  /** Rough count of the document's tokens: no tokenizer is shipped, and it errs high. */
+  tokenEstimate: number
+  /** The budget it was made to fit. */
+  tokenBudget: number
+  /** How many Meetings had their Final Transcript, User Notes or Summary cut to fit. */
+  trimmedMeetings: number
 }
 
 /** Which part of a Meeting the User copies to the clipboard. */

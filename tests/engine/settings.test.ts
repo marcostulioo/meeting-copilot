@@ -34,6 +34,7 @@ describe('Settings', () => {
       transcriptionModel: null,
       transcriptionModels: expect.any(Array),
       removeEcho: true,
+      contextTokenBudget: 150_000,
       openRouterApiKey: 'missing'
     })
   })
@@ -106,6 +107,13 @@ describe('changing Settings', () => {
     [{ summaryLanguage: 42 }, 'The summary language must be text or null'],
     [{ openRouterModel: 7 }, 'The OpenRouter model cannot be blank'],
     [{ removeEcho: 'yes' }, 'Echo removal must be on or off (true or false)'],
+    [
+      { contextTokenBudget: 999 },
+      'The context token budget must be a whole number of tokens from 1,000 to 2,000,000'
+    ],
+    [{ contextTokenBudget: 2_000_001 }, 'The context token budget must be a whole number'],
+    [{ contextTokenBudget: 1500.5 }, 'The context token budget must be a whole number'],
+    [{ contextTokenBudget: '150000' }, 'The context token budget must be a whole number'],
     [{ theme: 'dark' }, 'Unknown Setting: theme']
   ])('refuses %j and changes nothing', async (changes, reason) => {
     t = await startTestEngine()

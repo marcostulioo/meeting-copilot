@@ -13,7 +13,14 @@ export type {
 export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
 export { dropEchoes, ECHO_RULE, echoSimilarity, isEcho } from './echo'
 export type { EchoRule, EchoSimilarity, TimedText } from './echo'
-export { renderCopyableText, renderMeetingMarkdown } from './markdown-export'
+export {
+  DEFAULT_CONTEXT_TOKEN_BUDGET,
+  estimateTokens,
+  renderContext,
+  renderCopyableText,
+  renderMeetingMarkdown
+} from './markdown-export'
+export type { ContextMeeting } from './markdown-export'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 // Which known Whisper models are downloaded, e.g. for a first-run check.

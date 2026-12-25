@@ -78,35 +78,36 @@ describe('exporting a Meeting to Markdown', () => {
     expect(exported.fileName).toBe('2026-12-20 1530 Lançamento da versão nova.md')
     expect(exported.markdown).toBe(
       [
-        '# Lançamento da versão nova',
+        '---',
+        'title: "Lançamento da versão nova"',
+        'date: 2026-12-20T15:30',
+        'duration: "0:08"',
+        'source: imported',
+        'language: portuguese',
+        `id: "${meeting.id}"`,
+        '---',
         '',
-        '- **Date:** 2026-12-20 15:30',
-        '- **Duration:** 0:08',
+        '# Lançamento da versão nova',
         '',
         '## Summary',
         '',
         '### Decisions',
         '',
-        '- Lançar a versão nova na sexta (0:02)',
+        '- Lançar a versão nova na sexta [0:02]',
         '',
         '### Action Items',
         '',
-        '- [ ] Preparar o release notes (owner: Ana, due: quinta) (0:04)',
-        '- [ ] Avisar o suporte (0:06)',
+        '- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:04]',
+        '- [ ] Avisar o suporte [0:06]',
         '',
         '### Open Questions',
         '',
-        '- O suporte estará pronto? (0:06, 0:02)',
+        '- O suporte estará pronto? [0:02] [0:06]',
         '',
         '## Final Transcript',
         '',
-        '**[0:00]** Bom dia, vamos falar do lançamento.',
-        '',
-        '**[0:02]** Decidimos lançar a versão nova na sexta.',
-        '',
-        '**[0:04]** A Ana prepara o release notes até quinta.',
-        '',
-        '**[0:06]** Ainda não sabemos se o suporte estará pronto.',
+        // No Speakers: one turn, with the timestamp of each Segment the Summary cites.
+        '[0:00] Bom dia, vamos falar do lançamento. [0:02] Decidimos lançar a versão nova na sexta. [0:04] A Ana prepara o release notes até quinta. [0:06] Ainda não sabemos se o suporte estará pronto.',
         ''
       ].join('\n')
     )
@@ -120,7 +121,8 @@ describe('exporting a Meeting to Markdown', () => {
     const exported = t.engine.exportMarkdown(meeting.id)
 
     expect(exported.fileName).toBe('2026-12-20 1530 Untitled Meeting.md')
-    expect(exported.markdown).toMatch(/^# Untitled Meeting\n\n- \*\*Date:\*\* 2026-12-20 15:30\n/)
+    expect(exported.markdown).toMatch(/^---\ntitle: "Untitled Meeting"\ndate: 2026-12-20T15:30\n/)
+    expect(exported.markdown).toContain('\n# Untitled Meeting\n')
     expect(exported.markdown).not.toContain('## Summary')
     expect(exported.markdown).toContain('## Final Transcript')
   })
@@ -133,7 +135,8 @@ describe('exporting a Meeting to Markdown', () => {
     const exported = t.engine.exportMarkdown(meeting.id)
 
     expect(exported.fileName).toBe('2026-12-20 1530 Release- v2 - sexta.md')
-    expect(exported.markdown.split('\n')[0]).toBe('# Release: v2 / sexta')
+    expect(exported.markdown).toContain('title: "Release: v2 / sexta"\n')
+    expect(exported.markdown).toContain('\n# Release: v2 / sexta\n')
   })
 
   test('writes the Markdown to the file the User picked', async () => {
@@ -170,16 +173,16 @@ describe('copying a Meeting', () => {
       [
         '## Decisions',
         '',
-        '- Lançar a versão nova na sexta (0:02)',
+        '- Lançar a versão nova na sexta [0:02]',
         '',
         '## Action Items',
         '',
-        '- [ ] Preparar o release notes (owner: Ana, due: quinta) (0:04)',
-        '- [ ] Avisar o suporte (0:06)',
+        '- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:04]',
+        '- [ ] Avisar o suporte [0:06]',
         '',
         '## Open Questions',
         '',
-        '- O suporte estará pronto? (0:06, 0:02)',
+        '- O suporte estará pronto? [0:02] [0:06]',
         ''
       ].join('\n')
     )
@@ -190,16 +193,7 @@ describe('copying a Meeting', () => {
     const meeting = await importUntilReady(t)
 
     expect(t.engine.meetingText(meeting.id, 'transcript')).toBe(
-      [
-        '**[0:00]** Bom dia, vamos falar do lançamento.',
-        '',
-        '**[0:02]** Decidimos lançar a versão nova na sexta.',
-        '',
-        '**[0:04]** A Ana prepara o release notes até quinta.',
-        '',
-        '**[0:06]** Ainda não sabemos se o suporte estará pronto.',
-        ''
-      ].join('\n')
+      '[0:00] Bom dia, vamos falar do lançamento. [0:02] Decidimos lançar a versão nova na sexta. [0:04] A Ana prepara o release notes até quinta. [0:06] Ainda não sabemos se o suporte estará pronto.\n'
     )
   })
 
@@ -212,5 +206,35 @@ describe('copying a Meeting', () => {
       'This Meeting has no Summary to copy'
     )
     expect(() => t!.engine.meetingText('nope', 'transcript')).toThrow('Meeting not found: nope')
+  })
+})
+
+describe('copying Meetings as context', () => {
+  test('gives the Meetings as one document within the token budget in Settings', async () => {
+    t = await startSummarizing()
+    const meeting = await importUntilReady(t)
+    expect(t.engine.getSettings().contextTokenBudget).toBe(150_000)
+
+    const one = t.engine.contextExport([meeting.id])
+
+    expect(one.markdown).toBe(t.engine.exportMarkdown(meeting.id).markdown)
+    expect(one).toMatchObject({ meetingCount: 1, trimmedMeetings: 0, tokenBudget: 150_000 })
+    expect(one.tokenEstimate).toBeGreaterThan(100)
+
+    t.engine.updateSettings({ contextTokenBudget: 1_000 })
+    const second = await importUntilReady(t)
+    const both = t.engine.contextExport([second.id, meeting.id, meeting.id])
+
+    expect(both.meetingCount).toBe(2)
+    expect(both.tokenBudget).toBe(1_000)
+    expect(both.markdown).toMatch(/^---\nmeetings: 2\n/)
+    expect(both.tokenEstimate).toBeLessThanOrEqual(1_000)
+  })
+
+  test('refuses an unknown Meeting or none', async () => {
+    t = await startSummarizing()
+
+    expect(() => t!.engine.contextExport(['nope'])).toThrow('Meeting not found: nope')
+    expect(() => t!.engine.contextExport([])).toThrow('Pick at least one Meeting to copy')
   })
 })

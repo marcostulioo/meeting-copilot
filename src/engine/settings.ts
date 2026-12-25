@@ -1,3 +1,4 @@
+import { DEFAULT_CONTEXT_TOKEN_BUDGET } from './markdown-export'
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
 import type { Settings } from './types'
 import { parseTranscriptionModel } from './transcription-models'
@@ -13,8 +14,13 @@ export const DEFAULT_SETTINGS: Settings = {
   vocabulary: [],
   audioRetentionDays: 0,
   transcriptionModel: null,
-  removeEcho: true
+  removeEcho: true,
+  contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET
 }
+
+/** The context token budget's range: a short Meeting's Summary up to the largest context windows. */
+const MIN_CONTEXT_TOKENS = 1_000
+const MAX_CONTEXT_TOKENS = 2_000_000
 
 /** Ten years: longer than that is keeping it, which null says. */
 const MAX_RETENTION_DAYS = 3650
@@ -87,6 +93,18 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     if (typeof value !== 'boolean')
       throw new Error('Echo removal must be on or off (true or false)')
     return value
+  },
+  contextTokenBudget(value) {
+    if (
+      !Number.isInteger(value) ||
+      (value as number) < MIN_CONTEXT_TOKENS ||
+      (value as number) > MAX_CONTEXT_TOKENS
+    ) {
+      throw new Error(
+        `The context token budget must be a whole number of tokens from ${MIN_CONTEXT_TOKENS.toLocaleString('en-US')} to ${MAX_CONTEXT_TOKENS.toLocaleString('en-US')}`
+      )
+    }
+    return value as number
   }
 }
 

@@ -120,7 +120,10 @@ async function summarizeAgain(t: TestEngine, meetingId: string): Promise<Meeting
 /** The prompt's messages, by role: what the model is told to do, and the content it reads. */
 function promptOf(body: ChatRequestBody): { system: string; user: string[] } {
   return {
-    system: body.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n'),
+    system: body.messages
+      .filter((m) => m.role === 'system')
+      .map((m) => m.content)
+      .join('\n'),
     user: body.messages.filter((m) => m.role === 'user').map((m) => m.content)
   }
 }
@@ -224,6 +227,8 @@ describe('exporting a Meeting with User Notes', () => {
 
     const { markdown } = t.engine.exportMarkdown(meeting.id)
 
-    expect(markdown).toContain('## User Notes\n\nCobrar a Ana.\n\n## Final Transcript')
+    expect(markdown).toContain(
+      '## User Notes\n\n_Typed by the User; not said in the Meeting._\n\nCobrar a Ana.\n\n## Final Transcript'
+    )
   })
 })
