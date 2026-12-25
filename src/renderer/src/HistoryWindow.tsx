@@ -155,18 +155,6 @@ export function HistoryWindow(): React.JSX.Element {
               <button type="button" onClick={importAudio}>
                 Import audio…
               </button>
-              {!selecting && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Ticks must stay in view: search results have no checkboxes.
-                    setQuery('')
-                    setSelecting(true)
-                  }}
-                >
-                  Copy as context…
-                </button>
-              )}
               <button type="button" onClick={() => void api.openSettings()}>
                 Settings…
               </button>
@@ -181,6 +169,19 @@ export function HistoryWindow(): React.JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+          {!selecting && (
+            <button
+              type="button"
+              className="context-copy-open"
+              onClick={() => {
+                // Ticks must stay in view: search results have no checkboxes.
+                setQuery('')
+                setSelecting(true)
+              }}
+            >
+              Copy as context…
+            </button>
+          )}
         </header>
         {selecting && (
           <ContextCopyPanel

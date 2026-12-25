@@ -56,7 +56,7 @@ export function ContextCopyPanel({
   return (
     <fieldset className="context-copy">
       <legend>Copy as context</legend>
-      <p className="hint">Tick Meetings below, or pick dates, to paste them into an assistant.</p>
+      <p className="hint">Tick Meetings below or pick dates.</p>
       <div className="context-dates">
         <label>
           From
@@ -74,11 +74,11 @@ export function ContextCopyPanel({
         <button type="button" onClick={() => onTick(new Set(meetings.map((m) => m.id)))}>
           Select all
         </button>
-        <button type="button" disabled={chosen.length === 0} onClick={copy}>
-          Copy {chosen.length} {chosen.length === 1 ? 'Meeting' : 'Meetings'}
-        </button>
         <button type="button" onClick={onClose}>
           Cancel
+        </button>
+        <button type="button" className="primary" disabled={chosen.length === 0} onClick={copy}>
+          Copy {chosen.length} {chosen.length === 1 ? 'Meeting' : 'Meetings'}
         </button>
       </div>
       {notice && (
