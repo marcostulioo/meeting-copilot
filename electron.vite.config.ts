@@ -11,9 +11,11 @@ export default defineConfig({
     build: {
       rollupOptions: {
         // The Speaker separation worker runs in its own utilityProcess, so it is its own entry.
+        // The MCP server is a process an assistant starts (never the app): its own entry too.
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
-          'diarization-worker': resolve(__dirname, 'src/engine/diarization-worker.ts')
+          'diarization-worker': resolve(__dirname, 'src/engine/diarization-worker.ts'),
+          'mcp-server': resolve(__dirname, 'src/mcp/main.ts')
         }
       }
     }

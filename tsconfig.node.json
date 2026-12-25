@@ -9,6 +9,7 @@
     "src/engine/**/*",
     "src/recorder/**/*",
     "src/setup/**/*",
+    "src/mcp/**/*",
     "src/shared/**/*",
     "scripts/**/*",
     "tests/**/*",

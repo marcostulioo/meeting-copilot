@@ -1,0 +1,107 @@
+// Writes Meetings straight into a data folder's database, as the app would have stored them,
+// for tests of the readers outside the app (the MCP server) that need many Meetings with
+// chosen Summaries fast, without transcribing anything.
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DATABASE_FILE, Store } from '../../src/engine/store'
+import type { MeetingStage } from '../../src/engine/types'
+
+export interface FixtureSegment {
+  speaker: string | null
+  startMs: number
+  text: string
+}
+
+/** A Summary item; `evidence` are indexes into the Meeting's `segments`. */
+export interface FixtureItem {
+  text: string
+  evidence?: number[]
+}
+
+export interface FixtureActionItem extends FixtureItem {
+  owner?: string | null
+  dueDate?: string | null
+}
+
+export interface FixtureMeeting {
+  id: string
+  title: string | null
+  createdAt: Date
+  durationMs?: number | null
+  stage?: MeetingStage
+  segments?: FixtureSegment[]
+  summary?: {
+    decisions?: FixtureItem[]
+    actionItems?: FixtureActionItem[]
+    openQuestions?: FixtureItem[]
+  }
+  userNotes?: string
+  /** Names the User gave Speaker labels, e.g. { 'Speaker 1': 'Ana' }. */
+  speakerNames?: Record<string, string>
+}
+
+/** Stores the Meetings in `dataDir` (a new temporary folder when omitted) and returns it. */
+export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string): Promise<string> {
+  const dir = dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-fixture-')))
+  const store = new Store(join(dir, DATABASE_FILE))
+  try {
+    for (const meeting of meetings) {
+      store.insertMeeting({
+        id: meeting.id,
+        source: 'imported',
+        stage: meeting.stage ?? 'ready',
+        failureReason: null,
+        title: null,
+        createdAt: meeting.createdAt.toISOString(),
+        durationMs: meeting.durationMs ?? null,
+        mainLanguage: null,
+        summaryFailureReason: null,
+        audioKeptAt: null
+      })
+      store.saveFinalTranscript(
+        meeting.id,
+        'portuguese',
+        (meeting.segments ?? []).map((s) => ({
+          channel: null,
+          speaker: s.speaker,
+          startMs: s.startMs,
+          endMs: s.startMs + 2_000,
+          text: s.text
+        }))
+      )
+      const ids = store.getFinalTranscript(meeting.id).map((s) => s.id)
+      const item = ({ text, evidence = [] }: FixtureItem) => ({
+        text,
+        evidenceSegmentIds: evidence.map((index) => ids[index])
+      })
+      if (meeting.summary) {
+        store.saveSummary(
+          meeting.id,
+          {
+            decisions: (meeting.summary.decisions ?? []).map(item),
+            actionItems: (meeting.summary.actionItems ?? []).map((a) => ({
+              ...item(a),
+              owner: a.owner ?? null,
+              dueDate: a.dueDate ?? null
+            })),
+            openQuestions: (meeting.summary.openQuestions ?? []).map(item),
+            provider: 'openrouter',
+            model: 'fake/model-1',
+            createdAt: meeting.createdAt.toISOString()
+          },
+          meeting.title ?? '',
+          'portuguese'
+        )
+      }
+      if (meeting.title !== null) store.setTitle(meeting.id, meeting.title)
+      if (meeting.userNotes) store.setUserNotes(meeting.id, meeting.userNotes)
+      for (const [label, name] of Object.entries(meeting.speakerNames ?? {})) {
+        store.setSpeakerName(meeting.id, label, name)
+      }
+    }
+  } finally {
+    store.close()
+  }
+  return dir
+}

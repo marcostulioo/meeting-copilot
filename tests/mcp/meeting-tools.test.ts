@@ -1,0 +1,445 @@
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, test } from 'vitest'
+import {
+  openMeetingReader,
+  renderCopyableText,
+  renderMeetingMarkdown,
+  type MeetingReader
+} from '../../src/engine'
+import { createMeetingsMcpServer, MAX_TEXT_CHARS } from '../../src/mcp/server'
+import { writeMeetings, type FixtureMeeting } from '../support/meeting-database'
+
+// The MCP server's tools, driven by a real MCP client over an in-memory transport, against a
+// database written as the app stores Meetings.
+
+let client: Client | undefined
+let reader: MeetingReader | undefined
+const dirs: string[] = []
+afterEach(async () => {
+  await client?.close()
+  client = undefined
+  reader?.close()
+  reader = undefined
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
+
+async function connect(dataDir: string): Promise<Client> {
+  dirs.push(dataDir)
+  reader = openMeetingReader(dataDir)
+  const server = createMeetingsMcpServer(reader)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  client = new Client({ name: 'test-assistant', version: '1.0.0' })
+  await client.connect(clientTransport)
+  return client
+}
+
+const connectWith = async (meetings: FixtureMeeting[]): Promise<Client> =>
+  connect(await writeMeetings(meetings))
+
+interface ToolAnswer {
+  text: string
+  isError: boolean
+}
+
+async function call(name: string, args: Record<string, unknown> = {}): Promise<ToolAnswer> {
+  const result = await client!.callTool({ name, arguments: args })
+  const content = result.content as { type: string; text?: string }[]
+  return {
+    text: content.map((block) => block.text ?? '').join(''),
+    isError: result.isError === true
+  }
+}
+
+const callJson = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
+  const answer = await call(name, args)
+  expect(answer.isError, answer.text).toBe(false)
+  return JSON.parse(answer.text) as T
+}
+
+const at = (day: number, hour = 10): Date => new Date(2026, 11, day, hour, 0)
+
+const planning: FixtureMeeting = {
+  id: 'planning',
+  title: 'Planejamento do trimestre',
+  createdAt: at(14),
+  durationMs: 1_800_000,
+  segments: [
+    { speaker: 'Speaker 1', startMs: 0, text: 'Bom dia a todos.' },
+    { speaker: 'Speaker 2', startMs: 4_000, text: 'Precisamos fechar o orçamento do trimestre.' },
+    { speaker: 'Speaker 1', startMs: 64_000, text: 'A Ana prepara a planilha até sexta.' }
+  ],
+  speakerNames: { 'Speaker 1': 'Bruno' },
+  summary: {
+    decisions: [{ text: 'Fechar o orçamento em dezembro', evidence: [1] }],
+    actionItems: [
+      { text: 'Preparar a planilha', owner: 'Ana', dueDate: 'sexta', evidence: [2] },
+      { text: 'Revisar contratos', owner: 'João', dueDate: null, evidence: [1] }
+    ]
+  },
+  userNotes: 'Ligar para o fornecedor'
+}
+
+const retro: FixtureMeeting = {
+  id: 'retro',
+  title: 'Retrospectiva',
+  createdAt: at(20),
+  durationMs: 900_000,
+  segments: [{ speaker: null, startMs: 0, text: 'O deploy de sexta atrasou o orçamento.' }],
+  summary: {
+    actionItems: [
+      { text: 'Automatizar o deploy', owner: 'ana paula', dueDate: '2026-12-31', evidence: [0] },
+      { text: 'Escrever o postmortem', owner: null, dueDate: null, evidence: [0] }
+    ]
+  }
+}
+
+const oneOnOne: FixtureMeeting = {
+  id: 'one-on-one',
+  title: null,
+  createdAt: at(22),
+  stage: 'transcribing'
+}
+
+describe('the MCP server', () => {
+  test('offers three read-only tools, each saying what it does', async () => {
+    await connectWith([])
+
+    const { tools } = await client!.listTools()
+
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'get_meeting',
+      'list_action_items',
+      'search_meetings'
+    ])
+    for (const tool of tools) {
+      expect(tool.description?.length).toBeGreaterThan(40)
+      expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+    }
+    expect(client!.getInstructions()).toMatch(/read-only/i)
+  })
+
+  describe('search_meetings', () => {
+    test('finds Meetings by words in their transcript, title or notes, with excerpts', async () => {
+      await connectWith([planning, retro, oneOnOne])
+
+      const answer = await callJson<{ meetings: unknown[]; more: boolean }>('search_meetings', {
+        query: 'orcamento'
+      })
+
+      expect(answer.more).toBe(false)
+      expect(answer.meetings).toEqual([
+        {
+          id: 'planning',
+          title: 'Planejamento do trimestre',
+          date: at(14).toISOString(),
+          durationMinutes: 30,
+          stage: 'ready',
+          matches: [
+            { in: 'transcript', at: '0:04', excerpt: expect.stringContaining('**orçamento**') }
+          ]
+        },
+        {
+          id: 'retro',
+          title: 'Retrospectiva',
+          date: at(20).toISOString(),
+          durationMinutes: 15,
+          stage: 'ready',
+          matches: [
+            { in: 'transcript', at: '0:00', excerpt: expect.stringContaining('**orçamento**') }
+          ]
+        }
+      ])
+
+      const byTitle = await callJson<{ meetings: { id: string; matches: unknown[] }[] }>(
+        'search_meetings',
+        { query: 'retrospectiva' }
+      )
+      expect(byTitle.meetings).toEqual([
+        expect.objectContaining({
+          id: 'retro',
+          matches: [{ in: 'title', excerpt: '**Retrospectiva**' }]
+        })
+      ])
+      const byNotes = await callJson<{ meetings: { id: string; matches: unknown[] }[] }>(
+        'search_meetings',
+        { query: 'fornecedor' }
+      )
+      expect(byNotes.meetings[0]).toMatchObject({
+        id: 'planning',
+        matches: [{ in: 'user notes', excerpt: 'Ligar para o **fornecedor**' }]
+      })
+    })
+
+    test('without words, lists the most recent Meetings first', async () => {
+      await connectWith([planning, retro, oneOnOne])
+
+      const answer = await callJson<{ meetings: { id: string; title: string | null }[] }>(
+        'search_meetings'
+      )
+
+      expect(answer.meetings.map((m) => m.id)).toEqual(['one-on-one', 'retro', 'planning'])
+      expect(answer.meetings[0]).toEqual({
+        id: 'one-on-one',
+        title: null,
+        date: at(22).toISOString(),
+        durationMinutes: null,
+        stage: 'transcribing'
+      })
+    })
+
+    test('keeps the Meetings between two dates, both included', async () => {
+      await connectWith([planning, retro, oneOnOne])
+
+      const listed = await callJson<{ meetings: { id: string }[] }>('search_meetings', {
+        since: '2026-12-20',
+        until: '2026-12-20'
+      })
+      expect(listed.meetings.map((m) => m.id)).toEqual(['retro'])
+
+      const found = await callJson<{ meetings: { id: string }[] }>('search_meetings', {
+        query: 'orçamento',
+        until: '2026-12-19'
+      })
+      expect(found.meetings.map((m) => m.id)).toEqual(['planning'])
+    })
+
+    test('gives at most `limit` Meetings and a few matches each, and says there are more', async () => {
+      const many: FixtureMeeting[] = Array.from({ length: 6 }, (_, i) => ({
+        id: `m${i}`,
+        title: `Sync ${i}`,
+        createdAt: at(i + 1),
+        segments: Array.from({ length: 5 }, (_, j) => ({
+          speaker: null,
+          startMs: j * 1_000,
+          text: `Falamos do orçamento pela vez ${j}.`
+        }))
+      }))
+      await connectWith(many)
+
+      const answer = await callJson<{ meetings: { matches: unknown[] }[]; more: boolean }>(
+        'search_meetings',
+        { query: 'orçamento', limit: 2 }
+      )
+
+      expect(answer.meetings).toHaveLength(2)
+      expect(answer.more).toBe(true)
+      for (const meeting of answer.meetings) expect(meeting.matches).toHaveLength(3)
+
+      const listed = await callJson<{ meetings: unknown[]; more: boolean }>('search_meetings', {
+        limit: 6
+      })
+      expect(listed).toMatchObject({ more: false })
+      expect(listed.meetings).toHaveLength(6)
+    })
+
+    test('refuses arguments out of bounds', async () => {
+      await connectWith([planning])
+
+      expect((await call('search_meetings', { limit: 500 })).isError).toBe(true)
+      expect((await call('search_meetings', { query: 'x'.repeat(201) })).isError).toBe(true)
+      expect((await call('search_meetings', { since: 'last week' })).isError).toBe(true)
+    })
+  })
+
+  describe('get_meeting', () => {
+    test('gives the whole Meeting in the shared export format', async () => {
+      await connectWith([planning])
+
+      const answer = await call('get_meeting', { meetingId: 'planning' })
+
+      expect(answer.isError).toBe(false)
+      expect(answer.text).toBe(renderMeetingMarkdown(reader!.getMeeting('planning')!).markdown)
+      expect(answer.text).toContain('Bruno')
+      expect(answer.text).toContain('Ligar para o fornecedor')
+    })
+
+    test('gives the Summary or the Final Transcript alone', async () => {
+      await connectWith([planning])
+      const meeting = reader!.getMeeting('planning')!
+
+      expect((await call('get_meeting', { meetingId: 'planning', part: 'summary' })).text).toBe(
+        renderCopyableText(meeting, 'summary')
+      )
+      expect((await call('get_meeting', { meetingId: 'planning', part: 'transcript' })).text).toBe(
+        renderCopyableText(meeting, 'transcript')
+      )
+    })
+
+    test('says when the Meeting is not ready yet', async () => {
+      await connectWith([oneOnOne])
+
+      const answer = await call('get_meeting', { meetingId: 'one-on-one' })
+
+      expect(answer.isError).toBe(false)
+      expect(answer.text).toMatch(/^_This Meeting is still transcribing/)
+      expect(answer.text).toContain('# Untitled Meeting')
+    })
+
+    test('reads a long Meeting in pages, each saying where the next one starts', async () => {
+      const long: FixtureMeeting = {
+        id: 'long',
+        title: 'Workshop',
+        createdAt: at(10),
+        segments: Array.from({ length: 2_000 }, (_, i) => ({
+          speaker: `Speaker ${(i % 3) + 1}`,
+          startMs: i * 5_000,
+          text: `Frase número ${i} do workshop sobre arquitetura e orçamento.`
+        }))
+      }
+      await connectWith([long])
+      const whole = renderMeetingMarkdown(reader!.getMeeting('long')!).markdown
+      expect(whole.length).toBeGreaterThan(2 * MAX_TEXT_CHARS)
+
+      let read = ''
+      let offset = 0
+      for (let page = 0; page < 10; page++) {
+        const { text, isError } = await call('get_meeting', { meetingId: 'long', offset })
+        expect(isError).toBe(false)
+        expect(text.length).toBeLessThanOrEqual(MAX_TEXT_CHARS + 300)
+        const next = /offset=(\d+)/.exec(text.slice(-300))
+        if (!next) {
+          read += text
+          break
+        }
+        read += text.slice(0, text.lastIndexOf('\n\n_[Truncated'))
+        offset = Number(next[1])
+      }
+      expect(read).toBe(whole)
+    })
+
+    test('says what is wrong for an unknown Meeting, a missing Summary or an offset past the end', async () => {
+      await connectWith([planning, oneOnOne])
+
+      const unknown = await call('get_meeting', { meetingId: 'nope' })
+      expect(unknown).toMatchObject({ isError: true })
+      expect(unknown.text).toMatch(/No Meeting with ID "nope".*search_meetings/)
+
+      const noSummary = await call('get_meeting', { meetingId: 'one-on-one', part: 'summary' })
+      expect(noSummary).toMatchObject({ isError: true })
+      expect(noSummary.text).toMatch(/no Summary/)
+
+      const past = await call('get_meeting', { meetingId: 'planning', offset: 1_000_000 })
+      expect(past).toMatchObject({ isError: true })
+      expect(past.text).toMatch(/past the end/)
+    })
+  })
+
+  describe('list_action_items', () => {
+    test('lists every Action Item, newest Meeting first, with its Meeting', async () => {
+      await connectWith([planning, retro])
+
+      const answer = await callJson<{ actionItems: unknown[]; total: number; more: boolean }>(
+        'list_action_items'
+      )
+
+      expect(answer).toMatchObject({ total: 4, more: false })
+      expect(answer.actionItems).toEqual([
+        {
+          text: 'Automatizar o deploy',
+          owner: 'ana paula',
+          due: '2026-12-31',
+          meeting: { id: 'retro', title: 'Retrospectiva', date: at(20).toISOString() }
+        },
+        {
+          text: 'Escrever o postmortem',
+          owner: null,
+          due: null,
+          meeting: { id: 'retro', title: 'Retrospectiva', date: at(20).toISOString() }
+        },
+        {
+          text: 'Preparar a planilha',
+          owner: 'Ana',
+          due: 'sexta',
+          meeting: {
+            id: 'planning',
+            title: 'Planejamento do trimestre',
+            date: at(14).toISOString()
+          }
+        },
+        {
+          text: 'Revisar contratos',
+          owner: 'João',
+          due: null,
+          meeting: {
+            id: 'planning',
+            title: 'Planejamento do trimestre',
+            date: at(14).toISOString()
+          }
+        }
+      ])
+    })
+
+    test('filters by owner and due date, ignoring accents and case', async () => {
+      await connectWith([planning, retro])
+      const texts = async (args: Record<string, unknown>): Promise<string[]> =>
+        (
+          await callJson<{ actionItems: { text: string }[] }>('list_action_items', args)
+        ).actionItems.map((item) => item.text)
+
+      expect(await texts({ owner: 'ANA' })).toEqual(['Automatizar o deploy', 'Preparar a planilha'])
+      expect(await texts({ owner: 'joao' })).toEqual(['Revisar contratos'])
+      expect(await texts({ due: 'Sexta' })).toEqual(['Preparar a planilha'])
+      expect(await texts({ due: '2026-12' })).toEqual(['Automatizar o deploy'])
+      expect(await texts({ owner: 'ana', since: '2026-12-15' })).toEqual(['Automatizar o deploy'])
+    })
+
+    test('gives at most `limit` Action Items and says how many there are', async () => {
+      await connectWith([planning, retro])
+
+      const answer = await callJson<{ actionItems: unknown[]; total: number; more: boolean }>(
+        'list_action_items',
+        { limit: 1 }
+      )
+
+      expect(answer).toMatchObject({ total: 4, more: true })
+      expect(answer.actionItems).toHaveLength(1)
+    })
+
+    test('keeps the answer under the size bound when the items are long', async () => {
+      const wordy: FixtureMeeting = {
+        id: 'wordy',
+        title: 'Wordy',
+        createdAt: at(3),
+        segments: [{ speaker: null, startMs: 0, text: 'Muita coisa.' }],
+        summary: {
+          actionItems: Array.from({ length: 200 }, (_, i) => ({
+            text: `${i} ${'detalhe '.repeat(60)}`,
+            evidence: [0]
+          }))
+        }
+      }
+      await connectWith([wordy])
+
+      const answer = await call('list_action_items', { limit: 200 })
+      const parsed = JSON.parse(answer.text) as {
+        actionItems: unknown[]
+        total: number
+        more: boolean
+      }
+
+      expect(answer.text.length).toBeLessThanOrEqual(MAX_TEXT_CHARS)
+      expect(parsed.total).toBe(200)
+      expect(parsed.more).toBe(true)
+      expect(parsed.actionItems.length).toBeGreaterThan(10)
+      expect(parsed.actionItems.length).toBeLessThan(200)
+    })
+  })
+
+  test('every tool explains that the app has no Meetings yet', async () => {
+    await connect(await mkdtemp(join(tmpdir(), 'meeting-copilot-empty-')))
+
+    for (const [name, args] of [
+      ['search_meetings', {}],
+      ['get_meeting', { meetingId: 'x' }],
+      ['list_action_items', {}]
+    ] as const) {
+      const answer = await call(name, args)
+      expect(answer.isError).toBe(true)
+      expect(answer.text).toMatch(/No Meetings yet/)
+    }
+  })
+})

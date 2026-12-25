@@ -34,6 +34,17 @@ export default defineConfig(({ mode }) => {
         },
         {
           test: {
+            // The MCP server: its tools through a real MCP client, and its stdio entry as an
+            // assistant starts it (built on the fly).
+            name: 'mcp',
+            include: ['tests/mcp/**/*.test.ts'],
+            environment: 'node',
+            testTimeout: 60_000,
+            hookTimeout: 60_000
+          }
+        },
+        {
+          test: {
             // The first-run setup: which models are installed, and downloading them (local HTTP server).
             name: 'setup',
             include: ['tests/setup/**/*.test.ts'],
@@ -86,6 +97,9 @@ export default defineConfig(({ mode }) => {
           // coverage tool's reach, and is exercised by the engine tests through that process.
           'src/engine/diarization-worker.ts',
           'src/renderer/src/main.tsx',
+          // Entry of the MCP server process: exercised over stdio by tests/mcp, out of the
+          // coverage tool's reach.
+          'src/mcp/main.ts',
           // Entry and AudioWorklet glue of the capture window, over the tested capture modules.
           'src/renderer/src/capture/main.ts',
           'src/renderer/src/capture/pcm-worklet.ts',
@@ -96,6 +110,7 @@ export default defineConfig(({ mode }) => {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/recorder/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/setup/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'src/mcp/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },
           'evals/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'benchmarks/lib/**': { lines: 90, statements: 90, functions: 90, branches: 80 }
