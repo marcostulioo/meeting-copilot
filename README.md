@@ -38,7 +38,11 @@ The Meetings in these images are the project's **synthetic eval meetings** (scri
 
 ![History window: a ready Meeting with its Summary, renamed Speakers and User Notes](docs/images/history-summary.png)
 
-**Copy as context.** One Meeting, or several picked in the history (ticked, by date range or all), goes to the clipboard as one Markdown document for an assistant, within a token budget (150,000 by default). Front matter first, then the Summary with evidence timestamps that also appear in the transcript, your labeled User Notes and a compact Final Transcript with one line per Speaker turn. When it doesn't fit, transcripts are left out first, then User Notes, then Summaries, oldest Meetings first, and the document says what was cut. The exported file and auto-export use the same format:
+**Copy as context.** One Meeting, or several picked in the history (ticked, by date range or all), goes to the clipboard as one Markdown document for an assistant, within a token budget (150,000 by default). Front matter first, then the Summary with evidence timestamps that also appear in the transcript, your labeled User Notes and a compact Final Transcript with one line per Speaker turn. When it doesn't fit, transcripts are left out first, then User Notes, then Summaries, oldest Meetings first, and the document says what was cut.
+
+![History window: Copy as context with two Meetings ticked and copied, about 13,504 tokens](docs/images/copy-as-context.png)
+
+The exported file and auto-export use the same format:
 
 ```markdown
 ---
@@ -436,7 +440,7 @@ Audio never leaves your Mac ([ADR 0001](docs/adr/0001-audio-never-leaves-the-mac
 
 ## How the demo images were made
 
-The shell that built this project has no Screen Recording permission, so the windows were captured **offscreen** instead. A throwaway Electron script ran the real engine, IPC bridge, preload and renderer bundles on a temporary `MEETING_COPILOT_DATA_DIR`. It imported four synthetic meetings (real transcription and Speaker separation), fed a fifth into a live Meeting frame by frame (real Provisional Transcript), and rendered each window with offscreen rendering at 2× before saving it with `webContents.capturePage()`. The Summaries came from a local stand-in provider that answered with the dataset's ground truth, inside that temporary folder only. The GIFs were assembled from captured frames with `gifsicle`.
+The shell that built this project has no Screen Recording permission, so the windows were captured **offscreen** instead. A throwaway Electron script ran the real engine, IPC bridge, preload and renderer bundles on a temporary `MEETING_COPILOT_DATA_DIR`. It imported four synthetic meetings (real transcription and Speaker separation), fed a fifth into a live Meeting frame by frame (real Provisional Transcript), and rendered each window with offscreen rendering at 2× before saving it with `webContents.capturePage()`. The Summaries came from a local stand-in provider that answered with the dataset's ground truth, inside that temporary folder only. The GIFs were assembled from captured frames with `gifsicle`. The Copy as context and Settings images were captured the same way, offscreen at 2×, from the real renderer bundle with a stand-in preload that serves four synthetic Meetings; the token count shown is the real formatter's estimate for the two ticked Meetings.
 
 ## License
 
