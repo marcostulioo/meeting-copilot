@@ -18,7 +18,9 @@ export default defineConfig(({ mode }) => {
             include: ['tests/engine/**/*.test.ts'],
             environment: 'node',
             // Tests drive a real whisper-server, so loading a model and transcribing take seconds.
-            testTimeout: 120_000,
+            // CI runs them on a 3-core virtual M1 with whisper.cpp on the CPU, where one test can
+            // take a few minutes; locally the tighter limit still catches a real slowdown.
+            testTimeout: env.CI ? 480_000 : 120_000,
             hookTimeout: 60_000
           }
         },
