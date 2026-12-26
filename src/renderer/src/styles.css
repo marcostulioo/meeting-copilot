@@ -783,6 +783,40 @@ h3 {
   gap: 8px;
 }
 
+.call-apps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.call-apps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.call-apps code {
+  color: var(--muted);
+  flex: 1;
+}
+
+.call-apps-add {
+  display: flex;
+  gap: 8px;
+}
+
+.call-apps-add input {
+  flex: 1;
+}
+
+.settings .hint button {
+  margin: 2px 4px 0 0;
+}
+
 .api-key-row input {
   flex: 1;
 }

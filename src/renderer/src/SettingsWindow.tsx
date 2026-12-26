@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
 import { AssistantSetting } from './AssistantSetting'
 import { AutoExportSetting } from './AutoExportSetting'
+import { CallDetectionSetting } from './CallDetectionSetting'
 import { RecordingPermissions } from './RecordingPermissions'
 import { ShortcutSetting } from './ShortcutSetting'
 import { TranscriptionModelSetting } from './TranscriptionModelSetting'
@@ -15,6 +16,7 @@ const editableSettings = ({
   openRouterApiKey: _,
   vocabularyInPrompt: __,
   transcriptionModels: ___,
+  knownCallApps: ____,
   ...settings
 }: SettingsState): Settings => settings
 
@@ -34,8 +36,8 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 
 /**
  * The Settings window: how to allow recording, summary provider and model, OpenRouter API key,
- * summary language, transcription model, Vocabulary, audio retention, echo removal, global
- * shortcut, auto-export and how to let an assistant read the Meetings (MCP).
+ * summary language, transcription model, Vocabulary, audio retention, echo removal, calls,
+ * global shortcut, auto-export and how to let an assistant read the Meetings (MCP).
  */
 export function SettingsWindow(): React.JSX.Element {
   const api = window.meetingCopilot
@@ -231,6 +233,11 @@ function SummarySettings({
           their words would show up again as &quot;Me&quot;. Turn this off if what you say goes
           missing from your transcripts.
         </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Calls</legend>
+        <CallDetectionSetting draft={draft} saved={settings} onChange={change} />
       </fieldset>
 
       <fieldset>
