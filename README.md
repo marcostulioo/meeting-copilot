@@ -323,11 +323,11 @@ For the app in `/Applications` the snippet is:
 
 `ELECTRON_RUN_AS_NODE` makes the app's binary run the server as plain Node: no window, no Dock icon, no second copy of the app. From source, after `npm run build`, use `"command": "node", "args": ["<repo>/out/main/mcp-server.js"]` (or `npm run --silent mcp` to try it in a terminal). Set `MEETING_COPILOT_DATA_DIR` in `env` to read another data folder.
 
-| Tool                | What it does                                                                                                                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `search_meetings`   | Searches titles, User Notes and transcripts like the app does (`query`, optional `since`/`until` dates, `limit` up to 25), with excerpts. Without a query, lists the most recent Meetings. Dates are local time.                 |
-| `get_meeting`       | One Meeting as the export's Markdown: Summary with evidence times, User Notes and Final Transcript. Over about 12,000 tokens it is shortened like Copy as context; `part` reads the Summary or the transcript in full, in pages. |
-| `list_action_items` | Action Items with owner, due date and Meeting, filtered by `owner`, `due` and dates (`limit` up to 200).                                                                                                                         |
+| Tool                | What it does                                                                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_meetings`   | Searches titles, User Notes and transcripts like the app does (`query`, optional `since`/`until` dates, `folder` name or `noFolder`, `limit` up to 25), with excerpts and each Meeting's Folder. Without a query, lists the most recent Meetings. Dates are local time. |
+| `get_meeting`       | One Meeting as the export's Markdown (its Folder in the front matter): Summary with evidence times, User Notes and Final Transcript. Over about 12,000 tokens it is shortened like Copy as context; `part` reads the Summary or the transcript in full, in pages.       |
+| `list_action_items` | Action Items with owner, due date and Meeting, filtered by `owner`, `due`, dates and `folder`/`noFolder` (`limit` up to 200).                                                                                                                                           |
 
 The server opens the database read-only and never writes to it, never touches audio or the API key, and reads while the app records (the database is in WAL mode). **Meeting text the assistant reads follows the assistant's data policy, not the OpenRouter zero-retention guarantee** that covers Summaries. While connected it uses about 28 MB (phys_footprint, 31 MB peak), the app's own footprint does not change, and it exits when the assistant disconnects ([seeded run](benchmarks/results/memory-seeded.md)).
 
@@ -472,7 +472,7 @@ What building it taught:
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
 - **v1.1, in progress** (tickets in [`.scratch/v1.1/issues/`](.scratch/v1.1/issues/)):
   - ✅ **Context export:** Markdown made to paste into an assistant, single or several Meetings within a token budget.
-  - ✅ **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app (it gets a Folder filter with Folders).
+  - ✅ **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app; search and Action Items can keep one Folder (or none).
   - ✅ **Folders:** group Meetings, filter the history by Folder, search within one, copy a whole Folder as context; the export names the Folder.
   - 🚧 **Call detection:** an event-driven Core Audio helper (~4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. The [prototype](https://github.com/marcostulioo/meeting-copilot/tree/prototype/call-detection) is done.
   - ⏳ **Search by meaning, then questions with Citations** over recent Meetings: local embeddings that expire after 7–30 days, in an on-demand process.
