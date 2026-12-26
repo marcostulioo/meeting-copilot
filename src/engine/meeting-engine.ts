@@ -23,7 +23,7 @@ import { dropEchoes, isEcho } from './echo'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
-import { readMeetingDetail, USER_SPEAKER } from './meeting-detail'
+import { nameableSpeakers, readMeetingDetail, USER_SPEAKER } from './meeting-detail'
 import { DATABASE_FILE, Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
@@ -323,9 +323,6 @@ const liveChannels: Record<Channel, { speaker: string; rank: number }> = {
   system: { speaker: 'Others', rank: 1 }
 }
 
-/** The Speaker of the microphone Channel: the User, who is never renamed. */
-const userSpeaker = USER_SPEAKER
-
 /** A new Meeting, as stored before any of its work is done. */
 const newMeeting = (source: MeetingSource, stage: MeetingStage, createdAt: Date): Meeting => ({
   id: randomUUID(),
@@ -497,8 +494,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * Speaker separation told apart and "Others" (voices it could not tell apart, whom the User
    * often still knows, e.g. in a one-on-one call). Never "Me".
    */
-  const speakersOf = (id: string): Speaker[] =>
-    store.getSpeakers(id).filter((speaker) => speaker.label !== userSpeaker)
+  const speakersOf = (id: string): Speaker[] => nameableSpeakers(store, id)
 
   const getMeeting = (id: string): MeetingDetail | undefined => readMeetingDetail(store, id)
 

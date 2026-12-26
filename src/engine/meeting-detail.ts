@@ -1,8 +1,12 @@
 import type { Store } from './store'
-import type { MeetingDetail } from './types'
+import type { MeetingDetail, Speaker } from './types'
 
 /** The Speaker of a live Meeting's microphone Channel: the User, who is never renamed. */
 export const USER_SPEAKER = 'Me'
+
+/** The Speakers of a Meeting the User can name, with their names: never "Me". */
+export const nameableSpeakers = (store: Store, id: string): Speaker[] =>
+  store.getSpeakers(id).filter((speaker) => speaker.label !== USER_SPEAKER)
 
 /**
  * Everything stored about one Meeting, as the app and the readers outside it show it: its
@@ -15,7 +19,7 @@ export function readMeetingDetail(store: Store, id: string): MeetingDetail | und
     meeting && {
       ...meeting,
       finalTranscript: store.getFinalTranscript(id),
-      speakers: store.getSpeakers(id).filter((speaker) => speaker.label !== USER_SPEAKER),
+      speakers: nameableSpeakers(store, id),
       summary: store.getSummary(id),
       userNotes: store.getUserNotes(id)
     }

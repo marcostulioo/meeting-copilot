@@ -1,6 +1,8 @@
 // Writes Meetings straight into a data folder's database, as the app would have stored them,
 // for tests of the readers outside the app (the MCP server) that need many Meetings with
-// chosen Summaries fast, without transcribing anything.
+// chosen Summaries fast, without transcribing anything. It writes through the engine's internal
+// Store on purpose: the engine's public interface only creates Meetings by recording or
+// importing audio, and these tests are about what outside readers see, not how it got there.
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

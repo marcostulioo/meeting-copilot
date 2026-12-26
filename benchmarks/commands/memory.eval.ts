@@ -368,7 +368,10 @@ test('memory benchmark', async () => {
       }
     ]
 
-    const meetingPhases = SOURCE === 'seeded' ? phases.slice(0, 4) : phases
+    // Seeded Meetings are already in the database: nothing records, processes or wakes the sidecar.
+    const SEEDED_PHASES: string[] = ['startup', 'idle', 'history-open', 'history-closed']
+    const meetingPhases =
+      SOURCE === 'seeded' ? phases.filter((phase) => SEEDED_PHASES.includes(phase.name)) : phases
     const result = await runPhases([...meetingPhases, ...mcpPhases], {
       intervalMs: 1_000,
       sample: async () => readProcesses(pid)
