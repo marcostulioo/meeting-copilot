@@ -16,13 +16,15 @@ import { MeetingView, StageBadge, type Highlight } from './MeetingView'
 export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
   const api = window.meetingCopilot
-  const [meetings, setMeetings] = useState<Meeting[]>([])
-  // The Meetings the list shows: all of them (undefined), a Folder's or those in none.
+  const [allMeetings, setAllMeetings] = useState<Meeting[]>([])
+  // The Meetings the list shows: all of them (undefined), a Folder's or those in none. Every
+  // Meeting carries its Folder, so the list is filtered here, with no IPC call per Folder.
   const [scope, setScope] = useState<FolderScope | undefined>()
+  const meetings = scope
+    ? allMeetings.filter((m) => (m.folder?.id ?? null) === scope.folderId)
+    : allMeetings
   const [folders, setFolders] = useState<Folder[]>([])
   const [moveError, setMoveError] = useState<string | null>(null)
-  // Interrupted Meetings are shown whatever the Folder, so they are listed apart.
-  const [interrupted, setInterrupted] = useState<Meeting[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
   const [highlight, setHighlight] = useState<Highlight | null>(null)
@@ -35,23 +37,22 @@ export function HistoryWindow(): React.JSX.Element {
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
   const latestSearch = useRef(0)
+  const latestList = useRef(0)
   // Engine events re-run the current search; a ref keeps the subscription stable while typing.
   const currentQuery = useRef(query)
   currentQuery.current = query
   const searching = query.trim() !== ''
 
-  // Engine events re-list the Meetings; a ref keeps the subscription stable across Folders.
+  // Engine events re-run the search in the Folder shown; a ref keeps the subscription stable.
   const currentScope = useRef(scope)
   currentScope.current = scope
 
   const refreshList = useCallback(async () => {
-    const [all, shown, folderList] = await Promise.all([
-      api.listMeetings(),
-      currentScope.current ? api.listMeetings(currentScope.current) : null,
-      api.listFolders()
-    ])
-    setInterrupted(all.filter((m) => m.stage === 'interrupted'))
-    setMeetings(shown ?? all)
+    // Lists can answer out of order (several engine events in a row); only the latest one counts.
+    const list = ++latestList.current
+    const [all, folderList] = await Promise.all([api.listMeetings(), api.listFolders()])
+    if (list !== latestList.current) return
+    setAllMeetings(all)
     setFolders(folderList)
   }, [api])
 
@@ -78,8 +79,12 @@ export function HistoryWindow(): React.JSX.Element {
 
   useEffect(() => {
     void refreshList()
+  }, [refreshList])
+
+  // Another Folder shown: search again, within it.
+  useEffect(() => {
     void runSearch(currentQuery.current)
-  }, [refreshList, runSearch, scope])
+  }, [runSearch, scope])
 
   useEffect(() => {
     void runSearch(query)
@@ -111,7 +116,7 @@ export function HistoryWindow(): React.JSX.Element {
 
   // Meetings by ID, so an auto-export failure can name the Meeting it was about.
   const titles = useRef(new Map<string, string | null>())
-  titles.current = new Map([...interrupted, ...meetings].map((m) => [m.id, m.title]))
+  titles.current = new Map(allMeetings.map((m) => [m.id, m.title]))
 
   useEffect(
     () =>
@@ -245,7 +250,8 @@ export function HistoryWindow(): React.JSX.Element {
             }}
           />
         )}
-        <InterruptedMeetings meetings={interrupted} />
+        {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
+        <InterruptedMeetings meetings={allMeetings.filter((m) => m.stage === 'interrupted')} />
         {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
         {importError && <p className="error">{importError}</p>}
         {exportFailure && <p className="error">{exportFailure}</p>}
@@ -307,20 +313,20 @@ export function HistoryWindow(): React.JSX.Element {
   )
 }
 
-const folderNameIn = (scope: FolderScope | undefined, folders: Folder[]): string | undefined =>
-  folders.find((f) => f.id === scope?.folderId)?.name
+/** The name of the Folder the scope shows. */
+const folderNameIn = (scope: FolderScope, folders: Folder[]): string =>
+  folders.find((f) => f.id === scope.folderId)?.name ?? 'this Folder'
 
 function searchPlaceholder(scope: FolderScope | undefined, folders: Folder[]): string {
   if (!scope) return 'Search titles and transcripts'
-  return scope.folderId === null
-    ? 'Search Meetings in no folder'
-    : `Search in ${folderNameIn(scope, folders) ?? 'this folder'}`
+  if (scope.folderId === null) return 'Search Meetings in no Folder'
+  return `Search in ${folderNameIn(scope, folders)}`
 }
 
 function emptyListText(scope: FolderScope | undefined, folders: Folder[]): string {
   if (!scope) return 'No Meetings yet. Import an mp3, m4a or wav file to start.'
-  if (scope.folderId === null) return 'Every Meeting is in a folder.'
-  return `No Meetings in ${folderNameIn(scope, folders) ?? 'this folder'} yet.`
+  if (scope.folderId === null) return 'Every Meeting is in a Folder.'
+  return `No Meetings in ${folderNameIn(scope, folders)} yet.`
 }
 
 /** Where a hit matched, as the result says it. */

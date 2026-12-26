@@ -5,6 +5,7 @@ import type {
   EngineEvent,
   ExportSettings,
   Folder,
+  FolderRef,
   FolderScope,
   Meeting,
   MeetingDetail,
@@ -31,7 +32,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   private readonly listeners = new Set<(event: EngineEvent) => void>()
   private readonly searchAnswers = new Map<string, SearchHit[]>()
   /** Folders by ID, as the engine stores them (their Meeting counts are computed). */
-  private readonly folders = new Map<string, Pick<Folder, 'id' | 'name'>>()
+  private readonly folders = new Map<string, FolderRef>()
   private nextFolderId = 0
   private folderFailure: unknown
   /** The scope of each search the window made, in order (undefined: all Meetings). */
@@ -357,7 +358,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   }
 
   /** Adds a Folder, as the engine would have stored it. */
-  saveFolder(name: string): Pick<Folder, 'id' | 'name'> {
+  saveFolder(name: string): FolderRef {
     const folder = { id: `folder-${++this.nextFolderId}`, name }
     this.folders.set(folder.id, folder)
     return folder
@@ -385,7 +386,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
         ...folder,
         meetingCount: meetings.filter((m) => m.folder?.id === folder.id).length
       }))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      // Like the engine: reading order, case and accents aside.
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
   }
 
   async createFolder(name: string): Promise<Folder> {

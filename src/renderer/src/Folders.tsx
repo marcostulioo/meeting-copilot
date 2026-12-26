@@ -10,9 +10,9 @@ const sameScope = (a: FolderScope | undefined, b: FolderScope | undefined): bool
   a === undefined || b === undefined ? a === b : a.folderId === b.folderId
 
 /**
- * The sidebar's Folders: "All Meetings", "No folder" and each Folder with its Meeting count, to
- * filter the history by; "New folder…"; and, for the Folder shown, "Rename…" and "Delete…".
- * Dropping a Meeting on a Folder (or on "No folder") moves it there.
+ * The sidebar's Folders: "All Meetings", "No Folder" and each Folder with its Meeting count, to
+ * filter the history by; "New Folder…"; and, for the Folder shown, "Rename…" and "Delete…".
+ * Dropping a Meeting on a Folder (or on "No Folder") moves it there.
  */
 export function FolderList({
   folders,
@@ -46,7 +46,7 @@ export function FolderList({
           onClick={() => onSelect(undefined)}
         />
         <FolderRow
-          label="No folder"
+          label="No Folder"
           active={sameScope(scope, { folderId: null })}
           onClick={() => onSelect({ folderId: null })}
           onDropMeeting={(meetingId) => void onMove(meetingId, null)}
@@ -70,7 +70,7 @@ export function FolderList({
           onDeleted={() => onSelect(undefined)}
         />
       ) : (
-        <NameForm action="New folder…" submit="Create" onSubmit={create} />
+        <NameForm action="New Folder…" submit="Create" onSubmit={create} />
       )}
     </nav>
   )
@@ -221,7 +221,7 @@ function FolderActions({
         aria-label={`Delete the Folder “${folder.name}”?`}
       >
         <p>
-          Delete the Folder “{folder.name}”? Its {meetings} stay, in no folder.
+          Delete the Folder “{folder.name}”? Its {meetings} stay, in no Folder.
         </p>
         <button type="button" className="danger" onClick={remove}>
           Delete Folder
@@ -272,7 +272,7 @@ export function FolderPicker({
         value={folder?.id ?? ''}
         onChange={(event) => void move(event.target.value)}
       >
-        <option value="">No folder</option>
+        <option value="">No Folder</option>
         {folders.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name}

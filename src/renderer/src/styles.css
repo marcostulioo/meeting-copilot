@@ -1235,3 +1235,8 @@ h3 {
 .meeting-item[draggable='true'] {
   -webkit-user-drag: element;
 }
+
+/* Dragging over a Folder's name or count must not count as leaving the Folder (no flicker). */
+.folder-item > * {
+  pointer-events: none;
+}

@@ -38,7 +38,7 @@ describe('Folders in the history', () => {
     expect(await screen.findByRole('button', { name: /Kickoff Acme/ })).toBeVisible()
     expect(listed()).toEqual(['Kickoff Acme'])
 
-    await userEvent.click(folderButton('No folder'))
+    await userEvent.click(folderButton('No Folder'))
     expect(await screen.findByRole('button', { name: /Standup/ })).toBeVisible()
     expect(listed()).toEqual(['Standup'])
 
@@ -54,7 +54,7 @@ describe('Folders in the history', () => {
     api.save(aMeeting({ title: 'Standup' }))
     render(<HistoryWindow />)
 
-    await userEvent.click(await within(folders()).findByRole('button', { name: 'New folder…' }))
+    await userEvent.click(await within(folders()).findByRole('button', { name: 'New Folder…' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Folder name' }), 'Clients{Enter}')
 
     expect(await within(folders()).findByRole('button', { name: /Clients\s*0/ })).toHaveAttribute(
@@ -69,7 +69,7 @@ describe('Folders in the history', () => {
     api.saveFolder('Clients')
     render(<HistoryWindow />)
 
-    await userEvent.click(await within(folders()).findByRole('button', { name: 'New folder…' }))
+    await userEvent.click(await within(folders()).findByRole('button', { name: 'New Folder…' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Folder name' }), 'clients')
     await userEvent.click(within(folders()).getByRole('button', { name: 'Create' }))
 
@@ -110,7 +110,7 @@ describe('Folders in the history', () => {
     expect(folderButton(/Clients/)).toHaveTextContent(/^Clients0$/)
   })
 
-  test('deletes a Folder after confirmation; its Meetings stay, in no folder', async () => {
+  test('deletes a Folder after confirmation; its Meetings stay, in no Folder', async () => {
     const clients = api.saveFolder('Clients')
     api.save(aMeeting({ title: 'Kickoff Acme', folder: clients }))
     api.save(aMeeting({ title: 'Renewal Acme', folder: clients }))
@@ -119,7 +119,7 @@ describe('Folders in the history', () => {
 
     await userEvent.click(within(folders()).getByRole('button', { name: 'Delete…' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete the Folder “Clients”?' })
-    expect(dialog).toHaveTextContent('Its 2 Meetings stay, in no folder.')
+    expect(dialog).toHaveTextContent('Its 2 Meetings stay, in no Folder.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(folderButton(/Clients/)).toBeVisible()
 
@@ -156,7 +156,7 @@ describe('Folders in the history', () => {
     render(<HistoryWindow />)
     await open(meeting)
     const menu = screen.getByRole('combobox', { name: 'Folder' })
-    expect(menu).toHaveDisplayValue('No folder')
+    expect(menu).toHaveDisplayValue('No Folder')
 
     await userEvent.selectOptions(menu, 'Clients')
     expect(await within(folders()).findByRole('button', { name: /Clients\s*1/ })).toBeVisible()
@@ -166,7 +166,7 @@ describe('Folders in the history', () => {
     expect(await within(folders()).findByRole('button', { name: /Hiring\s*1/ })).toBeVisible()
     expect(folderButton(/Clients/)).toHaveTextContent('0')
 
-    await userEvent.selectOptions(menu, 'No folder')
+    await userEvent.selectOptions(menu, 'No Folder')
     expect(await within(folders()).findByRole('button', { name: /Hiring\s*0/ })).toBeVisible()
     expect(api.moves.map((m) => m.folderId)).toEqual(['folder-1', 'folder-2', null])
   })
@@ -178,7 +178,7 @@ describe('Folders in the history', () => {
     await userEvent.click(await within(folders()).findByRole('button', { name: /Clients/ }))
     await open(meeting)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Folder' }), 'No folder')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Folder' }), 'No Folder')
 
     expect(await screen.findByText('No Meetings in Clients yet.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Kickoff Acme' })).toBeVisible()
@@ -194,10 +194,10 @@ describe('Folders in the history', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Folder' }), 'Clients')
 
     expect(await screen.findByText('Could not move this Meeting: database is locked')).toBeVisible()
-    expect(screen.getByRole('combobox', { name: 'Folder' })).toHaveDisplayValue('No folder')
+    expect(screen.getByRole('combobox', { name: 'Folder' })).toHaveDisplayValue('No Folder')
   })
 
-  test('moves a Meeting dragged from the list onto a Folder or onto “No folder”', async () => {
+  test('moves a Meeting dragged from the list onto a Folder or onto “No Folder”', async () => {
     api.saveFolder('Clients')
     const meeting = api.save(aMeeting({ title: 'Kickoff Acme' }))
     render(<HistoryWindow />)
@@ -205,7 +205,7 @@ describe('Folders in the history', () => {
     await drag(await screen.findByRole('button', { name: /Kickoff Acme/ }), folderButton(/Clients/))
     expect(await within(folders()).findByRole('button', { name: /Clients\s*1/ })).toBeVisible()
 
-    await drag(screen.getByRole('button', { name: /Kickoff Acme/ }), folderButton('No folder'))
+    await drag(screen.getByRole('button', { name: /Kickoff Acme/ }), folderButton('No Folder'))
     expect(await within(folders()).findByRole('button', { name: /Clients\s*0/ })).toBeVisible()
     expect(api.moves).toEqual([
       { meetingId: meeting.id, folderId: 'folder-1' },
@@ -259,9 +259,9 @@ describe('Folders in the history', () => {
     expect(api.searchScopes.at(-1)).toEqual({ folderId: clients.id })
 
     // Switching Folders searches again, in the new one.
-    await userEvent.click(folderButton('No folder'))
+    await userEvent.click(folderButton('No Folder'))
     expect(await within(results).findByText('Hiring sync')).toBeVisible()
-    expect(searchbox).toHaveAttribute('placeholder', 'Search Meetings in no folder')
+    expect(searchbox).toHaveAttribute('placeholder', 'Search Meetings in no Folder')
 
     await userEvent.click(folderButton('All Meetings'))
     await within(results).findByText('Kickoff Acme')
@@ -280,14 +280,14 @@ describe('Folders in the history', () => {
     expect(clients.name).toBe('Clients')
   })
 
-  test('says when every Meeting is in a folder', async () => {
+  test('says when every Meeting is in a Folder', async () => {
     const clients = api.saveFolder('Clients')
     api.save(aMeeting({ title: 'Kickoff Acme', folder: clients }))
     render(<HistoryWindow />)
 
-    await userEvent.click(await within(folders()).findByRole('button', { name: 'No folder' }))
+    await userEvent.click(await within(folders()).findByRole('button', { name: 'No Folder' }))
 
-    expect(await screen.findByText('Every Meeting is in a folder.')).toBeVisible()
+    expect(await screen.findByText('Every Meeting is in a Folder.')).toBeVisible()
   })
 })
 
