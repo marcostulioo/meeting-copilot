@@ -509,6 +509,146 @@ describe('the MCP server', () => {
     })
   })
 
+  describe('Folders', () => {
+    const inClients = (meeting: FixtureMeeting): FixtureMeeting => ({
+      ...meeting,
+      folder: 'Clients'
+    })
+    const ids = async (tool: string, args: Record<string, unknown>): Promise<string[]> => {
+      const answer = await callJson<{
+        meetings?: { id: string }[]
+        actionItems?: { text: string }[]
+      }>(tool, args)
+      return answer.meetings?.map((m) => m.id) ?? answer.actionItems!.map((item) => item.text)
+    }
+
+    test('search_meetings names the Folder of each Meeting in one', async () => {
+      await connectWith([inClients(planning), retro])
+
+      const listed = await callJson<{ meetings: Record<string, unknown>[] }>('search_meetings')
+      expect(listed.meetings).toEqual([
+        expect.not.objectContaining({ folder: expect.anything() }),
+        expect.objectContaining({ id: 'planning', folder: 'Clients' })
+      ])
+      const found = await callJson<{ meetings: Record<string, unknown>[] }>('search_meetings', {
+        query: 'orçamento'
+      })
+      expect(found.meetings[0]).toMatchObject({ id: 'planning', folder: 'Clients' })
+    })
+
+    test('search_meetings keeps the Meetings of one Folder, its name in any case', async () => {
+      await connectWith([inClients(planning), retro, { ...oneOnOne, folder: 'Team' }])
+
+      expect(await ids('search_meetings', { folder: 'clients' })).toEqual(['planning'])
+      expect(await ids('search_meetings', { folder: ' TEAM ' })).toEqual(['one-on-one'])
+      expect(await ids('search_meetings', { query: 'orçamento', folder: 'Clients' })).toEqual([
+        'planning'
+      ])
+      expect(
+        await ids('search_meetings', { query: 'orçamento', folder: 'Clients', since: '2026-12-15' })
+      ).toEqual([])
+    })
+
+    test('search_meetings keeps the Meetings in no Folder', async () => {
+      await connectWith([inClients(planning), retro, oneOnOne])
+
+      expect(await ids('search_meetings', { noFolder: true })).toEqual(['one-on-one', 'retro'])
+      expect(await ids('search_meetings', { query: 'orçamento', noFolder: true })).toEqual([
+        'retro'
+      ])
+      expect(await ids('search_meetings', { noFolder: false })).toEqual([
+        'one-on-one',
+        'retro',
+        'planning'
+      ])
+    })
+
+    test("search_meetings finds a Folder's Meeting even when others match many times", async () => {
+      await connectWith([
+        repeating('chatty', at(2), 2_100, 'O orçamento, de novo'),
+        inClients(retro)
+      ])
+
+      const answer = await callJson<{ meetings: { id: string }[]; more: boolean }>(
+        'search_meetings',
+        { query: 'orçamento', folder: 'Clients' }
+      )
+
+      expect(answer).toMatchObject({ meetings: [{ id: 'retro' }], more: false })
+    })
+
+    test('says which Folders there are when the one asked for does not exist', async () => {
+      await connectWith([inClients(planning), { ...retro, folder: 'Team' }])
+
+      for (const tool of ['search_meetings', 'list_action_items']) {
+        const answer = await call(tool, { folder: 'Clientes' })
+        expect(answer).toMatchObject({ isError: true })
+        expect(answer.text).toMatch(
+          /No Folder named "Clientes"\. The Folders are: "Clients", "Team"/
+        )
+      }
+    })
+
+    test('says when there are no Folders, and lists only so many', async () => {
+      await connectWith([planning])
+      expect((await call('search_meetings', { folder: 'Clients' })).text).toMatch(
+        /No Folder named "Clients"\. There are no Folders yet\./
+      )
+      await client!.close()
+      reader!.close()
+
+      const many = Array.from({ length: 52 }, (_, i) => ({
+        ...planning,
+        id: `m${i}`,
+        folder: `Folder ${String(i).padStart(2, '0')}`
+      }))
+      await connectWith(many)
+      const answer = await call('search_meetings', { folder: 'Clients' })
+      expect(answer.text).toContain('"Folder 49" and 2 more.')
+      expect(answer.text).not.toContain('Folder 50')
+    })
+
+    test('refuses a Folder name and noFolder together', async () => {
+      await connectWith([inClients(planning)])
+
+      for (const tool of ['search_meetings', 'list_action_items']) {
+        const answer = await call(tool, { folder: 'Clients', noFolder: true })
+        expect(answer).toMatchObject({ isError: true })
+        expect(answer.text).toMatch(/either folder or noFolder/)
+      }
+      expect((await call('search_meetings', { folder: 'x'.repeat(201) })).isError).toBe(true)
+    })
+
+    test('get_meeting names the Folder in the front matter', async () => {
+      await connectWith([inClients(planning)])
+
+      const answer = await call('get_meeting', { meetingId: 'planning' })
+
+      expect(answer.text).toContain('\nfolder: "Clients"\n')
+    })
+
+    test('list_action_items keeps the items of one Folder, or of none, naming the Folder', async () => {
+      await connectWith([inClients(planning), retro])
+
+      expect(await ids('list_action_items', { folder: 'CLIENTS' })).toEqual([
+        'Preparar a planilha',
+        'Revisar contratos'
+      ])
+      expect(await ids('list_action_items', { noFolder: true, owner: 'ana' })).toEqual([
+        'Automatizar o deploy'
+      ])
+      const answer = await callJson<{ actionItems: { meeting: Record<string, unknown> }[] }>(
+        'list_action_items'
+      )
+      expect(answer.actionItems.map((item) => item.meeting.folder)).toEqual([
+        undefined,
+        undefined,
+        'Clients',
+        'Clients'
+      ])
+    })
+  })
+
   test('every tool explains that the app has no Meetings yet', async () => {
     await connect(await mkdtemp(join(tmpdir(), 'meeting-copilot-empty-')))
 

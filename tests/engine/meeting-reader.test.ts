@@ -76,6 +76,7 @@ describe('the Meeting reader', () => {
         meetingId: meeting.id,
         meetingTitle: 'Planejamento',
         meetingCreatedAt: meeting.createdAt,
+        meetingFolder: null,
         summaryStale: false,
         actionItem: meeting.summary!.actionItems[0]
       },
@@ -83,10 +84,35 @@ describe('the Meeting reader', () => {
         meetingId: meeting.id,
         meetingTitle: 'Planejamento',
         meetingCreatedAt: meeting.createdAt,
+        meetingFolder: null,
         summaryStale: false,
         actionItem: meeting.summary!.actionItems[1]
       }
     ])
+  })
+
+  test('reads Folders and keeps the Meetings of one, as the engine does', async () => {
+    const started = await engineWithOneMeeting()
+    t = started.t
+    reader = openMeetingReader(t.dataDir)
+    const clients = t.engine.createFolder('Clients')
+    t.engine.createFolder('Team')
+    t.engine.moveMeeting(started.meetingId, clients.id)
+    const inClients = { folderId: clients.id }
+    const inNone = { folderId: null }
+
+    expect(reader.listFolders()).toEqual(t.engine.listFolders())
+    expect(reader.listMeetings(inClients)).toEqual(t.engine.listMeetings(inClients))
+    expect(reader.listMeetings(inNone)).toEqual([])
+    expect(reader.searchMeetings('orçamento', inClients)).toEqual(
+      t.engine.searchMeetings('orçamento', inClients)
+    )
+    expect(reader.searchMeetings('orçamento', inNone)).toEqual([])
+    expect(reader.listActionItems(inClients).map((item) => item.meetingFolder)).toEqual([
+      { id: clients.id, name: 'Clients' },
+      { id: clients.id, name: 'Clients' }
+    ])
+    expect(reader.listActionItems(inNone)).toEqual([])
   })
 
   test('sees what the app changes after it opened', async () => {

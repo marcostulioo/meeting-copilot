@@ -33,6 +33,7 @@ export interface StoredActionItem {
   meetingId: string
   meetingTitle: string | null
   meetingCreatedAt: string
+  meetingFolder: FolderRef | null
   /** The Summary was made from an earlier Final Transcript (see Summary.stale). */
   summaryStale: boolean
   actionItem: ActionItem
@@ -644,20 +645,28 @@ export class Store {
    * Every Action Item of every Summary, newest Meeting first, in the order its Summary lists
    * them.
    */
-  listActionItems(): StoredActionItem[] {
+  listActionItems(scope?: FolderScope): StoredActionItem[] {
+    const filter = folderFilter(scope)
     const rows = this.db
       .prepare(
-        `SELECT m.id, m.title, m.created_at, s.items, s.stale FROM summaries s
+        `SELECT m.id, m.title, m.created_at, m.folder_id, f.name AS folder_name, s.items, s.stale
+         FROM summaries s
          JOIN meetings m ON m.id = s.meeting_id
+         LEFT JOIN folders f ON f.id = m.folder_id
+         WHERE ${filter.sql}
          ORDER BY m.created_at DESC, m.rowid DESC`
       )
-      .all() as unknown as (Pick<MeetingRow, 'id' | 'title' | 'created_at'> &
+      .all(filter.params) as unknown as (Pick<
+      MeetingRow,
+      'id' | 'title' | 'created_at' | 'folder_id' | 'folder_name'
+    > &
       Pick<SummaryRow, 'items' | 'stale'>)[]
     return rows.flatMap((row) =>
       (JSON.parse(row.items) as SummaryItems).actionItems.map((actionItem) => ({
         meetingId: row.id,
         meetingTitle: row.title,
         meetingCreatedAt: row.created_at,
+        meetingFolder: row.folder_id ? { id: row.folder_id, name: row.folder_name! } : null,
         summaryStale: row.stale === 1,
         actionItem
       }))
@@ -712,8 +721,7 @@ export class Store {
   /** The Meeting's User Notes; empty when the User wrote none. */
   getUserNotes(id: string): string {
     const row = this.db.prepare('SELECT text FROM user_notes WHERE meeting_id = ?').get(id) as
-      | { text: string }
-      | undefined
+      { text: string } | undefined
     return row?.text ?? ''
   }
 
@@ -804,8 +812,7 @@ export class Store {
   /** The setting stored under `key`, parsed from JSON; undefined when it was never set. */
   getSetting<T>(key: string): T | undefined {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined
+      { value: string } | undefined
     return row ? (JSON.parse(row.value) as T) : undefined
   }
 

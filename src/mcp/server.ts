@@ -12,7 +12,7 @@ import {
   renderMeetingMarkdown
 } from '../engine/markdown-export'
 import type { MeetingReader } from '../engine/meeting-reader'
-import type { ExcerptPart, Meeting, MeetingDetail, SearchHit } from '../engine/types'
+import type { ExcerptPart, FolderScope, Meeting, MeetingDetail, SearchHit } from '../engine/types'
 import { version } from '../../package.json'
 import { MCP_SERVER_NAME } from './config'
 
@@ -33,9 +33,11 @@ const MATCHES_PER_MEETING = 3
 const MAX_SEARCH_HITS = 2_000
 const MAX_ACTION_ITEMS = 200
 const DEFAULT_ACTION_ITEMS = 50
+/** Most Folder names an error lists when the Folder asked for does not exist. */
+const MAX_FOLDERS_LISTED = 50
 
 const INSTRUCTIONS = `Read-only access to the User's Meetings recorded or imported with Meeting Copilot, a local meeting assistant on this Mac: their Summaries (Decisions, Action Items, Open Questions), User Notes and Final Transcripts.
-Start with search_meetings (by words, or the most recent with no words) or list_action_items, then read one Meeting with get_meeting. Dates are this Mac's local time. Nothing can be changed through this server.`
+Start with search_meetings (by words, or the most recent with no words) or list_action_items, then read one Meeting with get_meeting. Both can keep the Meetings of one Folder (the User's groups, e.g. a client or a project) or those in no Folder. Dates are this Mac's local time. Nothing can be changed through this server.`
 
 /** Whether `date` (YYYY-MM-DD) is a day of the calendar, e.g. not 2026-02-30. */
 function isCalendarDay(date: string): boolean {
@@ -58,10 +60,11 @@ const readOnly = {
   openWorldHint: false
 }
 
-/** Which Meetings a tool looks at. Folders (ticket 27) become one more filter here. */
+/** Which Meetings a tool looks at: created between two local days, in one Folder or in none. */
 interface MeetingScope {
   since?: string
   until?: string
+  folder?: FolderScope
 }
 
 const startOfDay = (date: string, plusDays = 0): number => {
@@ -69,12 +72,52 @@ const startOfDay = (date: string, plusDays = 0): number => {
   return new Date(year, month - 1, day + plusDays).getTime()
 }
 
-/** Refuses a range that ends before it starts, which would quietly find nothing. */
-function checkScope(scope: MeetingScope): MeetingScope {
-  if (scope.since && scope.until && startOfDay(scope.since) > startOfDay(scope.until)) {
-    throw new Error(`since (${scope.since}) is after until (${scope.until})`)
+/** The arguments that pick a Folder, shared by the tools that list Meetings or their items. */
+const folderArguments = {
+  folder: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("A Folder's name (case ignored): keeps the Meetings in that Folder"),
+  noFolder: z.boolean().optional().describe('true keeps the Meetings in no Folder')
+}
+
+interface ScopeArguments {
+  since?: string
+  until?: string
+  folder?: string
+  noFolder?: boolean
+}
+
+/**
+ * The scope the arguments ask for. Refuses a range that ends before it starts, which would
+ * quietly find nothing, and a Folder that does not exist, saying which ones do.
+ */
+function scopeOf(reader: MeetingReader, args: ScopeArguments): MeetingScope {
+  const { since, until, folder, noFolder } = args
+  if (since && until && startOfDay(since) > startOfDay(until)) {
+    throw new Error(`since (${since}) is after until (${until})`)
   }
-  return scope
+  if (folder !== undefined && noFolder) {
+    throw new Error('Give either folder or noFolder, not both')
+  }
+  if (noFolder) return { since, until, folder: { folderId: null } }
+  if (folder === undefined) return { since, until }
+  // Folder names are unique ignoring case, so at most one matches.
+  const wanted = folder.trim().toLocaleLowerCase()
+  const folders = reader.listFolders()
+  const found = folders.find((candidate) => candidate.name.toLocaleLowerCase() === wanted)
+  if (found) return { since, until, folder: { folderId: found.id } }
+  const names = folders.slice(0, MAX_FOLDERS_LISTED).map((candidate) => `"${candidate.name}"`)
+  const more =
+    folders.length > MAX_FOLDERS_LISTED ? ` and ${folders.length - MAX_FOLDERS_LISTED} more` : ''
+  throw new Error(
+    `No Folder named "${folder.trim()}". ` +
+      (folders.length > 0
+        ? `The Folders are: ${names.join(', ')}${more}.`
+        : 'There are no Folders yet.')
+  )
 }
 
 /** Whether a Meeting created at `createdAt` (ISO) falls on or between the scope's local days. */
@@ -120,6 +163,8 @@ interface MeetingListing {
   date: string
   durationMinutes: number | null
   stage: Meeting['stage']
+  /** The Folder's name, only for a Meeting in one. */
+  folder?: string
   matches?: { in: string; at?: string; excerpt: string }[]
 }
 
@@ -129,7 +174,8 @@ const meetingListing = (meeting: Meeting): MeetingListing => ({
   title: meeting.title,
   date: localTime(meeting.createdAt),
   durationMinutes: meeting.durationMs === null ? null : Math.round(meeting.durationMs / 60_000),
-  stage: meeting.stage
+  stage: meeting.stage,
+  ...(meeting.folder ? { folder: meeting.folder.name } : {})
 })
 
 const textAnswer = (text: string) => ({ content: [{ type: 'text' as const, text }] })
@@ -225,7 +271,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     {
       title: 'Search Meetings',
       description:
-        "Searches the User's Meetings by words in their title, User Notes or Final Transcript (accents and case are ignored, each word matches as a prefix, all words must match), best matches first, with short excerpts. With no query, lists the most recent Meetings. Optional dates keep the Meetings created between them. Returns each Meeting's id for get_meeting; dates are local time.",
+        "Searches the User's Meetings by words in their title, User Notes or Final Transcript (accents and case are ignored, each word matches as a prefix, all words must match), best matches first, with short excerpts. With no query, lists the most recent Meetings. Optional dates keep the Meetings created between them; folder keeps those of one Folder, noFolder those in none. Returns each Meeting's id for get_meeting; dates are local time.",
       inputSchema: z.object({
         query: z
           .string()
@@ -234,6 +280,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           .describe('Words to look for; omit to list recent Meetings'),
         since: localDate.optional(),
         until: localDate.optional(),
+        ...folderArguments,
         limit: z
           .number()
           .int()
@@ -244,15 +291,16 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
       }),
       annotations: readOnly
     },
-    async ({ query, since, until, limit = DEFAULT_MEETINGS }) => {
-      const scope = checkScope({ since, until })
+    async ({ query, since, until, folder, noFolder, limit = DEFAULT_MEETINGS }) => {
+      const scope = scopeOf(reader, { since, until, folder, noFolder })
       const words = query?.trim()
       let found: MeetingListing[]
       // Hits were cut at MAX_SEARCH_HITS: Meetings past it may match too.
       let hitsCut = false
       if (words) {
-        const meetings = new Map(reader.listMeetings().map((m) => [m.id, m]))
-        const hits = reader.searchMeetings(words, MAX_SEARCH_HITS)
+        const meetings = new Map(reader.listMeetings(scope.folder).map((m) => [m.id, m]))
+        // The Folder is filtered before the hits are cut, so other Meetings cannot crowd it out.
+        const hits = reader.searchMeetings(words, scope.folder, MAX_SEARCH_HITS)
         hitsCut = hits.length === MAX_SEARCH_HITS
         found = [...groupHits(hits)].flatMap(([meetingId, meetingHits]) => {
           const meeting = meetings.get(meetingId)
@@ -266,7 +314,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
         })
       } else {
         found = reader
-          .listMeetings()
+          .listMeetings(scope.folder)
           .filter((meeting) => inScope(scope, meeting.createdAt))
           .map(meetingListing)
       }
@@ -284,7 +332,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     'get_meeting',
     {
       title: 'Get a Meeting',
-      description: `Reads one Meeting as Markdown, as Meeting Copilot exports it: front matter (date, duration, Speakers), its Summary (Decisions, Action Items with owner and due date, Open Questions, each with the [m:ss] times it was said), the User's own notes and the Final Transcript (timestamped turns by Speaker). Answers stay under about ${MAX_ANSWER_TOKENS} tokens: a longer Meeting comes shortened (Final Transcript first), and part "transcript" or "summary" reads that part in full, in pages that end with the offset of the next one.`,
+      description: `Reads one Meeting as Markdown, as Meeting Copilot exports it: front matter (date, duration, Folder, Speakers), its Summary (Decisions, Action Items with owner and due date, Open Questions, each with the [m:ss] times it was said), the User's own notes and the Final Transcript (timestamped turns by Speaker). Answers stay under about ${MAX_ANSWER_TOKENS} tokens: a longer Meeting comes shortened (Final Transcript first), and part "transcript" or "summary" reads that part in full, in pages that end with the offset of the next one.`,
       inputSchema: z.object({
         meetingId: z
           .string()
@@ -322,7 +370,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     {
       title: 'List Action Items',
       description:
-        'Lists the Action Items of the User\'s Meeting Summaries, newest Meeting first, each with its owner, due date (as said in the Meeting, e.g. "friday" or "2026-12-31") and Meeting. Filters keep the items whose owner or due date contains the given text (accents and case ignored) and whose Meeting was created between the dates.',
+        'Lists the Action Items of the User\'s Meeting Summaries, newest Meeting first, each with its owner, due date (as said in the Meeting, e.g. "friday" or "2026-12-31") and Meeting. Filters keep the items whose owner or due date contains the given text (accents and case ignored), whose Meeting was created between the dates, and whose Meeting is in the given Folder (or, with noFolder, in none).',
       inputSchema: z.object({
         owner: z
           .string()
@@ -336,6 +384,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           .describe('Text the due date contains, e.g. "friday" or "2026-12"'),
         since: localDate.optional(),
         until: localDate.optional(),
+        ...folderArguments,
         limit: z
           .number()
           .int()
@@ -346,10 +395,10 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
       }),
       annotations: readOnly
     },
-    async ({ owner, due, since, until, limit = DEFAULT_ACTION_ITEMS }) => {
-      const scope = checkScope({ since, until })
+    async ({ owner, due, since, until, folder, noFolder, limit = DEFAULT_ACTION_ITEMS }) => {
+      const scope = scopeOf(reader, { since, until, folder, noFolder })
       const items = reader
-        .listActionItems()
+        .listActionItems(scope.folder)
         .filter(
           (entry) =>
             inScope(scope, entry.meetingCreatedAt) &&
@@ -363,7 +412,8 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           meeting: {
             id: entry.meetingId,
             title: entry.meetingTitle,
-            date: localTime(entry.meetingCreatedAt)
+            date: localTime(entry.meetingCreatedAt),
+            ...(entry.meetingFolder ? { folder: entry.meetingFolder.name } : {})
           },
           // Only when it matters: the Summary predates the Meeting's current Final Transcript.
           ...(entry.summaryStale ? { summaryStale: true } : {})

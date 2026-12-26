@@ -41,12 +41,24 @@ export interface FixtureMeeting {
   userNotes?: string
   /** Names the User gave Speaker labels, e.g. { 'Speaker 1': 'Ana' }. */
   speakerNames?: Record<string, string>
+  /** The name of the Folder the Meeting is in, created on first use; none when omitted. */
+  folder?: string
 }
 
 /** Stores the Meetings in `dataDir` (a new temporary folder when omitted) and returns it. */
 export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string): Promise<string> {
   const dir = dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-fixture-')))
   const store = new Store(join(dir, DATABASE_FILE))
+  const folderIds = new Map<string, string>()
+  const folderId = (name: string): string => {
+    let id = folderIds.get(name)
+    if (!id) {
+      id = `folder-${folderIds.size + 1}`
+      store.insertFolder({ id, name }, new Date(0).toISOString())
+      folderIds.set(name, id)
+    }
+    return id
+  }
   try {
     for (const meeting of meetings) {
       store.insertMeeting({
@@ -102,6 +114,7 @@ export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string
       for (const [label, name] of Object.entries(meeting.speakerNames ?? {})) {
         store.setSpeakerName(meeting.id, label, name)
       }
+      if (meeting.folder) store.setFolder(meeting.id, folderId(meeting.folder))
     }
   } finally {
     store.close()

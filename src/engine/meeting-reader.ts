@@ -5,22 +5,25 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readMeetingDetail } from './meeting-detail'
 import { DATABASE_FILE, Store, type StoredActionItem } from './store'
-import type { Meeting, MeetingDetail, SearchHit } from './types'
+import type { Folder, FolderScope, Meeting, MeetingDetail, SearchHit } from './types'
 
 export type { StoredActionItem }
 
 export interface MeetingReader {
-  /** Every Meeting, newest first. */
-  listMeetings(): Meeting[]
+  /** Every Meeting, newest first; with a scope, those of one Folder or of none. */
+  listMeetings(scope?: FolderScope): Meeting[]
   /** Everything about one Meeting, as the app shows it; undefined when there is none. */
   getMeeting(id: string): MeetingDetail | undefined
   /**
-   * As the app's search: title, User Notes and Final Transcript matches, best first; at most
-   * `limit` hits (the app's 50 by default).
+   * As the app's search: title, User Notes and Final Transcript matches, best first, within
+   * the scope's Folder (or none) when there is one; at most `limit` hits (the app's 50 by
+   * default).
    */
-  searchMeetings(query: string, limit?: number): SearchHit[]
-  /** Every Action Item of every Summary, newest Meeting first. */
-  listActionItems(): StoredActionItem[]
+  searchMeetings(query: string, scope?: FolderScope, limit?: number): SearchHit[]
+  /** Every Action Item of every Summary, newest Meeting first; with a scope, of one Folder's. */
+  listActionItems(scope?: FolderScope): StoredActionItem[]
+  /** Every Folder, in reading order, with how many Meetings it holds. */
+  listFolders(): Folder[]
   /** Lets go of the database. */
   close(): void
 }
@@ -50,10 +53,11 @@ export function openMeetingReader(dataDir: string): MeetingReader {
   }
 
   return {
-    listMeetings: () => open().listMeetings(),
+    listMeetings: (scope) => open().listMeetings(scope),
     getMeeting: (id) => readMeetingDetail(open(), id),
-    searchMeetings: (query, limit) => open().search(query, undefined, limit),
-    listActionItems: () => open().listActionItems(),
+    searchMeetings: (query, scope, limit) => open().search(query, scope, limit),
+    listActionItems: (scope) => open().listActionItems(scope),
+    listFolders: () => open().listFolders(),
     close() {
       closed = true
       store?.close()
