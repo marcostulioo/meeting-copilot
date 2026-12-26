@@ -16,6 +16,17 @@ files:
   - resources/**
   - package.json
   - '!**/*.map'
+  # The call detection helper is an executable: it can't run from inside app.asar.
+  - '!out/bin/**'
+
+# The call detection helper (scripts/build-call-watcher.sh, run by `npm run build`) goes to
+# Contents/Resources/bin/call-watcher, where src/main/call-detection.ts looks for it. A build
+# without swiftc has no helper; the filter keeps that from failing and Settings says so.
+extraResources:
+  - from: out/bin
+    to: bin
+    filter:
+      - call-watcher
 
 # The Speaker separation addon is a .node file next to the two dylibs it links with @rpath:
 # native code can't load from inside app.asar, so the whole package goes to app.asar.unpacked.
