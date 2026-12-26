@@ -60,6 +60,15 @@ jobs:
           path: ~/Library/Application Support/Meeting Copilot/models
           key: ${{ steps.models.outputs.cache-primary-key }}
 
+      # The hardware this run got and a short whisper.cpp benchmark, so a slower runner (fewer
+      # cores, no Metal GPU) shows up here instead of only as real-model test timeouts.
+      - name: Runner diagnostics
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          system_profiler SPDisplaysDataType | grep -E "Chipset|Metal|Cores" || true
+          whisper-bench -m "$HOME/Library/Application Support/Meeting Copilot/models/ggml-small.bin" -t 4 2>&1 \
+            | grep -iE "GPU name|backend_init_gpu|no gpu|system_info|encode time|total time" || true
+
       - name: Typecheck
         run: npm run typecheck
 
