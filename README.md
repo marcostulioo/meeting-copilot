@@ -24,6 +24,8 @@ Notes taken by hand during meetings are incomplete, and the usual fixes have a p
 - **Two transcripts.** A Provisional Transcript appears a couple of seconds behind the conversation in a floating window, labeled **Me** and **Others** by Channel. After the call, a Final Transcript is produced in a second full pass over each Channel. On speakers instead of headphones, the call's echo picked up by the microphone is dropped from **Me**.
 - **Voices told apart on-device** (sherpa-onnx, in a process that is killed after each job), so every Speaker can be renamed. Voice profiles are never kept between Meetings ([ADR 0004](docs/adr/0004-no-voice-profiles-across-meetings.md)).
 - **Measured, not assumed.** WER, DER, provisional latency and memory per phase are measured on committed datasets, and the results are versioned in the repo. The default Whisper model and the clustering threshold were picked from these numbers.
+- **Made to feed your assistant.** Export and **Copy as context** render one or many Meetings as Markdown for an LLM: front matter, the Summary first with evidence timestamps, labeled User Notes and a compact transcript, trimmed to a token budget so it fits a context window.
+- **Light enough to leave running.** About 45–75 MB idle in the menu bar; whisper-server, Speaker separation and every other extra process start on demand and exit when idle. The budget is an acceptance criterion for every change, checked with `npm run benchmark:memory`.
 - **Built to fail safely.** Audio is written as a valid WAV on every frame, so a crash, even a SIGKILL, loses at most the last 100 ms frame. The next launch offers to finish the Meeting from that audio.
 
 ## Demo
@@ -427,9 +429,13 @@ What building it taught:
 ## What's next
 
 - **Finish the measurements:** run the Summary eval with a key and set the default model from it, rerun the memory benchmark with real recorded audio, and measure provisional latency on an idle machine.
-- **Near term:** a Developer ID signed, notarized build, and checking echo removal on a real speaker and microphone; a signal-level check (correlating the microphone with the delayed system audio) could catch the echo Whisper mishears too much to match by text.
-- **Re-transcription:** re-transcribing an imported file needs the file again (the app never keeps a copy), so only recorded Meetings with kept audio can be transcribed again for now.
-- **v1.1:** ask questions across Meetings with cited sources, a local read-only MCP server exposing Meetings to assistant apps, detecting calls to offer recording and stop automatically, and folders.
+- **v1.1, in progress** (tickets in [`.scratch/v1.1/issues/`](.scratch/v1.1/issues/)):
+  - ✅ **Context export:** Markdown made to paste into an assistant, single or several Meetings within a token budget.
+  - 🚧 **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app.
+  - 🚧 **Folders:** group Meetings, filter the history and scope search and exports.
+  - 🚧 **Call detection:** an event-driven Core Audio helper (~4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. The [prototype](https://github.com/marcostulioo/meeting-copilot/tree/prototype/call-detection) is done.
+  - ⏳ **Search by meaning, then questions with Citations** over recent Meetings: local embeddings that expire after 7–30 days, in an on-demand process.
+- **Later:** a Developer ID signed, notarized build; checking echo removal on a real speaker and microphone (a signal-level check could catch echo Whisper mishears too much to match by text); re-transcribing imported files (the app keeps no copy of them today).
 - **v2:** link what was said in a Meeting to the code repository it was about.
 
 ## Privacy
