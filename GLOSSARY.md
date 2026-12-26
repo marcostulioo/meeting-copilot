@@ -116,6 +116,10 @@ _Avoid_: dump, bundle
 An app outside Meeting Copilot that the User chats with (e.g. Claude Desktop) and that reads the User's Meetings through Meeting Copilot's read-only MCP server, which the assistant starts and stops itself. What it reads follows the assistant's data policy.
 _Avoid_: client, agent, bot
 
+**Search by meaning**:
+Search that also finds Segments of recent Meetings saying what the User typed in other words, from vectors computed on the Mac and fused with word search. It reaches back as far as the vector retention Setting (7, 14 or 30 days); older Meetings are found by their words only.
+_Avoid_: semantic search (in the UI), AI search, vector search
+
 **Question**:
 Something the User asks across their recent Meetings from inside the app. Questions and their Answers are not stored.
 _Avoid_: query, prompt, chat
