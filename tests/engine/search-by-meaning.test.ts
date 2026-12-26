@@ -280,6 +280,34 @@ describe('when search by meaning runs', () => {
     await eventually(() => !isAlive(pid))
   })
 
+  test('searches by words alone, starting nothing, when the model is not downloaded', async () => {
+    t = await startWithFakeWhisperServer(
+      { inference: transcriptAnswer(budgetMeeting) },
+      {
+        whisperIdleTimeoutMs: 100,
+        embedding: { modelPath: '/nowhere/model.onnx', tokenizerPath: '/nowhere/tokenizer.json' }
+      }
+    )
+    const meeting = await importReady(t)
+    await t.waitForEvent((e) => e.type === 'transcriber-stopped')
+
+    expect((await t.engine.hybridSearch('orçamento')).map((hit) => hit.meetingId)).toEqual([
+      meeting.id
+    ])
+    expect(t.events.some((e) => e.type === 'embedder-started')).toBe(false)
+  })
+
+  test('searches by words alone while whisper-server is still up after a Meeting', async () => {
+    t = await startSearchingByMeaning([budgetMeeting], { whisperIdleTimeoutMs: 60_000 })
+    const meeting = await importReady(t)
+
+    expect((await t.engine.hybridSearch('orçamento')).map((hit) => hit.meetingId)).toEqual([
+      meeting.id
+    ])
+    expect(await t.engine.hybridSearch('dinheiro')).toEqual([])
+    expect(t.events.some((e) => e.type === 'embedder-started')).toBe(false)
+  })
+
   test('stops the embedding process when a Meeting starts, and searches by words until it is processed', async () => {
     t = await startSearchingByMeaning([budgetMeeting], {
       fakeEmbedding: { concepts, delayMs: 2_000 }

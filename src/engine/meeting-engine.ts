@@ -377,6 +377,11 @@ export interface MeetingEngine {
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
 const DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS = 60 * 60 * 1000
 const DEFAULT_EMBEDDING_IDLE_TIMEOUT_MS = 60 * 1000
+/** Search by meaning's other defaults (see EmbeddingOptions). */
+const DEFAULT_EMBEDDING_MAX_TOKENS = 512
+const DEFAULT_EMBEDDING_THREADS = 2
+const DEFAULT_EMBEDDING_REQUEST_TIMEOUT_MS = 60 * 1000
+const DEFAULT_SEARCH_TIMEOUT_MS = 5 * 1000
 const DEFAULT_EMBEDDING_MODEL_NAME = 'embedding-model'
 /** How many Segments search by meaning offers to the fusion with word search. */
 const MEANING_CANDIDATES = 20
@@ -569,19 +574,26 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   /** whisper-servers up (two for a moment when the transcription model changes). */
   let transcribersUp = 0
-  const embeddingOptions = options.embedding
+  // Without its model (not downloaded yet), search by meaning is off: word search only, and no
+  // process started for every search just to fail.
+  const embeddingOptions =
+    options.embedding &&
+    existsSync(options.embedding.modelPath) &&
+    existsSync(options.embedding.tokenizerPath)
+      ? options.embedding
+      : undefined
   const embeddingModel = embeddingOptions?.modelName ?? DEFAULT_EMBEDDING_MODEL_NAME
   const embedder: ProcessEmbedder | undefined =
     embeddingOptions &&
     new ProcessEmbedder({
       modelPath: embeddingOptions.modelPath,
       tokenizerPath: embeddingOptions.tokenizerPath,
-      maxTokens: embeddingOptions.maxTokens ?? 512,
-      threads: embeddingOptions.threads ?? 2,
+      maxTokens: embeddingOptions.maxTokens ?? DEFAULT_EMBEDDING_MAX_TOKENS,
+      threads: embeddingOptions.threads ?? DEFAULT_EMBEDDING_THREADS,
       workerPath: embeddingOptions.workerPath ?? defaultEmbeddingWorkerPath(),
       startProcess: embeddingOptions.startProcess ?? forkEmbeddingProcess,
       idleTimeoutMs: embeddingOptions.idleTimeoutMs ?? DEFAULT_EMBEDDING_IDLE_TIMEOUT_MS,
-      requestTimeoutMs: embeddingOptions.requestTimeoutMs ?? 60_000,
+      requestTimeoutMs: embeddingOptions.requestTimeoutMs ?? DEFAULT_EMBEDDING_REQUEST_TIMEOUT_MS,
       onStarted: () => emit({ type: 'embedder-started' }),
       onStopped: (reason) => emit({ type: 'embedder-stopped', reason })
     })
@@ -634,8 +646,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     track(indexing)
   }
 
+  /** Whether background embedding may run now (see scheduleIndexing). */
+  const mayIndex = (): boolean =>
+    embedder !== undefined && !closed && transcribersUp === 0 && !meetingInProgress()
+
   async function indexPending(): Promise<void> {
-    while (embedder && !closed && transcribersUp === 0 && !meetingInProgress()) {
+    const failed = new Set<string>()
+    while (embedder && mayIndex()) {
       const meeting = store.meetingToIndex(vectorCutoff(), embeddingModel)
       if (!meeting) return
       const texts = segmentTexts(meeting.segments, embeddingOptions!.contextSegments ?? 1).map(
@@ -643,7 +660,12 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       )
       const vectors: Float32Array[] = []
       for (let i = 0; i < texts.length; i += INDEX_BATCH) {
+        // A Meeting may have started between two batches: stop, and pick up later.
+        if (!mayIndex()) return
         vectors.push(...(await embedder.embed(texts.slice(i, i + INDEX_BATCH), 'index')))
+      }
+      if (vectors.length !== texts.length) {
+        throw new Error(`${vectors.length} vectors for ${texts.length} Segments`)
       }
       if (closed || isDeleted(meeting.id)) continue
       try {
@@ -655,8 +677,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
             vector: toVectorBlob(vectors[i])
           }))
         )
-      } catch {
-        // Its Final Transcript was replaced meanwhile: the next turn of the loop indexes the new one.
+      } catch (error) {
+        // Its Final Transcript was replaced meanwhile: the next turn of the loop indexes the new
+        // one. Failing twice is something else: give up until the next time indexing is scheduled.
+        if (failed.has(meeting.id)) throw error
+        failed.add(meeting.id)
         continue
       }
       emit({ type: 'meeting-indexed', meetingId: meeting.id })
@@ -1264,6 +1289,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
       const meeting = newMeeting('imported', 'transcribing', now())
       store.insertMeeting(meeting)
+      embedder?.pause()
       emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: meeting.stage })
 
       track(produceFinalTranscript(meeting.id, filePath))
@@ -1275,6 +1301,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       if (recordings.size > 0) throw new Error('A Meeting is already being recorded')
       const meeting = newMeeting('live', 'recording', now())
       store.insertMeeting(meeting)
+      embedder?.pause()
       const provisional = new ProvisionalTranscription({
         transcribe: (samples, previousText) => transcriber.transcribeSamples(samples, previousText),
         onUpdate: (update) => addProvisional(meeting.id, update),
@@ -1457,12 +1484,15 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async hybridSearch(query, scope) {
       assertOpen()
       const words = store.search(query, scope)
-      if (!embedder || !toMatchQuery(query) || meetingInProgress()) return words
+      // Never beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
+      if (!embedder || !toMatchQuery(query) || transcribersUp > 0 || meetingInProgress()) {
+        return words
+      }
       let queryVector: Float32Array
       try {
         ;[queryVector] = await withTimeout(
           embedder.embed([(embeddingOptions!.queryPrefix ?? '') + query], 'query'),
-          embeddingOptions!.searchTimeoutMs ?? 5_000
+          embeddingOptions!.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS
         )
       } catch (error) {
         if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)

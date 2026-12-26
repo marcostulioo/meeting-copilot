@@ -95,7 +95,8 @@ export class ProcessEmbedder {
   private nextId = 1
   private idleTimer: ReturnType<typeof setTimeout> | undefined
   private requestTimer: ReturnType<typeof setTimeout> | undefined
-  private stopReason: EmbedderStopReason | undefined
+  /** Why each process this embedder stopped was stopped; one that just exits crashed. */
+  private readonly stopReasons = new WeakMap<EmbeddingProcess, EmbedderStopReason>()
   private closed = false
 
   constructor(private readonly options: ProcessEmbedderOptions) {}
@@ -135,9 +136,12 @@ export class ProcessEmbedder {
     for (const job of failed) {
       job.reject(new Error(`The embedding process was stopped (${reason})`))
     }
-    if (this.process) {
-      this.stopReason = reason
-      this.process.kill()
+    const stopping = this.process
+    if (stopping) {
+      // Forgotten at once, so a request made before it is gone starts a new process.
+      this.process = undefined
+      this.stopReasons.set(stopping, reason)
+      stopping.kill()
     }
   }
 
@@ -163,7 +167,6 @@ export class ProcessEmbedder {
     if (this.process) return this.process
     const child = this.options.startProcess(this.options.workerPath)
     this.process = child
-    this.stopReason = undefined
     child.onReply((reply) => {
       const current = this.current
       if (this.process !== child || !current || reply.id !== current.id) return
@@ -175,16 +178,16 @@ export class ProcessEmbedder {
       this.afterJob()
     })
     child.onExit((how) => {
-      if (this.process !== child) return
-      this.process = undefined
-      clearTimeout(this.idleTimer)
-      clearTimeout(this.requestTimer)
-      const reason = this.stopReason ?? 'crashed'
-      if (this.current) {
-        this.current.job.reject(new Error(`The embedding process stopped unexpectedly (${how})`))
-        this.current = undefined
+      if (this.process === child) {
+        this.process = undefined
+        clearTimeout(this.idleTimer)
+        clearTimeout(this.requestTimer)
+        if (this.current) {
+          this.current.job.reject(new Error(`The embedding process stopped unexpectedly (${how})`))
+          this.current = undefined
+        }
       }
-      this.options.onStopped?.(reason)
+      this.options.onStopped?.(this.stopReasons.get(child) ?? 'crashed')
       this.next()
     })
     this.options.onStarted?.()
