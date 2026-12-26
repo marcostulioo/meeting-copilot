@@ -149,7 +149,7 @@ export function summaryRequestBody(
 }
 
 /** The provider's answer to a Chat Completions request: its message and the model that wrote it. */
-export interface ChatCompletionAnswer {
+export interface ChatCompletionReply {
   content: string
   model: string
 }
@@ -172,7 +172,7 @@ export async function requestChatCompletion(
   body: Record<string, unknown>,
   signal: AbortSignal,
   missingKeyHint: string
-): Promise<ChatCompletionAnswer> {
+): Promise<ChatCompletionReply> {
   const { baseUrl, model, apiKey } = config
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
   if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {

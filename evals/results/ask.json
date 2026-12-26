@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-26T02:13:38.490Z",
-  "commit": "2822db8",
+  "generatedAt": "2026-12-26T02:22:28.033Z",
+  "commit": "f2d62d9",
   "machine": "Apple M5, 16 GB",
   "os": "macOS 26.6.2 (25G83)",
   "whisperModel": "ggml-large-v3-turbo-q5_0.bin",
@@ -13,7 +13,7 @@
   "retrieval": {
     "recall": 1,
     "meanSegmentsSent": 20.523809523809526,
-    "meanPromptTokens": 1156.6190476190477,
+    "meanPromptTokens": 1155.904761904762,
     "offTopicSentNothing": 1,
     "offTopicQuestions": 6
   },
@@ -79,7 +79,7 @@
       "offTopic": false,
       "found": true,
       "segmentsSent": 22,
-      "promptTokens": 1230
+      "promptTokens": 1215
     },
     {
       "id": "a10",
@@ -176,8 +176,8 @@
       "id": "off2",
       "offTopic": true,
       "found": false,
-      "segmentsSent": 12,
-      "promptTokens": 963
+      "segmentsSent": 9,
+      "promptTokens": 873
     },
     {
       "id": "off3",

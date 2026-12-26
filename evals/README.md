@@ -192,7 +192,7 @@ Word recall is low by design: the queries avoid the meetings' words, and word se
 ## Running the ask eval
 
 ```bash
-npm run eval:ask                                   # free: retrieval, then the answer part's estimated cost (~5 minutes)
+npm run eval:ask                                   # free: retrieval, then the answer part's estimated cost (~3 minutes)
 OPENROUTER_API_KEY=… npm run eval:ask -- --yes     # also the answer part, through OpenRouter (costs money)
 EVAL_MODEL=z-ai/glm-5.3-flash EVAL_RUNS=3 npm run eval:ask -- --yes   # another model, more runs
 EVAL_ASK_UPSTREAM=http://127.0.0.1:11434/v1 npm run eval:ask -- --yes  # the answer part against a local server (not written)
@@ -202,7 +202,7 @@ It measures Questions about recent Meetings (ticket 28) end to end through the M
 
 **Retrieval part (free).** The engine's requests go through a local relay to a stand-in on this Mac that records each request and answers "no claims"; no model is called. From each request the eval reads the Segment IDs sent (the `#<id> [` lines of the excerpts message) and scores:
 
-- **Found**: the share of Questions whose request held a Segment overlapping one of their answering turns. If it isn't sent, no model can answer it.
+- **Found**: the share of Questions whose request held a Segment overlapping one of their answering turns (a hit rate: one answering Segment is enough, not all of them). If none is sent, no model can answer it.
 - **Segments sent** and **prompt tokens** (estimated at 3 characters a token) per Question: what an Answer costs and how much Meeting text leaves the Mac.
 - **Off-topic Questions that sent nothing**: nothing reached the similarity floor or matched a word, so the Answer was "not found" without calling the provider.
 

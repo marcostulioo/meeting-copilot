@@ -30,7 +30,10 @@ const QUESTION_STOPWORDS = new Set(
     'voce voces lhe me meu minha seu sua nosso nossa foi foram era ser sera vai vao vamos ir fica ' +
     'ficou ficar tem ter teve tinha deve devem pode podem precisa disse falou falamos sabe saber ' +
     'reuniao reunioes the of to and or for in on at is are was were what who when where which ' +
-    'how why did does do about from with meeting meetings'
+    'how why did does do about from with by into over after before has have had be been will ' +
+    'would can could should we us our you your they them their he she his her it its this that ' +
+    'these those there any some all not no yes so than then also just get got say said ' +
+    'meeting meetings'
   ).split(' ')
 )
 
@@ -40,7 +43,8 @@ const fold = (word: string): string => word.normalize('NFD').replace(/\p{M}/gu, 
  * Turns a Question into an FTS5 query that finds Segments sharing any of its content words: a
  * Question's words are never all in one Segment, so they are joined with OR (bm25 ranks Segments
  * with more of them, and rarer ones, first). Stopwords and one-letter words are dropped; a
- * two-letter word ("CI", "RH") must match whole, as a prefix it would match half the language.
+ * word of two or three letters ("CI", "RH", "API") must match whole, as a prefix it would match
+ * half the language ("ent" → "entrega").
  * Null when no content word is left.
  */
 export function questionMatchQuery(question: string): string | null {
@@ -49,7 +53,7 @@ export function questionMatchQuery(question: string): string | null {
   )
   const unique = [...new Set(words.map((word) => word.toLowerCase()))]
   return unique.length > 0
-    ? unique.map((word) => (word.length > 2 ? `"${word}"*` : `"${word}"`)).join(' OR ')
+    ? unique.map((word) => (word.length > 3 ? `"${word}"*` : `"${word}"`)).join(' OR ')
     : null
 }
 

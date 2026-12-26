@@ -349,6 +349,18 @@ describe('asking a Question about recent Meetings', () => {
     expect(await t.embeddingRequests()).toEqual([])
   })
 
+  test('matches a short word of the Question whole and skips English function words', async () => {
+    t = await startAsking([budgetMeeting], { withoutEmbedding: true })
+    await importReady(t)
+    answerQuestionsWith(t, () => claims())
+
+    // "ENT" as a prefix would match "entrega"; "will", "we" and "this" are no content.
+    const answer = await t.engine.askMeetings('Will we see this ENT doctor?')
+
+    expect(answer).toEqual({ kind: 'not-found', reason: 'nothing-relevant', windowDays: 30 })
+    expect(questionsSent(t)).toEqual([])
+  })
+
   test('answers through Ollama on this Mac, without OpenRouter’s routing or a key', async () => {
     t = await startAsking([budgetMeeting], { environmentApiKey: '' })
     const meeting = await importIndexed(t)
