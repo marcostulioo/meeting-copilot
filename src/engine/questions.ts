@@ -1,7 +1,9 @@
 // Questions about recent Meetings (ticket 28): what is sent to the Summary provider (the retrieved
 // Segments, grouped by Meeting, and the Question), the JSON Schema of its answer, and how that
 // answer is checked so every claim left stands on Segments that were sent. Pure functions, no I/O.
-import { OPENROUTER_PRIVACY, timestamp } from './summary-provider'
+import { localDateTime } from './markdown-export'
+import { OPENROUTER_PRIVACY, segmentLine } from './summary-provider'
+import { isObject, parseModelJson } from './summary-schema'
 import type { AnswerClaim, Citation, Segment } from './types'
 
 /** Longer Questions are refused: a Question is a sentence or two, not a document. */
@@ -57,28 +59,12 @@ export const answerJsonSchema = {
   additionalProperties: false
 } as const
 
-/** 2026-12-20, the Meeting's date on this Mac. */
-function localDate(iso: string): string {
-  const at = new Date(iso)
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
-}
-
 const excerptsForPrompt = (excerpts: Excerpt[]): string =>
   excerpts
     .map(({ meeting, passages }) =>
       [
-        `Meeting "${meeting.title ?? UNTITLED}", ${localDate(meeting.createdAt)}:`,
-        passages
-          .map((passage) =>
-            passage
-              .map(
-                (s) =>
-                  `#${s.id} [${timestamp(s.startMs)}] ${s.speaker ?? 'Unknown speaker'}: ${s.text}`
-              )
-              .join('\n')
-          )
-          .join('\n…\n')
+        `Meeting "${meeting.title ?? UNTITLED}", ${localDateTime(meeting.createdAt).date}:`,
+        passages.map((passage) => passage.map(segmentLine).join('\n')).join('\n…\n')
       ].join('\n')
     )
     .join('\n\n')
@@ -128,9 +114,6 @@ export function citableSegments(excerpts: Excerpt[]): Map<number, Citation> {
   return citable
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * The claims of the model's answer that stand on Segments it was given, each with its Citations,
  * in its order. Citations of Segments not in `citable` are dropped, and so is a claim left with
@@ -141,12 +124,7 @@ export function parseAnswer(
   content: string,
   citable: ReadonlyMap<number, Citation>
 ): AnswerClaim[] {
-  let json: unknown
-  try {
-    json = JSON.parse(content)
-  } catch {
-    throw new Error(`The summary provider returned invalid JSON: ${content.slice(0, 200)}`)
-  }
+  const json = parseModelJson(content)
   if (!isObject(json) || !Array.isArray(json.claims)) {
     throw new Error('The Answer does not match the expected shape: claims must be a list')
   }

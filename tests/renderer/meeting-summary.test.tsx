@@ -237,14 +237,14 @@ describe('when the Summary failed', () => {
       title: null,
       finalTranscript: transcript,
       summary: null,
-      summaryFailureReason: 'Could not reach the summary provider: ENOTFOUND openrouter.ai'
+      summaryFailureReason: 'Could not reach the provider: ENOTFOUND openrouter.ai'
     })
 
   test('says why, keeps the Final Transcript and offers to generate it again', async () => {
     await open(failed())
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Summary failed: Could not reach the summary provider: ENOTFOUND openrouter.ai'
+      'Summary failed: Could not reach the provider: ENOTFOUND openrouter.ai'
     )
     expect(screen.getByRole('button', { name: 'Generate Summary' })).toBeInTheDocument()
     expect(screen.getByText('Bom dia, vamos falar do lançamento.')).toBeInTheDocument()

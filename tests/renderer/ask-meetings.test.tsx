@@ -189,7 +189,7 @@ describe('asking about recent Meetings', () => {
     planning()
     api.answerWith(async () => {
       throw new Error(
-        "Error invoking remote method 'meetings:ask': Error: The summary provider answered HTTP 402: Insufficient credits"
+        "Error invoking remote method 'meetings:ask': Error: The provider answered HTTP 402: Insufficient credits"
       )
     })
     render(<HistoryWindow />)
@@ -198,7 +198,7 @@ describe('asking about recent Meetings', () => {
     await ask('Quem vai corrigir o login?')
 
     expect(await within(answers()).findByRole('alert')).toHaveTextContent(
-      'Could not answer: The summary provider answered HTTP 402: Insufficient credits'
+      'Could not answer: The provider answered HTTP 402: Insufficient credits'
     )
     await userEvent.click(within(answers()).getByRole('button', { name: 'Open Settings' }))
     expect(api.openSettingsCount).toBe(1)

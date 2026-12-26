@@ -84,10 +84,11 @@ export const timestamp = (ms: number): string => {
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
 }
 
-const transcriptForPrompt = (segments: Segment[]): string =>
-  segments
-    .map((s) => `#${s.id} [${timestamp(s.startMs)}] ${s.speaker ?? 'Unknown speaker'}: ${s.text}`)
-    .join('\n')
+/** A Segment as prompts write it: "#<id> [<start time>] <Speaker>: <text>". */
+export const segmentLine = (s: Segment): string =>
+  `#${s.id} [${timestamp(s.startMs)}] ${s.speaker ?? 'Unknown speaker'}: ${s.text}`
+
+const transcriptForPrompt = (segments: Segment[]): string => segments.map(segmentLine).join('\n')
 
 interface ChatCompletion {
   model?: string
@@ -177,7 +178,7 @@ export async function requestChatCompletion(
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
   if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
     throw new Error(
-      `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
+      `Meeting text goes only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
     )
   }
   if (providerNameOf(config) === 'openrouter' && !apiKey) {
@@ -202,12 +203,12 @@ export async function requestChatCompletion(
     if (signal.aborted) throw error
     if (timeout.aborted) {
       throw new Error(
-        `The summary provider did not answer within ${Number((timeoutMs / 1000).toFixed(1))} s`
+        `The provider did not answer within ${Number((timeoutMs / 1000).toFixed(1))} s`
       )
     }
     const cause =
       error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error)
-    throw new Error(`Could not reach the summary provider: ${cause}`)
+    throw new Error(`Could not reach the provider: ${cause}`)
   }
 
   let completion: ChatCompletion | undefined
@@ -218,11 +219,11 @@ export async function requestChatCompletion(
   }
   if (!response.ok) {
     const detail = completion?.error?.message ?? text.slice(0, 200)
-    throw new Error(`The summary provider answered HTTP ${response.status}: ${detail}`)
+    throw new Error(`The provider answered HTTP ${response.status}: ${detail}`)
   }
   const content = completion?.choices?.[0]?.message?.content
   if (typeof content !== 'string') {
-    throw new Error(`The summary provider returned no message: ${text.slice(0, 200)}`)
+    throw new Error(`The provider returned no message: ${text.slice(0, 200)}`)
   }
   return { content, model: completion?.model || model }
 }

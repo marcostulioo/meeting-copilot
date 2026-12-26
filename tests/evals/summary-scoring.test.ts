@@ -138,11 +138,11 @@ describe('scoreSummary', () => {
   it('scores a failed Summary as finding nothing, and says why it failed', () => {
     const score = scoreSummary(truth, segments, {
       ok: false,
-      reason: 'The summary provider returned invalid JSON: {"title"'
+      reason: 'The provider returned invalid JSON: {"title"'
     })
     expect(score.failure).toEqual({
       kind: 'schema',
-      reason: 'The summary provider returned invalid JSON: {"title"'
+      reason: 'The provider returned invalid JSON: {"title"'
     })
     expect(score.decisions).toEqual({ expected: 1, generated: 0, matched: 0 })
     expect(score.actionItems).toEqual({ expected: 2, generated: 0, matched: 0 })
@@ -151,12 +151,12 @@ describe('scoreSummary', () => {
 
 describe('classifyFailure', () => {
   it.each([
-    ['The summary provider returned invalid JSON: nope', 'schema'],
+    ['The provider returned invalid JSON: nope', 'schema'],
     ['The Summary does not match the expected shape: decisions must be a list', 'schema'],
     ['The Summary cites Segments that are not in this Meeting: 99', 'schema'],
-    ['The summary provider answered HTTP 404: No endpoints found', 'provider'],
-    ['The summary provider did not answer within 120 s', 'provider'],
-    ['The summary provider returned no message: {}', 'provider']
+    ['The provider answered HTTP 404: No endpoints found', 'provider'],
+    ['The provider did not answer within 120 s', 'provider'],
+    ['The provider returned no message: {}', 'provider']
   ])('%s → %s', (reason, kind) => {
     expect(classifyFailure(reason)).toBe(kind)
   })

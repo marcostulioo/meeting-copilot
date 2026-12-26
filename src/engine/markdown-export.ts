@@ -50,7 +50,7 @@ export function formatTimestamp(ms: number): string {
 }
 
 /** The Meeting's local date and time on this Mac, e.g. "2026-12-20" and "15:30". */
-function localDateTime(iso: string): { date: string; time: string } {
+export function localDateTime(iso: string): { date: string; time: string } {
   const at = new Date(iso)
   return {
     date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,

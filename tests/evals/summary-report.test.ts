@@ -72,7 +72,7 @@ describe('summarizeModel', () => {
 
   it('counts failed Summaries by kind and keeps their expected items as missed', () => {
     const failed = score({
-      failure: { kind: 'schema', reason: 'The summary provider returned invalid JSON: x' },
+      failure: { kind: 'schema', reason: 'The provider returned invalid JSON: x' },
       decisions: { expected: 2, generated: 0, matched: 0 },
       actionItems: { expected: 2, generated: 0, matched: 0 },
       openQuestions: { expected: 1, generated: 0, matched: 0 },

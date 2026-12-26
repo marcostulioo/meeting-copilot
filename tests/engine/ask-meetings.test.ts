@@ -411,12 +411,12 @@ describe('when a Question cannot be answered', () => {
       body: { error: { message: 'Insufficient credits' } }
     }))
     await expect(t.engine.askMeetings('quanto dinheiro vamos gastar?')).rejects.toThrow(
-      'The summary provider answered HTTP 402: Insufficient credits'
+      'The provider answered HTTP 402: Insufficient credits'
     )
 
     answerQuestionsWith(t, () => ({ body: chatCompletion('not json') }))
     await expect(t.engine.askMeetings('quanto dinheiro vamos gastar?')).rejects.toThrow(
-      'The summary provider returned invalid JSON: not json'
+      'The provider returned invalid JSON: not json'
     )
 
     answerQuestionsWith(t, () => ({ body: chatCompletion('{"answer": "orçamento"}') }))

@@ -286,7 +286,7 @@ describe('when the Summary cannot be generated', () => {
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(meeting.summaryFailureReason).toBe(
-      'The summary provider answered HTTP 402: Insufficient credits'
+      'The provider answered HTTP 402: Insufficient credits'
     )
   })
 
@@ -296,7 +296,7 @@ describe('when the Summary cannot be generated', () => {
 
     const meeting = await importExpectingSummaryFailure(t)
 
-    expect(meeting.summaryFailureReason).toBe('The summary provider answered HTTP 502: Bad gateway')
+    expect(meeting.summaryFailureReason).toBe('The provider answered HTTP 502: Bad gateway')
   })
 
   test('the reason says when the answer carries no message', async () => {
@@ -305,9 +305,7 @@ describe('when the Summary cannot be generated', () => {
 
     const meeting = await importExpectingSummaryFailure(t)
 
-    expect(meeting.summaryFailureReason).toBe(
-      'The summary provider returned no message: {"choices":[]}'
-    )
+    expect(meeting.summaryFailureReason).toBe('The provider returned no message: {"choices":[]}')
   })
 
   test('the reason says when the model answers something that is not JSON', async () => {
@@ -317,7 +315,7 @@ describe('when the Summary cannot be generated', () => {
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(meeting.summaryFailureReason).toBe(
-      'The summary provider returned invalid JSON: Here is your summary: decisions…'
+      'The provider returned invalid JSON: Here is your summary: decisions…'
     )
   })
 
@@ -387,7 +385,7 @@ describe('when the Summary cannot be generated', () => {
 
     const meeting = await importExpectingSummaryFailure(t)
 
-    expect(meeting.summaryFailureReason).toBe('The summary provider did not answer within 0.2 s')
+    expect(meeting.summaryFailureReason).toBe('The provider did not answer within 0.2 s')
   })
 
   test('the reason says the provider could not be reached', async () => {
@@ -398,9 +396,7 @@ describe('when the Summary cannot be generated', () => {
 
     const meeting = await importExpectingSummaryFailure(t)
 
-    expect(meeting.summaryFailureReason).toMatch(
-      /^Could not reach the summary provider: .*ECONNREFUSED/
-    )
+    expect(meeting.summaryFailureReason).toMatch(/^Could not reach the provider: .*ECONNREFUSED/)
   })
 
   test('transcript text is never sent to a remote server that is not OpenRouter', async () => {
@@ -412,7 +408,7 @@ describe('when the Summary cannot be generated', () => {
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(meeting.summaryFailureReason).toBe(
-      'Summaries go only to OpenRouter or to a server on this Mac; llm.example.com is neither'
+      'Meeting text goes only to OpenRouter or to a server on this Mac; llm.example.com is neither'
     )
   })
 
@@ -471,9 +467,7 @@ describe('generating the Summary again', () => {
 
     expect(again.summary).toEqual(meeting.summary)
     expect(again.title).toBe(meeting.title)
-    expect(again.summaryFailureReason).toBe(
-      'The summary provider answered HTTP 503: Service unavailable'
-    )
+    expect(again.summaryFailureReason).toBe('The provider answered HTTP 503: Service unavailable')
   })
 
   test('is refused for an unknown Meeting', async () => {
@@ -611,7 +605,7 @@ describe('persistence', () => {
       expect(t.engine.getMeeting(failed.id)).toMatchObject({
         title: 'Sem resumo',
         summary: null,
-        summaryFailureReason: 'The summary provider answered HTTP 500: boom'
+        summaryFailureReason: 'The provider answered HTTP 500: boom'
       })
     } finally {
       await rm(dataDir, { recursive: true, force: true })

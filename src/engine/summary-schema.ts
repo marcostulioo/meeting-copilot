@@ -62,21 +62,24 @@ export const summaryJsonSchema = {
   additionalProperties: false
 } as const
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The JSON of a model's message (a Summary or an Answer); throws saying so when it is not JSON. */
+export function parseModelJson(content: string): unknown {
+  try {
+    return JSON.parse(content)
+  } catch {
+    throw new Error(`The provider returned invalid JSON: ${content.slice(0, 200)}`)
+  }
+}
 
 /**
  * Parses and validates the model's message content. Throws an Error saying what is wrong when it is
  * not JSON, does not match the schema, or cites Segments that are not in `segmentIds`.
  */
 export function parseSummary(content: string, segmentIds: ReadonlySet<number>): GeneratedSummary {
-  let json: unknown
-  try {
-    json = JSON.parse(content)
-  } catch {
-    throw new Error(`The summary provider returned invalid JSON: ${content.slice(0, 200)}`)
-  }
-
+  const json = parseModelJson(content)
   const shapeError = (path: string, expected: string): Error =>
     new Error(`The Summary does not match the expected shape: ${path} must be ${expected}`)
 
