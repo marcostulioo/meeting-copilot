@@ -22,6 +22,14 @@ _Avoid_: track, stream (as a synonym)
 A warning raised while recording when a Channel delivers only silence (all-zero samples) or no audio at all for a few seconds, usually because a capture permission is missing.
 _Avoid_: mute alert, no-audio error
 
+**Call**:
+A conversation in another app on this Mac (Zoom, Teams, Meet in a browser…), noticed while a Call app uses the microphone and over once it has used neither the microphone nor the speakers for a while. A Meeting may record a Call; the app offers to, and can stop the Meeting when the Call ends.
+_Avoid_: meeting (as a synonym), session
+
+**Call app**:
+An app whose use of the microphone counts as a Call, listed by macOS bundle id in Settings; browsers count only after a while on the microphone.
+_Avoid_: meeting app, conferencing tool
+
 **Interrupted Meeting**:
 A Meeting that Meeting Copilot quit in the middle of (a crash, a shutdown) while it was being recorded or transcribed; at the next launch the User finishes it from the audio saved so far or discards it.
 _Avoid_: crashed meeting, orphan, lost recording

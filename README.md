@@ -18,7 +18,8 @@ Notes taken by hand during meetings are incomplete, and the usual fixes have a p
 
 ## Highlights
 
-- **No bot in the room.** Electron's own loopback capture (Core Audio Tap) records the system audio of any call app. There is no native helper and no Screen Recording permission.
+- **No bot in the room.** Electron's own loopback capture (Core Audio Tap) records the system audio of any call app. Capture needs no native helper and no Screen Recording permission.
+- **Offers to record when a call starts** (opt-in). A 117 KB Swift helper listens to Core Audio for apps using the microphone and the speakers, without polling and without any permission. When Zoom, Teams, Slack, FaceTime, Webex, Discord or a browser on Meet opens the microphone, a notification offers to record; it never records on its own. When the call ends, the Meeting can stop by itself. The helper uses ~3.6 MB and 0% CPU while it waits.
 - **Audio never leaves the Mac** ([ADR 0001](docs/adr/0001-audio-never-leaves-the-machine.md)). whisper.cpp runs with Metal in a sidecar process that only exists while there is work to do ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)).
 - **Summaries with evidence.** Every Decision, Action Item (owner and due date included) and Open Question cites the transcript Segments it came from. The engine rejects a Summary that cites anything else.
 - **Two transcripts.** A Provisional Transcript appears a couple of seconds behind the conversation in a floating window, labeled **Me** and **Others** by Channel. After the call, a Final Transcript is produced in a second full pass over each Channel. On speakers instead of headphones, the call's echo picked up by the microphone is dropped from **Me**.
@@ -95,7 +96,7 @@ Ana é a PM do app mobile.
 
 ![Searching "deploy": hits in three Meetings, and the opened one scrolled to its highlighted Segment](docs/images/search.png)
 
-**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, the global shortcut, auto-export and the context token budget. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
+**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, echo removal, **call detection** (offer to record when a call app opens the microphone, stop when the call ends, and which apps count), the global shortcut, auto-export and the context token budget. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
 
 <p align="center"><img src="docs/images/settings-window.png" width="420" alt="Settings window"></p>
 
@@ -156,18 +157,19 @@ Measured from the end of a speech chunk until its text reaches the window, with 
 
 Budget: **under ~150 MB idle**, **under ~2.5 GB for everything during a Meeting**, sidecars included. RSS is published in the full tables, but it counts the shared Electron framework once per process (~185 MB of RSS for 45 MB of real footprint), so the budget is set in phys_footprint.
 
-| Phase                                                                 | Whole app, steady / peak |
-| --------------------------------------------------------------------- | -----------------------: |
-| Idle, menu bar only                                                   |           **45 / 45 MB** |
-| History window open → closed                                          | 99 / 191 MB → 71 / 71 MB |
-| Recording (capture + Provisional Transcript windows, whisper-server)¹ |            853 / 1066 MB |
-| Processing (Final Transcript, Speaker separation)²                    |            909 / 1065 MB |
-| Idle again, sidecars gone                                             |               72 / 72 MB |
-| MCP server while an assistant is connected (its own process)³         |               28 / 31 MB |
+| Phase                                                                 |  Whole app, steady / peak |
+| --------------------------------------------------------------------- | ------------------------: |
+| Idle, menu bar only                                                   |            **46 / 46 MB** |
+| History window open → closed                                          | 104 / 194 MB → 74 / 74 MB |
+| Call detection on (its helper waiting for calls)³                     |                78 / 78 MB |
+| Recording (capture + Provisional Transcript windows, whisper-server)¹ |             853 / 1066 MB |
+| Processing (Final Transcript, Speaker separation)²                    |             899 / 1069 MB |
+| Idle again, sidecars gone                                             |                76 / 76 MB |
+| MCP server while an assistant is connected (its own process)⁴         |               28 / 31 MB |
 
-Budget met in every phase measured: idle stays at 45–76 MB and the worst moment is ~1.1 GB. About three quarters of a Meeting's memory is whisper-server (670–820 MB), which exits 3 minutes after its last job. The Speaker separation process (~210 MB) exits as soon as it answers.
+Budget met in every phase measured: idle stays at 46–78 MB and the worst moment is ~1.1 GB. About three quarters of a Meeting's memory is whisper-server (670–820 MB), which exits 3 minutes after its last job. The Speaker separation process (~210 MB) exits as soon as it answers.
 
-¹ **Pending:** the live run's capture was blocked by an unanswered macOS permission prompt, so it recorded silence. A recording with real audio should land around 1.2 GB and still needs measuring. ² Measured on an import of the same clip, which goes through the same Final Transcript and separation. ³ Started by the assistant, outside the app; the app stayed at the same footprint and nothing was left behind after disconnecting. [Import run](benchmarks/results/memory-import.md) · [live run](benchmarks/results/memory-live.md) · [seeded run with the MCP server](benchmarks/results/memory-seeded.md) · [method](docs/architecture.md#memory-benchmark-method).
+¹ **Pending:** the live run's capture was blocked by an unanswered macOS permission prompt, so it recorded silence. A recording with real audio should land around 1.2 GB and still needs measuring. ² Measured on an import of the same clip, which goes through the same Final Transcript and separation. ³ The call-watcher helper itself is **4 MB** (10 MB budget) and used **0.00 s of CPU** over 30 s idle; it runs only while call detection is on and exits when it is turned off. ⁴ Started by the assistant, outside the app; the app stayed at the same footprint and nothing was left behind after disconnecting. [Import run](benchmarks/results/memory-import.md) · [live run](benchmarks/results/memory-live.md) · [seeded run with the MCP server](benchmarks/results/memory-seeded.md) · [method](docs/architecture.md#memory-benchmark-method).
 
 ### Summaries
 
@@ -183,6 +185,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Electron + TypeScript**, electron-vite, React                        | One language for capture, UI and the AI pipeline. Electron's loopback capture records system audio without a Swift helper ([ADR 0002](docs/adr/0002-electron-with-on-demand-whisper-sidecar.md)).                                                                                                                                                          |
 | **electron-builder**                                                   | `npm run package` builds the `.app` and `.dmg` from electron-vite's output with one config file: Info.plist keys, ad-hoc signing, the native addon kept out of `app.asar`, unused locales dropped. Electron Forge would also work, but it wants to own the build that electron-vite already does.                                                          |
+| **Swift + Core Audio process objects** (`call-watcher`)                | Call detection needs to know which app uses the microphone, which only Core Audio tells, without polling or a permission. A 117 KB `swiftc -O` helper speaks JSON lines to the main process and runs only while its Setting is on.                                                                                                                         |
 | **Electron `Tray`, `globalShortcut`, `utilityProcess`, `safeStorage`** | The menu bar app, the ⌥⌘R shortcut, an isolated process for native ML code, and an API key encrypted with a Keychain-held key, all built in.                                                                                                                                                                                                               |
 | **AudioWorklet + `MessagePort`**                                       | Downmixes and resamples each Channel to 16 kHz mono Int16 on the audio thread, then sends 100 ms frames straight to the main process. No DSP library.                                                                                                                                                                                                      |
 | **whisper.cpp (`whisper-server`)**, large-v3-turbo q5_0 + Silero VAD   | Local transcription with Metal, in a sidecar started on demand, so the ~0.8 GB model isn't held in memory all day. The model was picked by measuring WER, speed and memory.                                                                                                                                                                                |
@@ -214,6 +217,7 @@ flowchart TB
     subgraph Workers["Child processes, started on demand"]
       Whisper["whisper-server<br/>whisper.cpp + Metal<br/>stops after 3 min idle"]
       Diar["Speaker separation<br/>utilityProcess + sherpa-onnx<br/>killed after each job"]
+      Calls["call-watcher (Swift)<br/>who uses mic / speakers<br/>only while its Setting is on"]
     end
     Ollama["Ollama<br/>optional, offline"]
   end
@@ -221,6 +225,7 @@ flowchart TB
 
   Capture -- "100 ms frames" --> Recorder
   Tray -- "start / stop" --> Recorder
+  Calls -- "JSON lines" --> Recorder
   Windows <-->|"preload API"| IPC
   Recorder -- "appendAudio" --> Engine
   IPC -- "commands, events" --> Engine
@@ -340,6 +345,7 @@ To work on the code: run it from source.
 - macOS 14.2 or newer on Apple Silicon
 - Node.js 24+ and npm
 - whisper.cpp: `brew install whisper.cpp` (provides `whisper-server`)
+- Optional, for call detection: `swiftc`, from Xcode or the Command Line Tools (`xcode-select --install`). `npm run build`, `npm run dev` and `npm run package` compile the helper with it; without it they build the app without the helper, and Settings › Calls says call detection is unavailable
 - About 650 MB of free disk space for the models (1.1 GB with the optional test model)
 - For Summaries: an [OpenRouter API key](https://openrouter.ai/settings/keys) entered in **Settings…**, or a local [Ollama](https://ollama.com). Without either, Meetings still get their Final Transcript.
 
@@ -374,6 +380,7 @@ npm start              # run the built app
 npm run typecheck      # main/engine and renderer
 npm run check:capture  # scripted manual check of the live capture (see the testing strategy)
 npm run --silent mcp   # the MCP server from out/ on stdin/stdout (after npm run build)
+npm run check:calls    # manual check of call detection with your call apps (see Tests)
 ```
 
 ### Environment variables
@@ -421,6 +428,11 @@ Seven Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **
 
 The thin Electron wiring (`src/main`, `src/preload`, `src/shared`) and entry files are excluded on purpose. The live capture depends on macOS permissions and hardware, so it can't run in a test. It has a scripted manual check instead (`npm run check:capture`).
 
+Call detection is tested without Swift or real call apps: the decisions (offer, browsers, mute, stop) run against a real recorder with a fake helper that the test feeds "who uses the mic and the speakers", and the process lifecycle (flags, JSON lines, stdin close, kill, crash, missing build) against a fake helper process that speaks the same JSON lines. What only real apps can show has a manual check, about 10 minutes:
+
+1. **Which apps it sees:** `npm run check:calls` runs the helper alone and walks you through joining, muting, unmuting and leaving a call in each app you have (Zoom, Meet in Chrome and Safari, Teams, Slack, FaceTime), plus Voice Memos and dictation as apps that aren't calls; `s` skips one. It prints when each app used the microphone and the speakers next to your marks. An app missing from the timeline under its call isn't seen; one listed as "not a call app" needs its bundle id added in **Settings › Calls**.
+2. **The app itself:** `npm run start:mac`, turn on both options in **Settings › Calls**, join a Zoom test call (https://zoom.us/test): a notification offers to record. Click it: the Meeting starts. Mute for a minute (it keeps recording), then leave: about 30 s later the Meeting stops and a notification says so. Leaving a call before answering takes the offer away.
+
 **CI** ([`ci.yml`](.github/workflows/ci.yml)) runs `npm run typecheck` and `npm run test:coverage` on every push to `main` and every pull request, on an Apple Silicon runner (`macos-26`), with whisper.cpp from Homebrew and the cached test models. The full strategy, test by test, is in [architecture in depth](docs/architecture.md#testing-strategy).
 
 ## Evals and benchmark
@@ -456,7 +468,7 @@ The main trade-offs are below. Each of the others, from the SQLite driver to how
 - **Echo removed by comparing text, not the signal.** A real echo canceller would run on every frame and could eat the User's voice when both talk. Both Channels are transcribed anyway, so a "Me" Segment is dropped when the "Others" at the same time say the same words in order. The threshold (85%, 3 words or more) sits above the User's most call-like Segment on the eval (0.80), so no real "Me" was dropped. The trade-off: it removes whole Segments, never the echo inside one.
 - **Markdown written for an assistant first.** The main use of an export is pasting it into an assistant as context, so there is one format for the file, auto-export, the clipboard and the MCP server, rendered by a pure engine module. The Summary comes first, evidence is cited with the timestamps the transcript itself shows, and the transcript is compacted into Speaker turns to save tokens. User Notes are included but labeled, so an assistant never puts them in a Speaker's mouth. The token count is a rough estimate (a third of a token per ASCII character, one per other character, so about three characters a token where English averages four) rather than a shipped tokenizer. Tokenizers differ between assistants and would add weight to the app, and an estimate that errs high is enough to stay under a budget with headroom.
 - **Deterministic evals.** Summary items are matched to the ground truth by a calibrated lexical rule instead of an LLM judge. Synonyms are missed, so scores are lower bounds, but the same Summary always gets the same score. The synthetic audio is committed because macOS voices change between releases.
-
+- **Call detection offers, it never records on its own** (ticket 31, prototype verdict in ticket 30). macOS 14.4+ lists every process using audio (Core Audio process objects), with no permission. A small Swift helper listens to them (on macOS 26.6 only the per-process device list notifies, so it listens to that and reads the input and output flags again) and prints JSON lines. It runs only while its Setting is on, or during a Meeting when only "stop" is on, and exits when its stdin closes, so it can't outlive the app. "The mic is in use" is not "a call", so only the listed call apps count. A browser counts after 20 s on the microphone, since voice search and dictation use it too, and a false offer costs one dismissed notification. Stopping is the risky side: a Meeting stops only once every call app it recorded has left both the microphone and the speakers for 30 s (or the microphone for 10 minutes), so a muted call that releases the microphone keeps recording, and a Meeting without a call in it is never stopped.
 - **A packaged app with a stable identity, not a signed one.** macOS ties privacy grants to the code identity. Every dev copy of Electron.app counted as another app, and an ad-hoc signature changes with every build. A self-signed certificate made by a script gives every build the same designated requirement (bundle id plus certificate), so the grants survive updates. electron-builder only signs with trusted identities, so an `afterSign` hook re-signs with `codesign`, which accepts the self-signed one. A Developer ID would also give Gatekeeper approval and notarization, which a single-Mac app doesn't need.
 
 What building it taught:
@@ -474,7 +486,7 @@ What building it taught:
   - ✅ **Context export:** Markdown made to paste into an assistant, single or several Meetings within a token budget.
   - ✅ **Read-only MCP server:** assistant apps such as Claude Desktop read Meetings directly, from a process the assistant starts, outside the app; search and Action Items can keep one Folder (or none).
   - ✅ **Folders:** group Meetings, filter the history by Folder, search within one, copy a whole Folder as context; the export names the Folder.
-  - 🚧 **Call detection:** an event-driven Core Audio helper (~4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. The [prototype](https://github.com/marcostulioo/meeting-copilot/tree/prototype/call-detection) is done.
+  - ✅ **Call detection:** an event-driven Core Audio helper (4 MB, 0% CPU idle) notices when a call app takes the microphone, offers to record (never starts on its own) and stops when the call ends. Still to do: the manual check with Zoom, Teams, Slack, FaceTime and Meet in Safari (`npm run check:calls`).
   - ⏳ **Search by meaning, then questions with Citations** over recent Meetings: local embeddings that expire after 7–30 days, in an on-demand process.
 - **Later:** a Developer ID signed, notarized build; checking echo removal on a real speaker and microphone (a signal-level check could catch echo Whisper mishears too much to match by text); re-transcribing imported files (the app keeps no copy of them today).
 - **v2:** link what was said in a Meeting to the code repository it was about.
