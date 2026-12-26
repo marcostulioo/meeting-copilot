@@ -265,6 +265,9 @@ const percent = (value: number): string => `${Math.round(value * 100)}%`
 export function renderAskMarkdown(report: AskReport): string {
   const { retrieval, answers } = report
   const missed = report.retrievalPerQuestion.filter((o) => !o.offTopic && !o.found).map((o) => o.id)
+  const leaked = report.retrievalPerQuestion
+    .filter((o) => o.offTopic && o.segmentsSent > 0)
+    .map((o) => `${o.id} (${o.segmentsSent})`)
   return [
     '# Ask eval',
     '',
@@ -279,7 +282,7 @@ export function renderAskMarkdown(report: AskReport): string {
     '',
     '## Retrieval (free)',
     '',
-    'What each Question would send to the Summary provider, read from the request the engine ' +
+    'What each Question would send to the provider, read from the request the engine ' +
       'builds; no model is called. A Question counts as found when one of the Segments sent ' +
       'overlaps a turn that answers it.',
     '',
@@ -288,6 +291,9 @@ export function renderAskMarkdown(report: AskReport): string {
     `| ${percent(retrieval.recall)} | ${retrieval.meanSegmentsSent.toFixed(1)} | ~${Math.round(retrieval.meanPromptTokens).toLocaleString('en-US')} | ${retrieval.offTopicSentNothing} of ${retrieval.offTopicQuestions} |`,
     '',
     missed.length > 0 ? `Missed: ${missed.join(', ')}.` : 'Every Question was found.',
+    leaked.length > 0
+      ? `Off-topic Questions that still sent Segments: ${leaked.join(', ')}.`
+      : 'No off-topic Question sent a Segment.',
     '',
     '## Answers (paid)',
     '',

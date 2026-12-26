@@ -329,7 +329,9 @@ describe('renderAskMarkdown', () => {
     },
     retrievalPerQuestion: [
       { id: 'a01', offTopic: false, found: false, segmentsSent: 12, promptTokens: 900 },
-      { id: 'off1', offTopic: true, found: false, segmentsSent: 0, promptTokens: 0 }
+      { id: 'off1', offTopic: true, found: false, segmentsSent: 0, promptTokens: 0 },
+      { id: 'off2', offTopic: true, found: false, segmentsSent: 3, promptTokens: 420 },
+      { id: 'off3', offTopic: true, found: false, segmentsSent: 1, promptTokens: 300 }
     ],
     answers: null
   }
@@ -339,6 +341,7 @@ describe('renderAskMarkdown', () => {
     expect(markdown).toContain('# Ask eval')
     expect(markdown).toContain('| 95% | 18.4 | ~1,234 | 2 of 6 |')
     expect(markdown).toContain('Missed: a01.')
+    expect(markdown).toContain('Off-topic Questions that still sent Segments: off2 (3), off3 (1).')
     expect(markdown).toContain('npm run eval:ask -- --yes')
   })
 
@@ -367,5 +370,6 @@ describe('renderAskMarkdown', () => {
       '| deepseek/deepseek-v4.1-flash | 81% | 90% | 5% | 100% | 0 | 2.3 s | $0.0123 |'
     )
     expect(markdown).toContain('Every Question was found.')
+    expect(markdown).toContain('No off-topic Question sent a Segment.')
   })
 })
