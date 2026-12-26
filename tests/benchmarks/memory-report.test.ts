@@ -131,6 +131,12 @@ describe('checkBudget', () => {
     })
   })
 
+  it('budgets the call detection helper under 10 MB', () => {
+    expect(MEMORY_BUDGET).toContainEqual(
+      expect.objectContaining({ roles: ['call-watcher'], limitBytes: 10 * MB })
+    )
+  })
+
   it('fails a rule over its limit, or with none of its phases measured', () => {
     const [over, missing] = checkBudget(summaries, [
       { name: 'tight', phases: ['idle'], measure: 'steady', limitBytes: 50 * MB },

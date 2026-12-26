@@ -42,6 +42,10 @@ describe('processRole', () => {
       'mcp-server'
     ],
     ['node out/main/mcp-server.js', 'mcp-server'],
+    [
+      '/stage/out/bin/call-watcher --exclude-pid 501 --exclude-bundle io.github.marcostulioo.meetingcopilot',
+      'call-watcher'
+    ],
     ['/x/chrome_crashpad_handler --monitor-self', 'other']
   ])('%s is %s', (args, role) => {
     expect(processRole(args)).toBe(role)

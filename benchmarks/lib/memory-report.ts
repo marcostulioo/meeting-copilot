@@ -130,6 +130,7 @@ export type BenchmarkPhase =
   | 'idle-after-meeting'
   | 'mcp-connected'
   | 'mcp-disconnected'
+  | 'call-detection'
 
 /**
  * A budget line: the footprint over some phases must stay under a limit; the app's total, or
@@ -155,7 +156,7 @@ export interface BudgetCheck extends BudgetRule {
 export const MEMORY_BUDGET: BudgetRule[] = [
   {
     name: 'Idle (menu bar only)',
-    phases: ['idle', 'history-closed', 'idle-after-meeting'],
+    phases: ['idle', 'history-closed', 'idle-after-meeting', 'call-detection'],
     measure: 'steady',
     limitBytes: 150 * MB
   },
@@ -172,6 +173,14 @@ export const MEMORY_BUDGET: BudgetRule[] = [
     roles: ['mcp-server'],
     measure: 'steady',
     limitBytes: 80 * MB
+  },
+  {
+    // AGENTS.md › Resource budget: an opt-in native helper may stay up while its Setting is on.
+    name: 'Call detection helper',
+    phases: ['call-detection'],
+    measure: 'peak',
+    roles: ['call-watcher'],
+    limitBytes: 10 * MB
   }
 ]
 

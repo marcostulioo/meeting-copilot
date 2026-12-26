@@ -163,6 +163,15 @@ function seededMeetings(): FixtureMeeting[] {
   }))
 }
 
+/** CPU time a process has used so far, from `ps -o time=` ("[hh:]mm:ss.cc"). */
+function cpuSeconds(pid: number): number {
+  const time = tryRun('ps', ['-o', 'time=', '-p', String(pid)]).trim()
+  return time
+    .split(/[-:]/)
+    .map(Number)
+    .reduce((total, part) => total * 60 + part, 0)
+}
+
 function appPid(): number | undefined {
   const pid = tryRun('pgrep', ['-f', APP_PROCESS]).trim().split('\n')[0]
   return pid ? Number(pid) : undefined
@@ -235,7 +244,8 @@ test('memory benchmark', async () => {
       'sidecar-idle-timeout': "waiting for whisper-server's idle timeout",
       'idle-after-meeting': 'menu bar only again, sidecars gone',
       'mcp-connected': `an assistant connected to the MCP server, calling its tools, for ${MCP_CONNECTED_MS / 1000} s`,
-      'mcp-disconnected': 'the assistant disconnected: the MCP server exits'
+      'mcp-disconnected': 'the assistant disconnected: the MCP server exits',
+      'call-detection': `menu bar only with "Offer to record calls" on: its helper waits for calls`
     }
     const recording: Phase = {
       name: 'recording',
@@ -275,6 +285,32 @@ test('memory benchmark', async () => {
         signal()
       }
     }
+    // The call detection helper: started by its Setting, idle (no app touches the mic), and gone
+    // once the Setting is off. Its CPU time over the phase goes into the notes.
+    const callDetection: Phase = {
+      name: 'call-detection',
+      run: async () => {
+        signal('call-detection on')
+        const helper = await waitFor('the call detection helper', 20_000, () =>
+          readProcesses(pid).find((p) => p.role === 'call-watcher')
+        )
+        const cpuBefore = cpuSeconds(helper.pid)
+        const started = Date.now()
+        await sleep(IDLE_MS)
+        const cpu = cpuSeconds(helper.pid) - cpuBefore
+        const seconds = (Date.now() - started) / 1_000
+        notes.push(
+          `call detection helper: ${cpu.toFixed(2)} s of CPU over ${Math.round(seconds)} s idle ` +
+            `(${((cpu / seconds) * 100).toFixed(2)}%).`
+        )
+        signal('call-detection off')
+        await waitFor('the call detection helper to exit', 10_000, () =>
+          appRoles().every((role) => role !== 'call-watcher')
+        ).catch(() =>
+          notes.push('the call detection helper was still running after it was turned off.')
+        )
+      }
+    }
     const phases: Phase[] = [
       { name: 'startup', run: () => sleep(STARTUP_SETTLE_MS) },
       { name: 'idle', run: () => sleep(IDLE_MS) },
@@ -292,6 +328,7 @@ test('memory benchmark', async () => {
           await sleep(WINDOW_MS)
         }
       },
+      callDetection,
       ...(SOURCE === 'live' ? [recording] : []),
       {
         name: 'processing',
@@ -434,6 +471,7 @@ test('memory benchmark', async () => {
       ),
       leftBehind: [
         ...compare('history-closed', 'idle'),
+        ...compare('call-detection', 'idle'),
         ...compare('idle-after-meeting', 'idle'),
         ...compare(
           'mcp-disconnected',
