@@ -101,11 +101,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     return value as number
   },
   transcriptionModel: parseTranscriptionModel,
-  removeEcho(value) {
-    if (typeof value !== 'boolean')
-      throw new Error('Echo removal must be on or off (true or false)')
-    return value
-  },
+  removeEcho: onOff('Echo removal'),
   contextTokenBudget(value) {
     if (
       !Number.isInteger(value) ||
