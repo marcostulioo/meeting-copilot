@@ -60,26 +60,22 @@ jobs:
           path: ~/Library/Application Support/Meeting Copilot/models
           key: ${{ steps.models.outputs.cache-primary-key }}
 
-      # The hardware this run got and a short whisper.cpp benchmark, so a slower runner (fewer
-      # cores, no Metal GPU) shows up here instead of only as real-model test timeouts.
-      - name: Runner diagnostics
+      # On the runner (a 3-core virtual M1), whisper.cpp's Metal backend on the paravirtual GPU
+      # takes minutes per encode: measured over 90 s without finishing, against about 5 s on
+      # the CPU. So the tests run whisper-server on the CPU here, through WHISPER_SERVER_PATH.
+      # The app on a real Mac keeps the GPU.
+      - name: Run whisper.cpp on the CPU
         run: |
-          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
-          model="$HOME/Library/Application Support/Meeting Copilot/models/ggml-small.bin"
-          # Each benchmark gets 90 s; its output goes to a file so nothing is lost if it is stopped.
-          bench() {
-            whisper-bench -m "$model" -t 3 "$@" > bench.log 2>&1 & pid=$!
-            for _ in $(seq 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-            kill $pid 2>/dev/null && echo "(stopped after 90 s)"
-            grep -iE "GPU name|using .* backend|no gpu|encode time|total time" bench.log || true
-          }
-          echo "== Metal GPU"; bench
-          echo "== CPU only"; bench -ng
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/bash\nexec /opt/homebrew/bin/whisper-server --no-gpu "$@"\n' > "$RUNNER_TEMP/bin/whisper-server"
+          chmod +x "$RUNNER_TEMP/bin/whisper-server"
+          echo "WHISPER_SERVER_PATH=$RUNNER_TEMP/bin/whisper-server" >> "$GITHUB_ENV"
 
       - name: Typecheck
         run: npm run typecheck
 
-      # One test file at a time: the runner has 5 vCPUs, and several whisper-servers transcribing
+      # One test file at a time: the runner has 3 vCPUs, and several whisper-servers transcribing
       # at once (one per engine test file) oversubscribe them so badly that each inference takes
       # minutes instead of seconds. Locally the files still run in parallel.
       - name: Test with coverage
