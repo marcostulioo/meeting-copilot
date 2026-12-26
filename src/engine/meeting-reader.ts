@@ -14,8 +14,11 @@ export interface MeetingReader {
   listMeetings(): Meeting[]
   /** Everything about one Meeting, as the app shows it; undefined when there is none. */
   getMeeting(id: string): MeetingDetail | undefined
-  /** As the app's search: title, User Notes and Final Transcript matches (at most 50). */
-  searchMeetings(query: string): SearchHit[]
+  /**
+   * As the app's search: title, User Notes and Final Transcript matches, best first; at most
+   * `limit` hits (the app's 50 by default).
+   */
+  searchMeetings(query: string, limit?: number): SearchHit[]
   /** Every Action Item of every Summary, newest Meeting first. */
   listActionItems(): StoredActionItem[]
   /** Lets go of the database. */
@@ -49,7 +52,7 @@ export function openMeetingReader(dataDir: string): MeetingReader {
   return {
     listMeetings: () => open().listMeetings(),
     getMeeting: (id) => readMeetingDetail(open(), id),
-    searchMeetings: (query) => open().search(query),
+    searchMeetings: (query, limit) => open().search(query, limit),
     listActionItems: () => open().listActionItems(),
     close() {
       closed = true

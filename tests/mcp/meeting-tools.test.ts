@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import {
+  estimateTokens,
   openMeetingReader,
   renderCopyableText,
   renderMeetingMarkdown,
   type MeetingReader
 } from '../../src/engine'
-import { createMeetingsMcpServer, MAX_TEXT_CHARS } from '../../src/mcp/server'
+import { createMeetingsMcpServer, MAX_ANSWER_TOKENS } from '../../src/mcp/server'
 import { writeMeetings, type FixtureMeeting } from '../support/meeting-database'
 
 // The MCP server's tools, driven by a real MCP client over an in-memory transport, against a
@@ -60,7 +61,25 @@ const callJson = async <T>(name: string, args: Record<string, unknown> = {}): Pr
   return JSON.parse(answer.text) as T
 }
 
-const at = (day: number, hour = 10): Date => new Date(2026, 11, day, hour, 0)
+const at = (day: number, hour = 10, minute = 0): Date => new Date(2026, 11, day, hour, minute)
+/** How the answers write a Meeting's date: this Mac's local time, with its UTC offset. */
+const localDate = (day: number, hour = 10, minute = 0): unknown =>
+  expect.stringMatching(
+    new RegExp(`^2026-12-${pad(day)}T${pad(hour)}:${pad(minute)}:00[+-]\\d\\d:\\d\\d$`)
+  )
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+/** A Meeting whose Final Transcript says `text` in each of `count` Segments. */
+const repeating = (id: string, createdAt: Date, count: number, text: string): FixtureMeeting => ({
+  id,
+  title: 'Workshop',
+  createdAt,
+  segments: Array.from({ length: count }, (_, i) => ({
+    speaker: `Speaker ${(i % 3) + 1}`,
+    startMs: i * 5_000,
+    text: `${text} (${i})`
+  }))
+})
 
 const planning: FixtureMeeting = {
   id: 'planning',
@@ -135,7 +154,7 @@ describe('the MCP server', () => {
         {
           id: 'planning',
           title: 'Planejamento do trimestre',
-          date: at(14).toISOString(),
+          date: localDate(14),
           durationMinutes: 30,
           stage: 'ready',
           matches: [
@@ -145,7 +164,7 @@ describe('the MCP server', () => {
         {
           id: 'retro',
           title: 'Retrospectiva',
-          date: at(20).toISOString(),
+          date: localDate(20),
           durationMinutes: 15,
           stage: 'ready',
           matches: [
@@ -185,7 +204,7 @@ describe('the MCP server', () => {
       expect(answer.meetings[0]).toEqual({
         id: 'one-on-one',
         title: null,
-        date: at(22).toISOString(),
+        date: localDate(22),
         durationMinutes: null,
         stage: 'transcribing'
       })
@@ -242,6 +261,53 @@ describe('the MCP server', () => {
       expect((await call('search_meetings', { limit: 500 })).isError).toBe(true)
       expect((await call('search_meetings', { query: 'x'.repeat(201) })).isError).toBe(true)
       expect((await call('search_meetings', { since: 'last week' })).isError).toBe(true)
+      expect((await call('search_meetings', { since: '2026-13-45' })).isError).toBe(true)
+      expect((await call('list_action_items', { until: '2026-02-30' })).isError).toBe(true)
+    })
+
+    test('refuses a date range that ends before it starts', async () => {
+      await connectWith([planning])
+
+      for (const tool of ['search_meetings', 'list_action_items']) {
+        const answer = await call(tool, { since: '2026-12-20', until: '2026-12-01' })
+        expect(answer).toMatchObject({ isError: true })
+        expect(answer.text).toMatch(/since \(2026-12-20\) is after until \(2026-12-01\)/)
+      }
+    })
+
+    test('writes dates in local time, so they agree with the date filters', async () => {
+      // Late on the 20th here: in UTC it may already be the 21st.
+      await connectWith([{ ...retro, createdAt: at(20, 23, 30) }])
+
+      const answer = await callJson<{ meetings: { date: string }[] }>('search_meetings', {
+        since: '2026-12-20',
+        until: '2026-12-20'
+      })
+
+      expect(answer.meetings.map((m) => m.date)).toEqual([localDate(20, 23, 30)])
+      expect(new Date(answer.meetings[0].date).getTime()).toBe(at(20, 23, 30).getTime())
+    })
+
+    test('finds a Meeting in the date range even when an older one matches many times', async () => {
+      await connectWith([repeating('chatty', at(2), 120, 'O orçamento, de novo'), retro])
+
+      const answer = await callJson<{ meetings: { id: string }[]; more: boolean }>(
+        'search_meetings',
+        { query: 'orçamento', since: '2026-12-15' }
+      )
+
+      expect(answer).toMatchObject({ meetings: [{ id: 'retro' }], more: false })
+    })
+
+    test('says there may be more when the words match too many times to read them all', async () => {
+      await connectWith([repeating('chatty', at(2), 2_100, 'O orçamento, de novo')])
+
+      const answer = await callJson<{ meetings: { id: string }[]; more: boolean }>(
+        'search_meetings',
+        { query: 'orçamento' }
+      )
+
+      expect(answer).toMatchObject({ meetings: [{ id: 'chatty' }], more: true })
     })
   })
 
@@ -279,35 +345,41 @@ describe('the MCP server', () => {
       expect(answer.text).toContain('# Untitled Meeting')
     })
 
-    test('reads a long Meeting in pages, each saying where the next one starts', async () => {
-      const long: FixtureMeeting = {
-        id: 'long',
-        title: 'Workshop',
-        createdAt: at(10),
-        segments: Array.from({ length: 2_000 }, (_, i) => ({
-          speaker: `Speaker ${(i % 3) + 1}`,
-          startMs: i * 5_000,
-          text: `Frase número ${i} do workshop sobre arquitetura e orçamento.`
-        }))
-      }
-      await connectWith([long])
+    test('shortens a long Meeting to fit one answer, saying how to read it all', async () => {
+      await connectWith([repeating('long', at(10), 2_000, 'Frase do workshop sobre arquitetura')])
       const whole = renderMeetingMarkdown(reader!.getMeeting('long')!).markdown
-      expect(whole.length).toBeGreaterThan(2 * MAX_TEXT_CHARS)
+      expect(estimateTokens(whole)).toBeGreaterThan(2 * MAX_ANSWER_TOKENS)
+
+      const { text, isError } = await call('get_meeting', { meetingId: 'long' })
+
+      expect(isError).toBe(false)
+      expect(estimateTokens(text)).toBeLessThanOrEqual(MAX_ANSWER_TOKENS)
+      expect(text).toContain('# Workshop')
+      expect(text).toContain('Frase do workshop sobre arquitetura (0)')
+      expect(text).not.toContain('(1999)')
+      expect(text).toMatch(/part="transcript"/)
+    })
+
+    test('reads a long Final Transcript in pages, each saying where the next one starts', async () => {
+      await connectWith([repeating('long', at(10), 2_000, 'Frase do workshop sobre arquitetura')])
+      const whole = renderCopyableText(reader!.getMeeting('long')!, 'transcript')
 
       let read = ''
       let offset = 0
-      for (let page = 0; page < 10; page++) {
-        const { text, isError } = await call('get_meeting', { meetingId: 'long', offset })
+      for (let page = 0; page < 20; page++) {
+        const args = { meetingId: 'long', part: 'transcript', offset }
+        const { text, isError } = await call('get_meeting', args)
         expect(isError).toBe(false)
-        expect(text.length).toBeLessThanOrEqual(MAX_TEXT_CHARS + 300)
+        expect(estimateTokens(text)).toBeLessThanOrEqual(MAX_ANSWER_TOKENS + 60)
         const next = /offset=(\d+)/.exec(text.slice(-300))
         if (!next) {
           read += text
           break
         }
-        read += text.slice(0, text.lastIndexOf('\n\n_[Truncated'))
+        read += text.slice(0, text.lastIndexOf('\n\n_[Page'))
         offset = Number(next[1])
       }
+      expect(offset).toBeGreaterThan(0)
       expect(read).toBe(whole)
     })
 
@@ -322,9 +394,17 @@ describe('the MCP server', () => {
       expect(noSummary).toMatchObject({ isError: true })
       expect(noSummary.text).toMatch(/no Summary/)
 
-      const past = await call('get_meeting', { meetingId: 'planning', offset: 1_000_000 })
+      const past = await call('get_meeting', {
+        meetingId: 'planning',
+        part: 'transcript',
+        offset: 1_000_000
+      })
       expect(past).toMatchObject({ isError: true })
       expect(past.text).toMatch(/past the end/)
+
+      const pagedWhole = await call('get_meeting', { meetingId: 'planning', offset: 10 })
+      expect(pagedWhole).toMatchObject({ isError: true })
+      expect(pagedWhole.text).toMatch(/part "transcript" or "summary"/)
     })
   })
 
@@ -342,13 +422,13 @@ describe('the MCP server', () => {
           text: 'Automatizar o deploy',
           owner: 'ana paula',
           due: '2026-12-31',
-          meeting: { id: 'retro', title: 'Retrospectiva', date: at(20).toISOString() }
+          meeting: { id: 'retro', title: 'Retrospectiva', date: localDate(20) }
         },
         {
           text: 'Escrever o postmortem',
           owner: null,
           due: null,
-          meeting: { id: 'retro', title: 'Retrospectiva', date: at(20).toISOString() }
+          meeting: { id: 'retro', title: 'Retrospectiva', date: localDate(20) }
         },
         {
           text: 'Preparar a planilha',
@@ -357,7 +437,7 @@ describe('the MCP server', () => {
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
-            date: at(14).toISOString()
+            date: localDate(14)
           }
         },
         {
@@ -367,7 +447,7 @@ describe('the MCP server', () => {
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
-            date: at(14).toISOString()
+            date: localDate(14)
           }
         }
       ])
@@ -421,7 +501,7 @@ describe('the MCP server', () => {
         more: boolean
       }
 
-      expect(answer.text.length).toBeLessThanOrEqual(MAX_TEXT_CHARS)
+      expect(estimateTokens(answer.text)).toBeLessThanOrEqual(MAX_ANSWER_TOKENS)
       expect(parsed.total).toBe(200)
       expect(parsed.more).toBe(true)
       expect(parsed.actionItems.length).toBeGreaterThan(10)

@@ -664,9 +664,10 @@ export class Store {
 
   /**
    * Meetings whose title, User Notes or Final Transcript matches the User's query. Title matches
-   * come first, then User Notes, then Segments, each ranked by FTS5's bm25 (best first).
+   * come first, then User Notes, then Segments, each ranked by FTS5's bm25 (best first). At
+   * most `limit` hits.
    */
-  search(query: string): SearchHit[] {
+  search(query: string, limit = SEARCH_LIMIT): SearchHit[] {
     const match = toMatchQuery(query)
     if (!match) return []
     const rows = this.db
@@ -699,7 +700,7 @@ export class Store {
         end: MATCH_END,
         tokens: EXCERPT_TOKENS,
         match,
-        limit: SEARCH_LIMIT
+        limit
       }) as unknown as HitRow[]
     return rows.map((row) => ({
       meetingId: row.meeting_id,
