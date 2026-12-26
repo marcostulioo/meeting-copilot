@@ -145,6 +145,8 @@ const unavailableText: Record<UnavailableReason, string> = {
     'A Meeting is being recorded. Questions work again once it is processed: search by meaning, which picks the passages to send, never runs beside a Meeting.',
   processing:
     'A Meeting is being processed. Questions work again once it is ready: search by meaning, which picks the passages to send, never runs beside a Meeting.',
+  indexing:
+    'A recent Meeting is still being prepared for search by meaning, which picks the passages to send. Try again in a moment.',
   'model-missing':
     'Questions need the search by meaning model, which is not on this Mac. Download it in setup, then reopen Meeting Copilot.',
   'timed-out':

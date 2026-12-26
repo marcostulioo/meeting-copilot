@@ -171,7 +171,10 @@ export interface EmbeddingOptions {
   contextSegments?: number
   /** How long the process stays up with no work. Default: 60 s. */
   idleTimeoutMs?: number
-  /** How long a search waits for the query's vector before answering by words. Default: 5 s. */
+  /**
+   * How long a search waits for the query's vector before answering by words, and a Question for
+   * it and then for indexing under way. Default: 5 s.
+   */
   searchTimeoutMs?: number
   /** How long one request may take before the process is stopped as hung. Default: 60 s. */
   requestTimeoutMs?: number
@@ -421,8 +424,6 @@ const ASK_SEGMENTS = 10
 const ASK_CONTEXT_SEGMENTS = 1
 /** Segments word search offers to the fusion for a Question. */
 const ASK_WORD_CANDIDATES = 20
-/** How long a Question waits for indexing under way (a Meeting just processed) before it searches. */
-const ASK_INDEXING_WAIT_MS = 5_000
 const ASK_MISSING_KEY_HINT = 'add it in Settings to ask questions, or answer them with Ollama'
 /** Segments embedded per request while indexing: a search waits at most for one of these. */
 const INDEX_BATCH = 32
@@ -433,7 +434,7 @@ const CLOSED_MID_RETRANSCRIPTION = 'Meeting Copilot was closed before it finishe
 const QUIT_MID_RETRANSCRIPTION = 'Meeting Copilot quit before it finished'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
-/** A Meeting in one of these stages holds search by meaning back (see `meetingInProgress`). */
+/** A Meeting in one of these stages holds search by meaning back (see `meetingBusy`). */
 const BUSY_STAGES: MeetingStage[] = ['recording', ...WORKING_STAGES]
 const EXPORT_SETTINGS_KEY = 'export'
 const GLOBAL_SHORTCUT_KEY = 'globalShortcut'
@@ -646,10 +647,11 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * Whether a Meeting is being recorded or processed (transcription, Speaker separation, Summary):
    * search by meaning then waits, so the Meeting's peak memory does not grow.
    */
-  const meetingInProgress = (): boolean => meetingBlockingMeaning() !== undefined
+  const meetingBusy = (): boolean => meetingBlockingMeaning() !== undefined
 
   /** Which of those it is, if any: a Meeting being recorded, or one being processed. */
-  function meetingBlockingMeaning(): 'meeting-in-progress' | 'processing' | undefined {
+  function meetingBlockingMeaning():
+    Extract<UnavailableReason, 'meeting-in-progress' | 'processing'> | undefined {
     const stages = store.listMeetings().map((m) => m.stage)
     if (recordings.size > 0 || stages.includes('recording')) return 'meeting-in-progress'
     if (stages.some((stage) => WORKING_STAGES.includes(stage))) return 'processing'
@@ -692,7 +694,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
   /** Whether background embedding may run now (see scheduleIndexing). */
   const mayIndex = (): boolean =>
-    embedder !== undefined && !closed && transcribersUp === 0 && !meetingInProgress()
+    embedder !== undefined && !closed && transcribersUp === 0 && !meetingBusy()
 
   async function indexPending(): Promise<void> {
     const failed = new Set<string>()
@@ -832,7 +834,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
    */
   async function queryVector(query: string): Promise<Float32Array | undefined> {
-    if (!embedder || transcribersUp > 0 || meetingInProgress()) return undefined
+    if (!embedder || transcribersUp > 0 || meetingBusy()) return undefined
     try {
       const vector = await embedQuery(embedder, query)
       return closed ? undefined : vector
@@ -862,9 +864,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
    * fails closed (ticket 34), since without the relevance gate its word hits would leave the Mac
    * unchecked.
    */
-  async function questionVector(
-    question: string
-  ): Promise<{ vector: Float32Array } | { unavailable: UnavailableReason }> {
+  async function questionVector(question: string): Promise<{ vector: Float32Array } | Unavailable> {
     if (!embedder) return { unavailable: 'model-missing' }
     const blocked = meetingBlockingMeaning()
     if (blocked) return { unavailable: blocked }
@@ -873,7 +873,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       // Question wait up to its idle timeout. The embedding model still never sits beside it.
       await transcriber.stopIfIdle()
       // Work may have started meanwhile (a Meeting, an import).
-      const stillBlocked = meetingBlockingMeaning() ?? (transcribersUp > 0 ? 'processing' : null)
+      const stillBlocked =
+        meetingBlockingMeaning() ?? (transcribersUp > 0 ? 'processing' : undefined)
       if (stillBlocked) return { unavailable: stillBlocked }
     }
     try {
@@ -893,12 +894,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     question: string,
     since: string,
     scope: FolderScope | undefined
-  ): Promise<SearchHit[] | { unavailable: UnavailableReason }> {
+  ): Promise<SearchHit[] | Unavailable> {
     const found = await questionVector(question)
     if ('unavailable' in found) return found
-    // A Meeting just processed is indexed once whisper-server stops, in well under a second: wait
-    // for it (a few seconds at most), so its Segments are judged instead of left out.
-    if (indexing) await withTimeout(indexing, ASK_INDEXING_WAIT_MS).catch(() => undefined)
+    // A Meeting just processed is indexed once whisper-server stops, usually in about a second:
+    // wait for it (as long as for the vector), so its Segments are judged instead of left out, and
+    // say so if it takes longer.
+    const deadline = Date.now() + (embeddingOptions!.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS)
+    while (indexing && Date.now() < deadline) {
+      await withTimeout(indexing, deadline - Date.now()).catch(() => undefined)
+    }
+    if (indexing && store.meetingToIndex(since, embeddingModel)) return { unavailable: 'indexing' }
     const match = questionMatchQuery(question)
     const words = match ? store.searchSegments(match, since, scope, ASK_WORD_CANDIDATES) : []
     const minSimilarity = embeddingOptions!.minSimilarity
@@ -1830,6 +1836,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     }
   }
 }
+
+/** Why search by meaning cannot judge a Question now (see `questionVector`). */
+type Unavailable = { unavailable: UnavailableReason }
 
 /** What `withTimeout` rejects with when the promise did not settle in time. */
 class TimeoutError extends Error {}

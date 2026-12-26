@@ -156,6 +156,10 @@ describe('asking about recent Meetings', () => {
       'A Meeting is being processed. Questions work again once it is ready: search by meaning, which picks the passages to send, never runs beside a Meeting. Nothing was sent to the Summary provider.'
     ],
     [
+      'indexing',
+      'A recent Meeting is still being prepared for search by meaning, which picks the passages to send. Try again in a moment. Nothing was sent to the Summary provider.'
+    ],
+    [
       'timed-out',
       'Search by meaning, which picks the passages to send, took too long to start. Try again in a moment. Nothing was sent to the Summary provider.'
     ],

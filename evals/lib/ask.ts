@@ -169,18 +169,17 @@ export function scoreAnswer(
 ): AnswerAttempt {
   const offTopic = question.target === null
   const base = { id: question.id, offTopic, ...call }
-  if (answer instanceof Error || answer.kind === 'unavailable') {
-    return {
-      ...base,
-      outcome: 'failed',
-      correct: false,
-      citations: 0,
-      validCitations: 0,
-      failure:
-        answer instanceof Error
-          ? answer.message
-          : `search by meaning could not run (${answer.reason})`
-    }
+  const failed = (failure: string): AnswerAttempt => ({
+    ...base,
+    outcome: 'failed',
+    correct: false,
+    citations: 0,
+    validCitations: 0,
+    failure
+  })
+  if (answer instanceof Error) return failed(answer.message)
+  if (answer.kind === 'unavailable') {
+    return failed(`search by meaning could not run (${answer.reason})`)
   }
   if (answer.kind === 'not-found') {
     return { ...base, outcome: 'not-found', correct: offTopic, citations: 0, validCitations: 0 }

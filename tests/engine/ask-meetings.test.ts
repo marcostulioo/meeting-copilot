@@ -510,6 +510,30 @@ describe('when a Question cannot be answered', () => {
     expect(questionsSent(t)).toHaveLength(1)
   })
 
+  test('sends nothing while the Meeting just processed is still being indexed, and answers once it is', async () => {
+    // A long Meeting: indexing it takes several requests, longer than a Question waits.
+    const longMeeting: FakeSegment[] = Array.from({ length: 640 }, (_, i) => ({
+      start: i,
+      end: i + 1,
+      text: i === 320 ? 'Precisamos fechar o orçamento do trimestre.' : `Item ${i} da pauta.`
+    }))
+    t = await startAsking([longMeeting], {
+      whisperIdleTimeoutMs: 60_000,
+      fakeEmbedding: { concepts, delayMs: 150 },
+      searchTimeoutMs: 1_000
+    })
+    const meeting = await importReady(t)
+    answerQuestionsWith(t, () => claims())
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'indexing' })
+    expect(questionsSent(t)).toEqual([])
+    await t.waitForEvent(indexed(meeting.id))
+    expect((await t.engine.askMeetings('quanto dinheiro vamos gastar?')).kind).toBe('not-found')
+    expect(questionsSent(t)).toHaveLength(1)
+  })
+
   test('sends nothing when search by meaning fails, so the Question can be asked again', async () => {
     t = await startAsking([budgetMeeting], { fakeEmbedding: { fail: 'model file is corrupt' } })
     await importReady(t)

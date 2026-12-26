@@ -222,24 +222,26 @@ export function HistoryWindow(): React.JSX.Element {
       { id, question, scope, folderName: scopeName(scope, folders), outcome: { state: 'asking' } },
       ...list
     ])
-    send({ id, question, scope })
+    sendQuestion({ id, question, scope })
   }
 
   /** Asks a Question again in place, within the Folder it was asked in. */
   function retryQuestion(entry: AskedQuestion): void {
     setAsked((list) =>
-      list.map((e) => (e.id === entry.id ? { ...e, outcome: { state: 'asking' } } : e))
+      list.map((other) =>
+        other.id === entry.id ? { ...other, outcome: { state: 'asking' } } : other
+      )
     )
-    send(entry)
+    sendQuestion(entry)
   }
 
   /** Sends a Question; its Answer replaces "asking" when it arrives. */
-  function send(asking: Pick<AskedQuestion, 'id' | 'question' | 'scope'>): void {
+  function sendQuestion(asked: Pick<AskedQuestion, 'id' | 'question' | 'scope'>): void {
     const update = (outcome: AskedQuestion['outcome']): void =>
       setAsked((list) =>
-        list.map((entry) => (entry.id === asking.id ? { ...entry, outcome } : entry))
+        list.map((entry) => (entry.id === asked.id ? { ...entry, outcome } : entry))
       )
-    api.askMeetings(asking.question, asking.scope).then(
+    api.askMeetings(asked.question, asked.scope).then(
       (answer) => update({ state: 'answered', answer }),
       (error: unknown) => update({ state: 'failed', reason: errorText(error) })
     )
