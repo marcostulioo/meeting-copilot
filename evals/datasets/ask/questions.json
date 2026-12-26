@@ -202,6 +202,63 @@
         12
       ],
       "expected": "Bia"
+    },
+    {
+      "id": "a22",
+      "meeting": "05-client-kickoff",
+      "question": "Em quais sistemas operacionais o app de consultas vai ser lançado?",
+      "turns": [
+        7,
+        8,
+        11
+      ],
+      "expected": "iOS Android"
+    },
+    {
+      "id": "a23",
+      "meeting": "02-incident-postmortem",
+      "question": "Quanto custaria por mês manter uma cópia de produção em staging?",
+      "turns": [
+        6
+      ],
+      "expected": "8 mil"
+    },
+    {
+      "id": "a24",
+      "meeting": "03-one-on-one",
+      "question": "Quantas pessoas novas chegam em fevereiro?",
+      "turns": [
+        4
+      ],
+      "expected": "três"
+    },
+    {
+      "id": "a25",
+      "meeting": "08-architecture-discussion",
+      "question": "Quanto tempo o cache do GitHub Actions deve economizar no build?",
+      "turns": [
+        14
+      ],
+      "expected": "cinco minutos"
+    },
+    {
+      "id": "a26",
+      "meeting": "07-hiring-sync",
+      "question": "Quantas pessoas passaram na etapa técnica das entrevistas?",
+      "turns": [
+        2
+      ],
+      "expected": "duas"
+    },
+    {
+      "id": "a27",
+      "meeting": "06-design-review",
+      "question": "Em que idioma as traduções ainda precisam de revisor?",
+      "turns": [
+        9,
+        10
+      ],
+      "expected": "espanhol"
     }
   ],
   "offTopic": [
@@ -210,6 +267,14 @@
     "Qual é a receita do bolo de cenoura da cantina?",
     "Quando é a festa de fim de ano da empresa?",
     "Quantos dias de férias o Igor vai tirar em dezembro?",
-    "Qual foi o resultado da eleição do síndico do prédio?"
+    "Qual foi o resultado da eleição do síndico do prédio?",
+    "Quem ficou de atualizar a documentação do Kubernetes?",
+    "Qual foi o resultado do teste A/B do onboarding?",
+    "Quantas vagas de frontend estão abertas?",
+    "Qual é o orçamento de marketing para o segundo trimestre?",
+    "Quando o aplicativo vai ganhar uma versão para tablets?",
+    "Quem vai substituir a Ana durante as férias dela?",
+    "Qual é o horário de funcionamento da academia do prédio?",
+    "Quanto custou a passagem para a conferência em Lisboa?"
   ]
 }
