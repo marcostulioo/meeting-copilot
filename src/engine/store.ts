@@ -6,6 +6,7 @@ import type {
   ActionItem,
   Channel,
   Folder,
+  FolderRef,
   FolderScope,
   Meeting,
   MeetingSource,
@@ -220,6 +221,9 @@ function folderFilter(scope: FolderScope | undefined): {
   return { sql: 'm.folder_id IS :folder', params: { folder: scope.folderId } }
 }
 
+/** Folder names in reading order, whatever the case or accents (numbers by value). */
+const FOLDER_ORDER = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
 const SEARCH_LIMIT = 50
 /** Tokens of context the excerpt keeps around a match in a Segment. */
 const EXCERPT_TOKENS = 16
@@ -390,21 +394,29 @@ export class Store {
     return (rows as unknown as MeetingRow[]).map(toMeeting)
   }
 
-  /** Folders by name (ignoring case), each with how many Meetings are in it. */
+  /**
+   * Folders by name as people read them (case and accents aside: "Águas" before "Beta"; SQLite's
+   * NOCASE only folds ASCII), each with how many Meetings are in it.
+   */
   listFolders(): Folder[] {
-    return this.db
+    const folders = this.db
       .prepare(
         `SELECT f.id, f.name, COUNT(m.id) AS meetingCount FROM folders f
          LEFT JOIN meetings m ON m.folder_id = f.id
-         GROUP BY f.id ORDER BY f.name COLLATE NOCASE, f.name`
+         GROUP BY f.id`
       )
       .all() as unknown as Folder[]
+    return folders.sort((a, b) => FOLDER_ORDER.compare(a.name, b.name))
   }
 
-  insertFolder(id: string, name: string, createdAt: string): void {
+  hasFolder(id: string): boolean {
+    return this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(id) !== undefined
+  }
+
+  insertFolder(folder: FolderRef, createdAt: string): void {
     this.db
       .prepare('INSERT INTO folders (id, name, created_at) VALUES (?, ?, ?)')
-      .run(id, name, createdAt)
+      .run(folder.id, folder.name, createdAt)
   }
 
   /** Returns false when there is no such Folder. */
@@ -412,12 +424,9 @@ export class Store {
     return this.db.prepare('UPDATE folders SET name = ? WHERE id = ?').run(name, id).changes > 0
   }
 
-  /**
-   * Deletes the Folder; its Meetings are left in none (ON DELETE SET NULL). Returns false when
-   * there was no such Folder.
-   */
-  deleteFolder(id: string): boolean {
-    return this.db.prepare('DELETE FROM folders WHERE id = ?').run(id).changes > 0
+  /** Deletes the Folder, if there is one; its Meetings are left in none (ON DELETE SET NULL). */
+  deleteFolder(id: string): void {
+    this.db.prepare('DELETE FROM folders WHERE id = ?').run(id)
   }
 
   /** Puts the Meeting in the Folder, or in none for null. */

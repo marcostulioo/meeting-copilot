@@ -1179,7 +1179,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     createFolder(name) {
       assertOpen()
       const folder: Folder = { id: randomUUID(), name: folderName(name), meetingCount: 0 }
-      store.insertFolder(folder.id, folder.name, now().toISOString())
+      store.insertFolder(folder, now().toISOString())
       return folder
     },
 
@@ -1196,7 +1196,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     moveMeeting(meetingId, folderId) {
       assertOpen()
       if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
-      if (folderId !== null && !store.listFolders().some((f) => f.id === folderId)) {
+      if (folderId !== null && !store.hasFolder(folderId)) {
         throw new Error(`Folder not found: ${folderId}`)
       }
       store.setFolder(meetingId, folderId)

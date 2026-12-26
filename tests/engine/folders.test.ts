@@ -27,6 +27,13 @@ describe('Folders', () => {
     expect(t.engine.listFolders()).toContainEqual(clients)
   })
 
+  test('sorts Folders by name as people read them, accented letters with their base letter', async () => {
+    t = await startTestEngine()
+    for (const name of ['Zeta', 'Águas', 'beta', 'Alfa']) t.engine.createFolder(name)
+
+    expect(names(t)).toEqual(['Águas', 'Alfa', 'beta', 'Zeta'])
+  })
+
   test('refuses a blank name and one another Folder has, ignoring case and accents in case', async () => {
     t = await startTestEngine()
     t.engine.createFolder('Ações')
@@ -161,6 +168,24 @@ describe('Folders', () => {
     expect(found({ folderId: null })).toEqual([hiring.id])
     expect(found().sort()).toEqual([client.id, hiring.id].sort())
     expect(t.engine.searchMeetings('orçamento', { folderId: 'no-such-folder' })).toEqual([])
+  })
+
+  test('a Folder’s search hits are not crowded out by more than 50 hits elsewhere', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      start: i,
+      end: i + 1,
+      text: `Orçamento número ${i}.`
+    }))
+    t = await startWithTranscripts(many, [{ start: 0, end: 3, text: 'Orçamento do cliente.' }])
+    await importReady(t)
+    const client = await importReady(t)
+    const clients = t.engine.createFolder('Clients')
+    t.engine.moveMeeting(client.id, clients.id)
+
+    expect(t.engine.searchMeetings('orçamento')).toHaveLength(50)
+    expect(
+      t.engine.searchMeetings('orçamento', { folderId: clients.id }).map((hit) => hit.meetingId)
+    ).toEqual([client.id])
   })
 
   test('the Markdown export names the Meeting’s Folder', async () => {
