@@ -32,6 +32,21 @@ export function assistantConfig(launch: ServerLaunch): string {
 }
 
 /**
+ * Why the paths in the configuration would stop working, when they would: the app runs from
+ * its disk image, or from the temporary copy macOS makes of an app opened where it was
+ * downloaded (App Translocation). Null when the app runs from where it stays.
+ */
+export function locationWarning(executablePath: string): string | null {
+  if (executablePath.includes('/AppTranslocation/')) {
+    return 'Meeting Copilot is running from a temporary copy macOS made of it, so this configuration will stop working. Move the app to Applications, open it from there and copy the configuration again.'
+  }
+  if (executablePath.startsWith('/Volumes/')) {
+    return 'Meeting Copilot is running from its disk image, so this configuration stops working once the disk image is ejected. Drag the app to Applications, open it from there and copy the configuration again.'
+  }
+  return null
+}
+
+/**
  * The app's data folder, as the app picks it: MEETING_COPILOT_DATA_DIR when set, otherwise
  * Electron's userData for the product name, "~/Library/Application Support/Meeting Copilot".
  */

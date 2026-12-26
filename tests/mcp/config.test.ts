@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { assistantConfig, dataDirFor, MCP_SERVER_NAME } from '../../src/mcp/config'
+import { assistantConfig, dataDirFor, locationWarning, MCP_SERVER_NAME } from '../../src/mcp/config'
 
 describe('the configuration snippet Settings shows', () => {
   const app = '/Applications/Meeting Copilot.app'
@@ -33,6 +33,32 @@ describe('the configuration snippet Settings shows', () => {
       ELECTRON_RUN_AS_NODE: '1',
       MEETING_COPILOT_DATA_DIR: '/tmp/meeting-copilot-dev'
     })
+  })
+})
+
+describe('where the app runs from', () => {
+  test('is fine from Applications or a development checkout', () => {
+    expect(
+      locationWarning('/Applications/Meeting Copilot.app/Contents/MacOS/Meeting Copilot')
+    ).toBeNull()
+    expect(
+      locationWarning(
+        '/Users/ana/code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'
+      )
+    ).toBeNull()
+  })
+
+  test('warns when the path will not last: a disk image or a temporary copy', () => {
+    expect(
+      locationWarning(
+        '/Volumes/Meeting Copilot 0.1.0/Meeting Copilot.app/Contents/MacOS/Meeting Copilot'
+      )
+    ).toMatch(/disk image.*Applications/)
+    expect(
+      locationWarning(
+        '/private/var/folders/x/T/AppTranslocation/1A2B/d/Meeting Copilot.app/Contents/MacOS/Meeting Copilot'
+      )
+    ).toMatch(/temporary copy.*Applications/)
   })
 })
 

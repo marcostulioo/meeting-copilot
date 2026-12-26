@@ -41,6 +41,14 @@ describe('the assistant (MCP) section of Settings', () => {
     expect(within(assistant).getByText(/read-only/)).toBeInTheDocument()
   })
 
+  test('warns when the paths in the configuration will not last', async () => {
+    api.assistantConfigWarning = 'Meeting Copilot is running from its disk image: move it.'
+    render(<SettingsWindow />)
+    const assistant = await section()
+
+    expect(await within(assistant).findByText(/running from its disk image/)).toBeInTheDocument()
+  })
+
   test('says what went wrong when the configuration cannot be loaded', async () => {
     api.assistantConfigWillThrow(new Error('no server build'))
     render(<SettingsWindow />)

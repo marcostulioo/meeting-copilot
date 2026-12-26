@@ -12,8 +12,8 @@ import {
 import type { Recorder } from '../recorder/recorder'
 import type { GlobalShortcut } from '../recorder/global-shortcut'
 import { privacySettingsUrl } from '../recorder/warnings'
-import { assistantConfig } from '../mcp/config'
-import { IpcChannel, type ImportResult } from '../shared/ipc'
+import { assistantConfig, locationWarning } from '../mcp/config'
+import { IpcChannel, type AssistantConfig, type ImportResult } from '../shared/ipc'
 import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
@@ -63,7 +63,13 @@ export function registerIpc(
       serverPath: join(__dirname, 'mcp-server.js'),
       dataDir: process.env.MEETING_COPILOT_DATA_DIR || undefined
     })
-  ipcMain.handle(IpcChannel.getAssistantConfig, () => assistantSnippet())
+  ipcMain.handle(
+    IpcChannel.getAssistantConfig,
+    (): AssistantConfig => ({
+      snippet: assistantSnippet(),
+      warning: locationWarning(app.getPath('exe'))
+    })
+  )
   ipcMain.handle(IpcChannel.copyAssistantConfig, () => clipboard.writeText(assistantSnippet()))
   ipcMain.handle(IpcChannel.openPrivacySettings, (_event, channel: Channel) =>
     shell.openExternal(privacySettingsUrl(channel))

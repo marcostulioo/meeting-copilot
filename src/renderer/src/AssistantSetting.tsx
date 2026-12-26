@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { AssistantConfig } from '../../shared/ipc'
 import { errorText } from './format'
 
 /**
@@ -8,7 +9,7 @@ import { errorText } from './format'
  */
 export function AssistantSetting(): React.JSX.Element {
   const api = window.meetingCopilot
-  const [config, setConfig] = useState<string | null>(null)
+  const [config, setConfig] = useState<AssistantConfig | null>(null)
   const [status, setStatus] = useState<{ copied: boolean; error: string | null }>({
     copied: false,
     error: null
@@ -47,7 +48,8 @@ export function AssistantSetting(): React.JSX.Element {
       </p>
       {config !== null && (
         <>
-          <pre className="config">{config}</pre>
+          {config.warning && <p className="hint warning">{config.warning}</p>}
+          <pre className="config">{config.snippet}</pre>
           <button type="button" onClick={() => void copy()}>
             Copy configuration
           </button>

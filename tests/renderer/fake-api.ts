@@ -12,7 +12,12 @@ import type {
   SettingsState,
   TranscriptionModel
 } from '../../src/engine/types'
-import type { ImportResult, MeetingCopilotApi, ShortcutStatus } from '../../src/shared/ipc'
+import type {
+  AssistantConfig,
+  ImportResult,
+  MeetingCopilotApi,
+  ShortcutStatus
+} from '../../src/shared/ipc'
 import type { DownloadProgress, ModelStatus, SetupStatus } from '../../src/setup/types'
 
 /**
@@ -468,6 +473,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     null,
     2
   )
+  /** Why it would stop working, as the main process says; null when it won't. */
+  assistantConfigWarning: string | null = null
   /** How many times the User copied it. */
   assistantConfigCopies = 0
   private assistantConfigFailure: unknown
@@ -481,9 +488,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.copyAssistantConfigFailure = error
   }
 
-  async getAssistantConfig(): Promise<string> {
+  async getAssistantConfig(): Promise<AssistantConfig> {
     if (this.assistantConfigFailure !== undefined) throw this.assistantConfigFailure
-    return this.assistantConfig
+    return { snippet: this.assistantConfig, warning: this.assistantConfigWarning }
   }
 
   async copyAssistantConfig(): Promise<void> {

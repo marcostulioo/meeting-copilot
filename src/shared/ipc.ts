@@ -72,6 +72,13 @@ export interface ShortcutStatus {
   registered: boolean
 }
 
+/** What Settings shows to connect an assistant (see src/mcp/config.ts). */
+export interface AssistantConfig {
+  snippet: string
+  /** Set when the app runs from a place whose path won't last (its disk image, a temporary copy). */
+  warning: string | null
+}
+
 export interface ImportResult {
   imported: Meeting[]
   /** Files the engine refused, with the reason. */
@@ -128,9 +135,9 @@ export interface MeetingCopilotApi {
   openPrivacySettings(channel: Channel): Promise<void>
   /**
    * The JSON to paste into an assistant's MCP configuration (e.g. Claude Desktop's) so it can
-   * start the app's read-only MCP server.
+   * start the app's read-only MCP server, and why it would stop working, if it would.
    */
-  getAssistantConfig(): Promise<string>
+  getAssistantConfig(): Promise<AssistantConfig>
   /** Puts that JSON on the clipboard. */
   copyAssistantConfig(): Promise<void>
   /** The global shortcut that starts and stops a Meeting, and whether it works. */
