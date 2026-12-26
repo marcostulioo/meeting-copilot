@@ -1083,6 +1083,7 @@ h3 {
 
 .meeting-list li.selectable input[type='checkbox'] {
   margin-left: 6px;
+}
 
 /* Folders (sidebar filter, drop targets) and the Folder menu of a Meeting. */
 .folders {
