@@ -8,10 +8,7 @@ export type { CallDetectionStatus } from '../shared/ipc'
 export type CallSettings = Pick<Settings, 'offerToRecordCalls' | 'stopWhenCallEnds' | 'callApps'>
 
 /** A call app on a call: what the offer and the stop notification name. */
-export interface Call {
-  bundleId: string
-  name: string
-}
+export type Call = AudioApp
 
 /** How long a browser must keep the microphone before it counts as a call. */
 export const BROWSER_CALL_AFTER_MS = 20_000
@@ -75,7 +72,10 @@ interface CallSession {
   detected: boolean
   /** The offer was made (or skipped because a Meeting was recording): never made twice. */
   offered: boolean
+  /** Since when the app has been off the microphone; undefined while on it. */
   inputOffSince: number | undefined
+  /** Since when the app has used neither the microphone nor the speakers. */
+  silentSince: number | undefined
   cancelDetection(): void
   cancelEnd(): void
 }
@@ -155,19 +155,32 @@ export function createCallDetection({
     pending = undefined
   }
 
+  /** Forgets a session and its timers, and takes its offer away; ends nothing. */
+  function dropSession(key: string): void {
+    const session = sessions.get(key)
+    if (!session) return
+    session.cancelDetection()
+    session.cancelEnd()
+    sessions.delete(key)
+    if (pending?.key === key) withdrawOffer()
+  }
+
   function forgetCalls(): void {
+    for (const key of [...sessions.keys()]) dropSession(key)
     withdrawOffer()
-    for (const session of sessions.values()) {
-      session.cancelDetection()
-      session.cancelEnd()
-    }
-    sessions.clear()
     meetingCalls.clear()
   }
 
-  function makeOffer(key: string, session: CallSession): void {
+  /**
+   * Offers the first call not offered yet, if nothing records and no other offer is up: one
+   * offer at a time, so a call that started meanwhile waits for the one on screen.
+   */
+  function offerNext(): void {
+    if (pending || recorder.state.status !== 'idle' || !settings.offerToRecordCalls) return
+    const next = [...sessions].find(([, s]) => s.detected && !s.offered && s.input)
+    if (!next) return
+    const [key, session] = next
     session.offered = true
-    if (pending) return
     const answer: OfferAnswer = {
       accept() {
         if (pending !== shown) return
@@ -175,7 +188,9 @@ export function createCallDetection({
         if (recorder.state.status === 'idle') void recorder.toggle()
       },
       dismiss() {
-        if (pending === shown) pending = undefined
+        if (pending !== shown) return
+        pending = undefined
+        offerNext()
       }
     }
     const shown = { key, shown: offer(session.call, answer) }
@@ -188,22 +203,14 @@ export function createCallDetection({
     if (recordingMeetingId !== undefined) {
       meetingCalls.add(key)
       session.offered = true
-    } else if (
-      recorder.state.status === 'idle' &&
-      settings.offerToRecordCalls &&
-      !session.offered
-    ) {
-      makeOffer(key, session)
-    }
+    } else offerNext()
   }
 
   function endSession(key: string): void {
     const session = sessions.get(key)
     if (!session) return
-    session.cancelDetection()
-    session.cancelEnd()
-    sessions.delete(key)
-    if (pending?.key === key) withdrawOffer()
+    dropSession(key)
+    offerNext()
     if (!meetingCalls.delete(key) || meetingCalls.size > 0) return
     // The last call the Meeting recorded has ended.
     if (settings.stopWhenCallEnds && recordingMeetingId !== undefined) {
@@ -219,14 +226,13 @@ export function createCallDetection({
   function scheduleEnd(key: string, session: CallSession): void {
     session.cancelEnd()
     session.cancelEnd = noop
-    if (session.input) return
-    const now = clock.now()
-    const inputOffSince = session.inputOffSince ?? now
-    const withoutMicrophone = inputOffSince + CALL_ENDED_WITHOUT_MICROPHONE_AFTER_MS - now
-    const delay = session.output
-      ? withoutMicrophone
-      : Math.min(withoutMicrophone, CALL_ENDED_AFTER_MS)
-    session.cancelEnd = clock.after(Math.max(0, delay), () => endSession(key))
+    if (session.input || session.inputOffSince === undefined) return
+    // Deadlines from when the app went quiet, so other apps' audio changes never push them back.
+    let endsAt = session.inputOffSince + CALL_ENDED_WITHOUT_MICROPHONE_AFTER_MS
+    if (session.silentSince !== undefined) {
+      endsAt = Math.min(endsAt, session.silentSince + CALL_ENDED_AFTER_MS)
+    }
+    session.cancelEnd = clock.after(Math.max(0, endsAt - clock.now()), () => endSession(key))
   }
 
   function audioChanged(use: AudioUse): void {
@@ -247,6 +253,7 @@ export function createCallDetection({
         detected: false,
         offered: false,
         inputOffSince: undefined,
+        silentSince: undefined,
         cancelDetection: noop,
         cancelEnd: noop
       })
@@ -256,10 +263,14 @@ export function createCallDetection({
       const nowInput = input.has(key)
       const inputStarted = nowInput && !session.input
       const inputStopped = !nowInput && session.input
+      const nowOutput = output.has(key)
+      const wasSilent = !session.input && !session.output
       session.input = nowInput
-      session.output = output.has(key)
+      session.output = nowOutput
       if (inputStopped) session.inputOffSince = clock.now()
       if (inputStarted) session.inputOffSince = undefined
+      if (nowInput || nowOutput) session.silentSince = undefined
+      else if (!wasSilent) session.silentSince = clock.now()
 
       if (!session.detected) {
         if (inputStarted && !session.browser) detect(key, session)
@@ -291,12 +302,15 @@ export function createCallDetection({
     if (state.status === lastStatus) return
     lastStatus = state.status
     if (state.status !== 'idle') withdrawOffer()
+    // Back to idle (a Meeting stopped, or failed to start): a call left waiting is offered.
+    else offerNext()
     if (state.status === 'recording' && recordingMeetingId !== state.meetingId) {
       recordingMeetingId = state.meetingId
       meetingCalls.clear()
-      // A call on the microphone right now is part of this Meeting; one that just ended isn't.
+      // A call on now (microphone or, muted, speakers) is part of this Meeting; one that just
+      // ended isn't.
       for (const [key, session] of sessions) {
-        if (session.detected && session.input) {
+        if (session.detected && (session.input || session.output)) {
           meetingCalls.add(key)
           session.offered = true
         }
@@ -321,13 +335,11 @@ export function createCallDetection({
       // Apps no longer in the list stop counting, without ending (or stopping) anything.
       for (const [key, session] of sessions) {
         if (isCallApp(session.call.bundleId)) continue
-        session.cancelDetection()
-        session.cancelEnd()
-        sessions.delete(key)
+        dropSession(key)
         meetingCalls.delete(key)
-        if (pending?.key === key) withdrawOffer()
       }
       updateWatcher(true)
+      offerNext()
       if (!watcherNeeded()) recentMicrophoneApps = []
     },
     async dispose() {

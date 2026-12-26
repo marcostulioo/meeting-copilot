@@ -200,6 +200,35 @@ describe('the call watcher', () => {
     ])
   })
 
+  test('started again while it is still stopping, a new helper runs once the old one exits', async () => {
+    const fake = await fakeCallWatcher({ lines: [{ event: 'ready', input: [], output: [] }] })
+    const { watcher, uses } = start(fake.helperPath)
+    await until('ready', () => uses.length === 1)
+    const first = fake.args().pid
+
+    const stopped = watcher.stop()
+    watcher.start()
+    await stopped
+    await until('the new helper', () => uses.length === 2)
+
+    expect(fake.args().pid).not.toBe(first)
+    expect(isAlive(first)).toBe(false)
+    expect(watcher.status).toEqual({ state: 'running' })
+  })
+
+  test('a stop after a start that was waiting for the old helper cancels it', async () => {
+    const fake = await fakeCallWatcher({ lines: [{ event: 'ready', input: [], output: [] }] })
+    const { watcher, uses } = start(fake.helperPath)
+    await until('ready', () => uses.length === 1)
+
+    const stopped = watcher.stop()
+    watcher.start()
+    await watcher.stop()
+    await stopped
+
+    expect(watcher.status).toEqual({ state: 'off' })
+  })
+
   test('is unavailable when the helper was not built, saying how to build it', async () => {
     const { watcher, statuses } = start(undefined)
 

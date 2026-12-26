@@ -54,6 +54,9 @@ export function createCallWatcher({
   let exited: Promise<void> = Promise.resolve()
   /** Stops the running helper; set by `start`. */
   let stopHelper: (() => Promise<void>) | undefined
+  /** The helper is being stopped; a `start` meanwhile starts a new one once it has exited. */
+  let stopping = false
+  let startAfterExit = false
 
   const setStatus = (next: CallWatcherStatus): void => {
     status = next
@@ -61,7 +64,10 @@ export function createCallWatcher({
   }
 
   function start(): void {
-    if (child) return
+    if (child) {
+      if (stopping) startAfterExit = true
+      return
+    }
     if (!helperPath || !existsSync(helperPath))
       return setStatus({ state: 'unavailable', reason: NOT_BUILT })
 
@@ -69,7 +75,7 @@ export function createCallWatcher({
     for (const prefix of excludeBundles) args.push('--exclude-bundle', prefix)
     const helper = spawn(helperPath, args, { stdio: ['pipe', 'pipe', 'pipe'] })
     child = helper
-    let stopping = false
+    stopping = false
     let errorReason: string | undefined
     let stderr = ''
     let pending = ''
@@ -101,8 +107,13 @@ export function createCallWatcher({
         if (settled) return
         settled = true
         if (child === helper) child = undefined
+        stopping = false
         setStatus(next)
         resolve()
+        if (startAfterExit) {
+          startAfterExit = false
+          start()
+        }
       }
       helper.on('error', (error) =>
         settle({
@@ -139,6 +150,7 @@ export function createCallWatcher({
     },
     start,
     async stop() {
+      startAfterExit = false
       if (child) await stopHelper?.()
       else if (status.state !== 'unavailable' && status.state !== 'off') setStatus({ state: 'off' })
     }

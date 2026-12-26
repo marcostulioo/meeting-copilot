@@ -247,6 +247,36 @@ describe('offering to record a call', () => {
     expect(offers.map((o) => o.call.bundleId)).toEqual([ZOOM.bundleId])
   })
 
+  test('a call that starts while another offer is up is offered once that one is answered', async () => {
+    const { watcher, offers } = await setUp()
+    watcher.report([ZOOM])
+    watcher.report([ZOOM, TEAMS])
+
+    offers[0].answer.dismiss()
+
+    expect(offers.map((o) => o.call.bundleId)).toEqual([ZOOM.bundleId, TEAMS.bundleId])
+  })
+
+  test('a call that started while a Meeting was starting is offered if the start failed', async () => {
+    const { watcher, offers, recorder, t } = await setUp()
+    const startMeeting = t.engine.startMeeting
+    let failStart: (error: Error) => void = () => {}
+    t.engine.startMeeting = () =>
+      new Promise((_, reject) => {
+        failStart = reject
+      })
+    const starting = recorder.toggle()
+    watcher.report([ZOOM])
+    expect(offers).toEqual([])
+
+    failStart(new Error('disk full'))
+    await starting
+    t.engine.startMeeting = startMeeting
+
+    expect(recorder.state.status).toBe('idle')
+    expect(offers.map((o) => o.call.bundleId)).toEqual([ZOOM.bundleId])
+  })
+
   test('an app the User added is named as the helper names it; bundle ids match in any case', async () => {
     const calls = { bundleId: 'com.example.Calls', name: 'Example Calls' }
     const { watcher, offers } = await setUp({ callApps: ['COM.EXAMPLE.CALLS'] })
@@ -362,6 +392,20 @@ describe('stopping when the call ends', () => {
     expect(recorder.state.status).toBe('recording')
   })
 
+  test('other apps starting and stopping sound do not push the end of a quiet call back', async () => {
+    const { watcher, clock, recorder, settle } = await recordingAZoomCall()
+
+    watcher.report([])
+    clock.advance(20_000)
+    watcher.report([], [CHROME])
+    clock.advance(5_000)
+    watcher.report([], [])
+    clock.advance(CALL_ENDED_AFTER_MS - 25_000)
+    await settle()
+
+    expect(recorder.state.status).toBe('idle')
+  })
+
   test('waits for every call in the Meeting to end', async () => {
     const { watcher, clock, recorder, settle, stopped } = await recordingAZoomCall()
     watcher.report([ZOOM, TEAMS])
@@ -385,6 +429,20 @@ describe('stopping when the call ends', () => {
     await recorder.toggle()
 
     watcher.report([])
+    clock.advance(CALL_ENDED_AFTER_MS)
+    await settle()
+
+    expect(recorder.state.status).toBe('idle')
+  })
+
+  test('applies to a muted call (sound still playing) when the Meeting is started by hand', async () => {
+    const { watcher, clock, recorder, settle, offers } = await setUp()
+    watcher.report([ZOOM])
+    offers[0].answer.dismiss()
+    watcher.report([], [ZOOM])
+    await recorder.toggle()
+
+    watcher.report([], [])
     clock.advance(CALL_ENDED_AFTER_MS)
     await settle()
 
