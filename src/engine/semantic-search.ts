@@ -69,6 +69,55 @@ export function nearest<T>(
   return best
 }
 
+/** The Segment a hit points at; undefined for a hit on a Meeting's title or User Notes. */
+const segmentIdOf = (hit: SearchHit): number | undefined =>
+  hit.match.source === 'segment' ? hit.match.segmentId : undefined
+
+/** How close a Segment must be to a Question to be sent with it (see `questionHits`). */
+export interface QuestionFloors {
+  /** For a Segment that also shares a word with the Question: search by meaning's own floor. */
+  withWords: number
+  /** For a Segment found by meaning alone: higher, since nothing else says it is relevant. */
+  meaningOnly: number
+}
+
+/**
+ * The relevance gate of a Question (ticket 33): which word hits and which Segments close in
+ * meaning may be sent to the provider. Sharing a word is not enough (a Question about a football
+ * match shares "ano" with half the Meetings), so a word hit goes only when its Segment is also as
+ * close in meaning as search asks; a Segment that shares no word must be closer still. `scored` is
+ * every Segment in reach with its similarity to the Question; a word hit with no similarity
+ * (search by meaning off or paused, or its Meeting not indexed yet) cannot be judged and goes as
+ * before. At most `meaningCandidates` meaning hits, closest first.
+ */
+export function questionHits(
+  words: SearchHit[],
+  scored: { item: SearchHit; similarity: number }[],
+  floors: QuestionFloors,
+  meaningCandidates: number
+): { words: SearchHit[]; meaning: SearchHit[] } {
+  const closeness = new Map(scored.map(({ item, similarity }) => [segmentIdOf(item), similarity]))
+  return {
+    words: words.filter((hit) => {
+      const close = closeness.get(segmentIdOf(hit))
+      return close === undefined || close >= floors.withWords
+    }),
+    meaning: scored
+      .filter(({ similarity }) => similarity >= floors.meaningOnly)
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, meaningCandidates)
+      .map(({ item }) => item)
+  }
+}
+
+/** Every stored item with its similarity to a unit-length query vector, in the stored order. */
+export function scoreAll<T>(
+  query: Float32Array,
+  stored: Iterable<StoredVector<T>>
+): { item: T; similarity: number }[] {
+  return Array.from(stored, ({ vector, item }) => ({ item, similarity: similarity(query, vector) }))
+}
+
 /** Reciprocal rank fusion's constant: how much the first ranks weigh over the next ones. */
 export const RRF_K = 60
 

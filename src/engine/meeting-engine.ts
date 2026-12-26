@@ -27,7 +27,14 @@ import {
   ProcessEmbedder,
   type StartEmbeddingProcess
 } from './embedder'
-import { fuseHits, nearest, segmentTexts, toVectorBlob } from './semantic-search'
+import {
+  fuseHits,
+  nearest,
+  questionHits,
+  scoreAll,
+  segmentTexts,
+  toVectorBlob
+} from './semantic-search'
 import { questionMatchQuery, toMatchQuery } from './search-query'
 import {
   answerRequestBody,
@@ -160,6 +167,12 @@ export interface EmbeddingOptions {
   maxTokens?: number
   /** How close a Segment must be to a query to be found by meaning (cosine similarity). */
   minSimilarity: number
+  /**
+   * How close a Segment found by meaning alone must be to a Question to be sent with it; one that
+   * shares a word with the Question needs `minSimilarity` (see `questionHits`). Default:
+   * `minSimilarity`.
+   */
+  questionMinSimilarity?: number
   /** Segments before and after each one embedded with it, as context. Default 1. */
   contextSegments?: number
   /** How long the process stays up with no work. Default: 60 s. */
@@ -803,29 +816,64 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   /**
-   * Segments of Meetings inside the vector retention window (within the scope) whose meaning is
-   * close to `query`, closest first. None when search by meaning is off, fails or takes too long,
-   * and never beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
+   * The query's vector; undefined when search by meaning is off, fails or takes too long, and never
+   * beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
    */
-  async function meaningHits(query: string, scope: FolderScope | undefined): Promise<SearchHit[]> {
-    if (!embedder || transcribersUp > 0 || meetingInProgress()) return []
-    let queryVector: Float32Array
+  async function queryVector(query: string): Promise<Float32Array | undefined> {
+    if (!embedder || transcribersUp > 0 || meetingInProgress()) return undefined
     try {
-      ;[queryVector] = await withTimeout(
+      const [vector] = await withTimeout(
         embedder.embed([(embeddingOptions!.queryPrefix ?? '') + query], 'query'),
         embeddingOptions!.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS
       )
+      return closed ? undefined : vector
     } catch (error) {
       if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)
-      return []
+      return undefined
     }
-    if (closed) return []
+  }
+
+  /**
+   * Segments of Meetings inside the vector retention window (within the scope) whose meaning is
+   * close to `query`, closest first. None when search by meaning cannot run (see `queryVector`).
+   */
+  async function meaningHits(query: string, scope: FolderScope | undefined): Promise<SearchHit[]> {
+    const vector = await queryVector(query)
+    if (!vector) return []
     return nearest(
-      queryVector,
+      vector,
       store.segmentVectors(vectorCutoff(), embeddingModel, scope),
       MEANING_CANDIDATES,
       embeddingOptions!.minSimilarity
     ).map(({ item }) => item)
+  }
+
+  /**
+   * The Segments a Question is answered from, best first: its word hits and the Segments close to
+   * it in meaning, through the relevance gate (`questionHits`), fused as search fuses them.
+   */
+  async function questionSegments(
+    question: string,
+    since: string,
+    scope: FolderScope | undefined
+  ): Promise<SearchHit[]> {
+    const match = questionMatchQuery(question)
+    const words = match ? store.searchSegments(match, since, scope, ASK_WORD_CANDIDATES) : []
+    const vector = await queryVector(question)
+    const scored = vector
+      ? scoreAll(vector, store.segmentVectors(since, embeddingModel, scope))
+      : []
+    const minSimilarity = embeddingOptions?.minSimilarity ?? 0
+    const gated = questionHits(
+      words,
+      scored,
+      {
+        withWords: minSimilarity,
+        meaningOnly: embeddingOptions?.questionMinSimilarity ?? minSimilarity
+      },
+      MEANING_CANDIDATES
+    )
+    return fuseHits(gated.words, gated.meaning, ASK_SEGMENTS)
   }
 
   /**
@@ -1604,9 +1652,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const since = vectorCutoff()
       if (store.countReadyMeetings(since, scope) === 0) return notFound('no-recent-meetings')
 
-      const match = questionMatchQuery(text)
-      const words = match ? store.searchSegments(match, since, scope, ASK_WORD_CANDIDATES) : []
-      const hits = fuseHits(words, await meaningHits(text, scope), ASK_SEGMENTS)
+      const hits = await questionSegments(text, since, scope)
       if (hits.length === 0) return notFound('nothing-relevant')
 
       const excerpts = excerptsAround(hits)

@@ -62,6 +62,7 @@ function startEngine(): MeetingEngine {
       passagePrefix: models.embedding.passagePrefix,
       maxTokens: models.embedding.maxTokens,
       minSimilarity: models.embedding.minSimilarity,
+      questionMinSimilarity: models.embedding.questionMinSimilarity,
       contextSegments: models.embedding.contextSegments,
       workerPath: join(__dirname, 'embedding-worker.js'),
       startProcess: startEmbeddingUtilityProcess

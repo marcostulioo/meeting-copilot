@@ -82,6 +82,7 @@
     "passagePrefix": "passage: ",
     "maxTokens": 512,
     "minSimilarity": 0.86,
+    "questionMinSimilarity": 0.875,
     "contextSegments": 1
   }
 }

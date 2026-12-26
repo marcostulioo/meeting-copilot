@@ -36,6 +36,8 @@ async function startAsking(
     clock?: () => Date
     /** Search by meaning off (its model not downloaded): Questions find Segments by words. */
     withoutEmbedding?: boolean
+    /** How close a Segment found by meaning alone must be to a Question (default: as search). */
+    questionMinSimilarity?: number
     environmentApiKey?: string
   } = {}
 ): Promise<TestEngine> {
@@ -46,7 +48,12 @@ async function startAsking(
       whisperIdleTimeoutMs: 100,
       ...(!options.withoutEmbedding && {
         fakeEmbedding: options.fakeEmbedding ?? { concepts },
-        embedding: { contextSegments: 0 }
+        embedding: {
+          contextSegments: 0,
+          ...(options.questionMinSimilarity !== undefined && {
+            questionMinSimilarity: options.questionMinSimilarity
+          })
+        }
       }),
       ...(options.environmentApiKey !== undefined && {
         summary: { environmentApiKey: options.environmentApiKey }
@@ -310,17 +317,50 @@ describe('asking a Question about recent Meetings', () => {
     })
   })
 
-  test('also finds Segments sharing any of the Question’s words, such as a name the model does not know', async () => {
-    t = await startAsking([
-      [
-        { start: 0, end: 3, text: 'Bom dia a todos.' },
-        { start: 3, end: 7, text: 'O Kubernetes vai substituir as máquinas virtuais.' },
-        { start: 7, end: 11, text: 'Isso fica para o próximo trimestre.' },
-        { start: 11, end: 14, text: 'Obrigado, pessoal.' }
-      ]
-    ])
+  test('sends nothing when the Question only shares a word with a Segment about something else', async () => {
+    t = await startAsking([budgetMeeting])
+    await importIndexed(t)
+
+    // "trimestre" is in the budget Segment, which is about something else.
+    const answer = await t.engine.askMeetings('Quem ganhou o campeonato do trimestre?')
+
+    expect(answer).toEqual({ kind: 'not-found', reason: 'nothing-relevant', windowDays: 30 })
+    expect(questionsSent(t)).toEqual([])
+  })
+
+  test('sends a Segment found by meaning alone only when it is closer to the Question than search asks', async () => {
+    t = await startAsking([budgetMeeting], { questionMinSimilarity: 0.75 })
     const meeting = await importIndexed(t)
-    const kubernetes = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+
+    // Close enough for search to show it as "similar meaning"…
+    const found = await t.engine.hybridSearch('quanto dinheiro vamos gastar?')
+    expect(found.map((hit) => hit.match)).toContainEqual(
+      expect.objectContaining({ segmentId: budget.id })
+    )
+    // …but not to send it with a Question.
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar?')
+
+    expect(answer).toEqual({ kind: 'not-found', reason: 'nothing-relevant', windowDays: 30 })
+    expect(questionsSent(t)).toEqual([])
+  })
+
+  test('sends a Segment sharing a word with the Question when it is as close as search asks', async () => {
+    t = await startAsking(
+      [
+        [
+          { start: 0, end: 3, text: 'Bom dia a todos.' },
+          { start: 3, end: 7, text: 'O Kubernetes vai substituir as máquinas virtuais.' },
+          { start: 7, end: 11, text: 'Isso fica para o próximo trimestre.' },
+          { start: 11, end: 14, text: 'Obrigado, pessoal.' },
+          { start: 14, end: 17, text: 'Até amanhã.' }
+        ]
+      ],
+      // Closer than meaning alone needs for a Question, so the shared word is what sends it.
+      { questionMinSimilarity: 0.75 }
+    )
+    const meeting = await importIndexed(t)
+    const [greeting, kubernetes, quarter, thanks] = t.engine.getMeeting(meeting.id)!.finalTranscript
     answerQuestionsWith(t, () =>
       claims({
         text: 'O Kubernetes vai substituir as máquinas virtuais.',
@@ -328,10 +368,16 @@ describe('asking a Question about recent Meetings', () => {
       })
     )
 
-    const answer = await t.engine.askMeetings('O que foi dito sobre o kubernetes?')
+    const answer = await t.engine.askMeetings('Quanto custa o kubernetes?')
 
     expect(answer.kind).toBe('answered')
-    expect(questionsSent(t)[0].body.messages[1].content).toContain(`#${kubernetes.id} `)
+    const excerpts = questionsSent(t)[0].body.messages[1].content as string
+    expect([...excerpts.matchAll(/^#(\d+) /gm)].map((m) => Number(m[1]))).toEqual([
+      greeting.id,
+      kubernetes.id,
+      quarter.id
+    ])
+    expect(excerpts).not.toContain(`#${thanks.id} `)
   })
 
   test('answers from the Question’s words alone when search by meaning is off', async () => {

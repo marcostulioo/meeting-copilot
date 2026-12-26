@@ -168,6 +168,7 @@ test('Questions: retrieval, then Answers with --yes', async () => {
       passagePrefix: models.embedding.passagePrefix,
       maxTokens: models.embedding.maxTokens,
       minSimilarity: models.embedding.minSimilarity,
+      questionMinSimilarity: models.embedding.questionMinSimilarity,
       contextSegments: models.embedding.contextSegments
     }
   })
