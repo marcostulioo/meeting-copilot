@@ -345,9 +345,7 @@ export class Store {
   }
 
   listMeetings(): Meeting[] {
-    const rows = this.db
-      .prepare('SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC')
-      .all()
+    const rows = this.db.prepare('SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC').all()
     return (rows as unknown as MeetingRow[]).map(toMeeting)
   }
 
@@ -629,7 +627,8 @@ export class Store {
   /** The Meeting's User Notes; empty when the User wrote none. */
   getUserNotes(id: string): string {
     const row = this.db.prepare('SELECT text FROM user_notes WHERE meeting_id = ?').get(id) as
-      { text: string } | undefined
+      | { text: string }
+      | undefined
     return row?.text ?? ''
   }
 
@@ -717,7 +716,8 @@ export class Store {
   /** The setting stored under `key`, parsed from JSON; undefined when it was never set. */
   getSetting<T>(key: string): T | undefined {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      { value: string } | undefined
+      | { value: string }
+      | undefined
     return row ? (JSON.parse(row.value) as T) : undefined
   }
 

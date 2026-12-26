@@ -99,10 +99,7 @@ export function registerIpc(
       try {
         result.imported.push(await engine.importFile(filePath))
       } catch (error) {
-        result.failed.push({
-          filePath,
-          reason: error instanceof Error ? error.message : String(error)
-        })
+        result.failed.push({ filePath, reason: error instanceof Error ? error.message : String(error) })
       }
     }
     return result
