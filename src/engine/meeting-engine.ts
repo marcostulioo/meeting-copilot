@@ -1150,6 +1150,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     'transcribed again. To transcribe future Meetings again, keep their audio in Settings.'
 
   /** The Meeting, if it can be transcribed again: ready, with its audio kept. Throws why not. */
+  /** Meetings whose kept audio is being read for a re-transcription that hasn't started yet. */
+  const preparingRetranscription = new Set<string>()
+
   function retranscribable(meeting: Meeting | undefined): Meeting {
     if (meeting?.stage !== 'ready') {
       throw new Error(
@@ -1504,12 +1507,23 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       const meeting = store.getMeeting(meetingId)
       if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
-      const recorded = await keptAudioOf(retranscribable(meeting))
-      // Checked again: the Meeting may have changed while its audio was read (a second request,
-      // the retention check deleting the audio, the User deleting the Meeting).
-      retranscribable(store.getMeeting(meetingId))
-      moveToStage(meetingId, 'transcribing')
-      track(retranscribe(meetingId, recorded))
+      retranscribable(meeting)
+      // Claimed before reading the audio, so of two requests at once the first one asked wins
+      // (otherwise whichever audio read finished first would).
+      if (preparingRetranscription.has(meetingId)) {
+        throw new Error('Only a ready Meeting can be transcribed again (this one is transcribing)')
+      }
+      preparingRetranscription.add(meetingId)
+      try {
+        const recorded = await keptAudioOf(meeting)
+        // Checked again: the Meeting may have changed while its audio was read (the retention
+        // check deleting the audio, the User deleting the Meeting).
+        retranscribable(store.getMeeting(meetingId))
+        moveToStage(meetingId, 'transcribing')
+        track(retranscribe(meetingId, recorded))
+      } finally {
+        preparingRetranscription.delete(meetingId)
+      }
     },
 
     getProvisionalTranscript(meetingId) {
