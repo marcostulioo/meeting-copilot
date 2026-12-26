@@ -96,6 +96,9 @@ export default defineConfig(({ mode }) => {
           // Entry of the Speaker separation process: it runs in a child process, out of the
           // coverage tool's reach, and is exercised by the engine tests through that process.
           'src/engine/diarization-worker.ts',
+          // The same for search by meaning's embedding process (ticket 26).
+          'src/engine/embedding-protocol.ts',
+          'src/engine/embedding-worker.ts',
           'src/renderer/src/main.tsx',
           // Entry of the MCP server process: exercised over stdio by tests/mcp, out of the
           // coverage tool's reach.

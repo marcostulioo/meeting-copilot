@@ -11,6 +11,7 @@ import { readFileSync, statSync } from 'node:fs'
 import * as ort from 'onnxruntime-node'
 import type { EmbeddingReply, EmbeddingRequest } from './embedding-protocol'
 import { writeExternalDataGraph } from './onnx-external-data.ts'
+import { tokenBatches } from './token-batches.ts'
 import { UnigramTokenizer } from './unigram-tokenizer.ts'
 
 /** Electron's channel to the parent in a utilityProcess; absent in a Node child process. */
@@ -30,8 +31,12 @@ function reply(message: EmbeddingReply): void {
   else process.send?.(message)
 }
 
-/** Texts embedded together: enough to keep the CPU busy, few enough to answer a search fast. */
-const BATCH = 16
+/**
+ * Tokens per batch, padding included: enough to keep the CPU busy, few enough that the model's
+ * working memory stays small (~140 MB for multilingual-e5-small; 16 texts of 300 tokens took
+ * ~500 MB). See evals/results/retrieval.md.
+ */
+const TOKENS_PER_BATCH = 1024
 
 interface Model {
   session: ort.InferenceSession
@@ -52,7 +57,9 @@ function load({ modelPath, tokenizerPath, threads }: EmbeddingRequest): Promise<
     const session = await ort.InferenceSession.create(graphPath, {
       intraOpNumThreads: threads,
       interOpNumThreads: 1,
-      graphOptimizationLevel: 'all'
+      graphOptimizationLevel: 'all',
+      // The arena keeps the largest batch's memory for the life of the process.
+      enableCpuMemArena: false
     })
     const tokenizer = UnigramTokenizer.fromTokenizerJson(readFileSync(tokenizerPath))
     return { session, tokenizer, withTokenTypes: session.inputNames.includes('token_type_ids') }
@@ -69,22 +76,17 @@ function isNewer(path: string, than: string): boolean {
 }
 
 /** Mean of the token vectors (padding left out), scaled to unit length. */
-async function embedBatch(
-  model: Model,
-  texts: string[],
-  maxTokens: number
-): Promise<Float32Array[]> {
-  const encoded = texts.map((text) => model.tokenizer.encode(text, maxTokens))
+async function embedBatch(model: Model, encoded: number[][]): Promise<Float32Array[]> {
   const length = Math.max(...encoded.map((ids) => ids.length))
-  const ids = new BigInt64Array(texts.length * length)
-  const mask = new BigInt64Array(texts.length * length)
+  const ids = new BigInt64Array(encoded.length * length)
+  const mask = new BigInt64Array(encoded.length * length)
   encoded.forEach((tokens, row) =>
     tokens.forEach((id, column) => {
       ids[row * length + column] = BigInt(id)
       mask[row * length + column] = 1n
     })
   )
-  const dims = [texts.length, length]
+  const dims = [encoded.length, length]
   const feeds: Record<string, ort.Tensor> = {
     input_ids: new ort.Tensor('int64', ids, dims),
     attention_mask: new ort.Tensor('int64', mask, dims)
@@ -109,17 +111,31 @@ async function embedBatch(
   })
 }
 
+/**
+ * Garbage collection on demand (the process starts with --expose-gc). A batch's tensors live
+ * outside V8's heap, which does not see them grow, so without it a run of batches piles up
+ * hundreds of MB before a collection.
+ */
+const gc = (globalThis as { gc?: () => void }).gc
+
 // Requests are answered one at a time, in order.
 let queue = Promise.resolve()
 onRequest((request) => {
   queue = queue.then(async () => {
     try {
       const model = await load(request)
-      const vectors: Float32Array[] = []
-      for (let i = 0; i < request.texts.length; i += BATCH) {
-        vectors.push(
-          ...(await embedBatch(model, request.texts.slice(i, i + BATCH), request.maxTokens))
+      const encoded = request.texts.map((text) => model.tokenizer.encode(text, request.maxTokens))
+      const vectors: Float32Array[] = new Array(encoded.length)
+      for (const batch of tokenBatches(
+        encoded.map((tokens) => tokens.length),
+        TOKENS_PER_BATCH
+      )) {
+        const embedded = await embedBatch(
+          model,
+          batch.map((index) => encoded[index])
         )
+        batch.forEach((index, i) => (vectors[index] = embedded[i]))
+        gc?.()
       }
       reply({ id: request.id, type: 'vectors', vectors })
     } catch (error) {

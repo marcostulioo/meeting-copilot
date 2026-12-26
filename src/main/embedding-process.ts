@@ -10,6 +10,8 @@ export const startEmbeddingUtilityProcess: StartEmbeddingProcess = (workerPath) 
   const child = utilityProcess.fork(workerPath, [], {
     serviceName: 'Meeting Copilot search by meaning',
     stdio: 'ignore',
+    // The worker collects garbage after each batch (see embedding-worker.ts).
+    execArgv: ['--expose-gc'],
     // A signed, hardened app may only load the unsigned native addon from this helper.
     allowLoadingUnsignedLibraries: true
   })
@@ -17,6 +19,7 @@ export const startEmbeddingUtilityProcess: StartEmbeddingProcess = (workerPath) 
     send: (request) => child.postMessage(request),
     onReply: (listener) => child.on('message', listener),
     onExit: (listener) => child.once('exit', (code) => listener(`exit code ${code}`)),
-    kill: () => void child.kill()
+    kill: () => void child.kill(),
+    pid: child.pid
   }
 }

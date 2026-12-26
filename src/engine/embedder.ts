@@ -14,6 +14,8 @@ export interface EmbeddingProcess {
   /** Called once the process is gone, with how it ended (e.g. "exit code 1"). */
   onExit(listener: (how: string) => void): void
   kill(): void
+  /** The OS process id, where known (evals read its footprint). */
+  readonly pid?: number
 }
 
 /** Starts the process that runs the worker script at `workerPath`. */
@@ -21,9 +23,10 @@ export type StartEmbeddingProcess = (workerPath: string) => EmbeddingProcess
 
 /** Starts the worker as a Node child process (vectors cross as typed arrays: advanced serialization). */
 export const forkEmbeddingProcess: StartEmbeddingProcess = (workerPath) => {
-  // No inherited execArgv: the parent may run under a test runner's loaders.
+  // Not the parent's execArgv (it may run under a test runner's loaders); gc on demand (see the
+  // worker).
   const child = fork(workerPath, [], {
-    execArgv: [],
+    execArgv: ['--expose-gc'],
     serialization: 'advanced',
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   })
@@ -42,7 +45,8 @@ export const forkEmbeddingProcess: StartEmbeddingProcess = (workerPath) => {
         listener(errorOutput.length ? `${how}: ${errorOutput.join(' | ')}` : how)
       })
     },
-    kill: () => child.kill()
+    kill: () => child.kill(),
+    pid: child.pid
   }
 }
 
