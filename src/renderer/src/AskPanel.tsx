@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react'
-import type { Answer, Citation, SettingsState } from '../../engine/types'
+import type {
+  Answer,
+  Citation,
+  FolderScope,
+  SettingsState,
+  UnavailableReason
+} from '../../engine/types'
 import { formatTimestamp, providerLabel, UNTITLED } from './format'
 
 /** A Question the User asked while the window is open, and what came of it. */
 export interface AskedQuestion {
   id: number
   question: string
+  /** Where it was asked: a Folder (or the Meetings in none), or undefined for all Meetings. */
+  scope: FolderScope | undefined
   /** The Folder it was asked in, by name; null for all Meetings. */
   folderName: string | null
   outcome:
@@ -21,12 +29,15 @@ export interface AskedQuestion {
 export function AskPanel({
   asked,
   onAsk,
+  onRetry,
   folderName,
   onOpenCitation
 }: {
   /** Newest first. */
   asked: AskedQuestion[]
   onAsk(question: string): void
+  /** Asks a Question again, where it was asked, e.g. once search by meaning can run. */
+  onRetry(entry: AskedQuestion): void
   /** The Folder shown, by name: Questions are asked within it. Null for all Meetings. */
   folderName: string | null
   onOpenCitation(citation: Citation): void
@@ -115,6 +126,7 @@ export function AskPanel({
                 entry={entry}
                 onOpenCitation={onOpenCitation}
                 onOpenSettings={openSettings}
+                onRetry={asking ? undefined : () => onRetry(entry)}
               />
             </li>
           ))}
@@ -124,14 +136,34 @@ export function AskPanel({
   )
 }
 
+/**
+ * Why a Question was not looked into and when it will work again. Search by meaning picks the
+ * passages a Question sends; when it cannot run, nothing is sent (ticket 34).
+ */
+const unavailableText: Record<UnavailableReason, string> = {
+  'meeting-in-progress':
+    'A Meeting is being recorded. Questions work again once it is processed: search by meaning, which picks the passages to send, never runs beside a Meeting.',
+  processing:
+    'A Meeting is being processed. Questions work again once it is ready: search by meaning, which picks the passages to send, never runs beside a Meeting.',
+  'model-missing':
+    'Questions need the search by meaning model, which is not on this Mac. Download it in setup, then reopen Meeting Copilot.',
+  'timed-out':
+    'Search by meaning, which picks the passages to send, took too long to start. Try again in a moment.',
+  failed:
+    'Search by meaning, which picks the passages to send, failed. Try again; if it keeps failing, reopen Meeting Copilot.'
+}
+
 function Outcome({
   entry,
   onOpenCitation,
-  onOpenSettings
+  onOpenSettings,
+  onRetry
 }: {
   entry: AskedQuestion
   onOpenCitation(citation: Citation): void
   onOpenSettings(): void
+  /** Absent while another Question is being asked. */
+  onRetry?: () => void
 }): React.JSX.Element {
   const { outcome } = entry
   if (outcome.state === 'asking') {
@@ -154,6 +186,20 @@ function Outcome({
     )
   }
   const { answer } = outcome
+  if (answer.kind === 'unavailable') {
+    return (
+      <div className="ask-unavailable">
+        <p className="not-found">
+          {unavailableText[answer.reason]} Nothing was sent to the Summary provider.
+        </p>
+        {answer.reason !== 'model-missing' && (
+          <button type="button" onClick={onRetry} disabled={!onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+    )
+  }
   if (answer.kind === 'not-found') {
     const days = `the last ${answer.windowDays} days`
     return (

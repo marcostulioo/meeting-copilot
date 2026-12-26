@@ -146,6 +146,72 @@ describe('asking about recent Meetings', () => {
     ).toBeVisible()
   })
 
+  test.each([
+    [
+      'meeting-in-progress',
+      'A Meeting is being recorded. Questions work again once it is processed: search by meaning, which picks the passages to send, never runs beside a Meeting. Nothing was sent to the Summary provider.'
+    ],
+    [
+      'processing',
+      'A Meeting is being processed. Questions work again once it is ready: search by meaning, which picks the passages to send, never runs beside a Meeting. Nothing was sent to the Summary provider.'
+    ],
+    [
+      'timed-out',
+      'Search by meaning, which picks the passages to send, took too long to start. Try again in a moment. Nothing was sent to the Summary provider.'
+    ],
+    [
+      'failed',
+      'Search by meaning, which picks the passages to send, failed. Try again; if it keeps failing, reopen Meeting Copilot. Nothing was sent to the Summary provider.'
+    ]
+  ] as const)(
+    'says why it could not look when search by meaning cannot run (%s), and asks again',
+    async (reason, message) => {
+      const meeting = planning()
+      const clients = api.saveFolder('Clients')
+      planning({ folder: clients })
+      api.answerWith(async () => ({ kind: 'unavailable', reason }))
+      render(<HistoryWindow />)
+      await userEvent.click(
+        await within(screen.getByRole('navigation', { name: 'Folders' })).findByRole('button', {
+          name: /Clients/
+        })
+      )
+      await openAsk()
+      await ask('Quem vai corrigir o login?')
+
+      const entry = within(answers()).getAllByRole('listitem')[0]
+      expect(await within(entry).findByText(message)).toBeVisible()
+
+      api.answerWith(async () =>
+        answered([{ text: 'O Bruno corrige o login.', citations: [citationOf(meeting, 1)] }])
+      )
+      await userEvent.click(within(entry).getByRole('button', { name: 'Try again' }))
+
+      expect(await within(entry).findByText('O Bruno corrige o login.')).toBeVisible()
+      expect(within(answers()).getAllByRole('listitem')).toHaveLength(2) // the entry and its claim
+      expect(api.questions).toEqual([
+        { question: 'Quem vai corrigir o login?', scope: { folderId: clients.id } },
+        { question: 'Quem vai corrigir o login?', scope: { folderId: clients.id } }
+      ])
+    }
+  )
+
+  test('says how to get the search by meaning model, with nothing to try again until then', async () => {
+    planning()
+    api.answerWith(async () => ({ kind: 'unavailable', reason: 'model-missing' }))
+    render(<HistoryWindow />)
+    await openAsk()
+
+    await ask('Quem vai corrigir o login?')
+
+    expect(
+      await within(answers()).findByText(
+        'Questions need the search by meaning model, which is not on this Mac. Download it in setup, then reopen Meeting Copilot. Nothing was sent to the Summary provider.'
+      )
+    ).toBeVisible()
+    expect(within(answers()).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   test('asks within the Folder shown and says so', async () => {
     const clients = api.saveFolder('Clients')
     planning({ folder: clients })

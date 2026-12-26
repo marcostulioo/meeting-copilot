@@ -50,6 +50,11 @@ export interface Transcriber {
   transcribeSamples(samples: Int16Array, previousText?: string): Promise<ChunkTranscription>
   /** Starts whisper-server ahead of the first request, so that one does not wait for it. */
   warmUp(): Promise<void>
+  /**
+   * Stops whisper-server now if it has no work, instead of after its idle timeout, so something
+   * that must not share memory with it can run; does nothing while it has work.
+   */
+  stopIfIdle(): Promise<void>
   close(): Promise<void>
 }
 
@@ -110,6 +115,10 @@ export class WhisperServerTranscriber implements Transcriber {
 
     if (result.error) throw new Error(`whisper-server could not transcribe: ${result.error}`)
     return { language: result.language ?? null, ...toSegments(result.segments ?? [], previousText) }
+  }
+
+  stopIfIdle(): Promise<void> {
+    return this.sidecar.stopIfIdle()
   }
 
   close(): Promise<void> {

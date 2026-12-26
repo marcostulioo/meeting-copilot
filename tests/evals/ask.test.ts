@@ -251,6 +251,17 @@ describe('scoreAnswer', () => {
       failure: 'HTTP 500'
     })
   })
+
+  it('scores a Question that search by meaning could not judge as a failure, saying why', () => {
+    const call = { latencyMs: 5_000, costUsd: null }
+    const unavailable: Answer = { kind: 'unavailable', reason: 'timed-out' }
+    expect(scoreAnswer(question, unavailable, segments, call)).toMatchObject({
+      outcome: 'failed',
+      correct: false,
+      citations: 0,
+      failure: 'search by meaning could not run (timed-out)'
+    })
+  })
 })
 
 describe('summarizeAnswers', () => {

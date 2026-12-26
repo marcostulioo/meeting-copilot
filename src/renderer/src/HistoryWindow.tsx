@@ -215,16 +215,31 @@ export function HistoryWindow(): React.JSX.Element {
     setFromCitation(true)
   }
 
-  /** Asks a Question within the Folder shown; its Answer replaces "asking" when it arrives. */
+  /** Asks a Question within the Folder shown. */
   function askQuestion(question: string): void {
     const id = ++nextQuestionId.current
-    const update = (outcome: AskedQuestion['outcome']): void =>
-      setAsked((list) => list.map((entry) => (entry.id === id ? { ...entry, outcome } : entry)))
     setAsked((list) => [
-      { id, question, folderName: scopeName(scope, folders), outcome: { state: 'asking' } },
+      { id, question, scope, folderName: scopeName(scope, folders), outcome: { state: 'asking' } },
       ...list
     ])
-    api.askMeetings(question, scope).then(
+    send({ id, question, scope })
+  }
+
+  /** Asks a Question again in place, within the Folder it was asked in. */
+  function retryQuestion(entry: AskedQuestion): void {
+    setAsked((list) =>
+      list.map((e) => (e.id === entry.id ? { ...e, outcome: { state: 'asking' } } : e))
+    )
+    send(entry)
+  }
+
+  /** Sends a Question; its Answer replaces "asking" when it arrives. */
+  function send(asking: Pick<AskedQuestion, 'id' | 'question' | 'scope'>): void {
+    const update = (outcome: AskedQuestion['outcome']): void =>
+      setAsked((list) =>
+        list.map((entry) => (entry.id === asking.id ? { ...entry, outcome } : entry))
+      )
+    api.askMeetings(asking.question, asking.scope).then(
       (answer) => update({ state: 'answered', answer }),
       (error: unknown) => update({ state: 'failed', reason: errorText(error) })
     )
@@ -339,6 +354,7 @@ export function HistoryWindow(): React.JSX.Element {
           <AskPanel
             asked={asked}
             onAsk={askQuestion}
+            onRetry={retryQuestion}
             folderName={scopeName(scope, folders)}
             onOpenCitation={openCitation}
           />

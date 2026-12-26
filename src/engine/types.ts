@@ -318,6 +318,16 @@ export interface AnswerClaim {
 export type NotFoundReason = 'no-recent-meetings' | 'nothing-relevant' | 'unsupported'
 
 /**
+ * Why a Question was not looked into: search by meaning, which judges which Segments are relevant
+ * enough to send, cannot run now, so nothing is sent (ticket 34). A Meeting is being recorded, or
+ * processed (transcription, Speaker separation, Summary), and the embedding model never sits in
+ * memory beside them; the embedding model is not downloaded; or it did not answer in time, or
+ * failed. All but `model-missing` clear by themselves: the Question can be asked again.
+ */
+export type UnavailableReason =
+  'meeting-in-progress' | 'processing' | 'model-missing' | 'timed-out' | 'failed'
+
+/**
  * The reply to a Question, built only from Segments of the User's recent Meetings. `windowDays`
  * is how far back it looked (the vector retention Setting). Answers are never stored.
  */
@@ -331,6 +341,7 @@ export type Answer =
       model: string
     }
   | { kind: 'not-found'; reason: NotFoundReason; windowDays: number }
+  | { kind: 'unavailable'; reason: UnavailableReason }
 
 /** A Meeting rendered for export: the Markdown and a file name safe for macOS. */
 export interface MeetingMarkdown {

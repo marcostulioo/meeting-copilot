@@ -93,6 +93,16 @@ export class WhisperSidecar {
     }
   }
 
+  /**
+   * Stops whisper-server now if it has no work, as its idle timeout would later; does nothing
+   * while it has some. Resolves once the servers it stopped have exited.
+   */
+  async stopIfIdle(): Promise<void> {
+    if (this.busy > 0) return
+    this.clearIdleTimer()
+    await Promise.all([...this.live].map((server) => this.stop(server, 'idle')))
+  }
+
   async close(): Promise<void> {
     this.closed = true
     this.closing.abort()

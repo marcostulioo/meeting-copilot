@@ -7,7 +7,13 @@ import {
   type FakeAnswer,
   type RecordedRequest
 } from '../support/fake-llm-server'
-import { importReady, startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
+import {
+  type FakeInferenceAnswer,
+  importReady,
+  startWithFakeWhisperServer,
+  transcriptAnswer
+} from '../support/fake-whisper'
+import { fixturePath } from '../support/engine'
 
 let t: TestEngine | undefined
 afterEach(async () => {
@@ -28,9 +34,9 @@ const budgetMeeting: FakeSegment[] = [
   { start: 7, end: 11, text: 'A entrega do aplicativo atrasou duas semanas.' }
 ]
 
-/** An engine that answers Questions; each import says `transcripts[n]`. */
+/** An engine that answers Questions; each import says `transcripts[n]` (or answers it so). */
 async function startAsking(
-  transcripts: FakeSegment[][],
+  transcripts: (FakeSegment[] | FakeInferenceAnswer)[],
   options: {
     fakeEmbedding?: FakeEmbedding
     clock?: () => Date
@@ -38,18 +44,29 @@ async function startAsking(
     withoutEmbedding?: boolean
     /** How close a Segment found by meaning alone must be to a Question (default: as search). */
     questionMinSimilarity?: number
+    /** How long a Question waits for its vector (default: 5 s). */
+    searchTimeoutMs?: number
+    /** How long whisper-server stays up with no work (default: 100 ms). */
+    whisperIdleTimeoutMs?: number
     environmentApiKey?: string
   } = {}
 ): Promise<TestEngine> {
   return startWithFakeWhisperServer(
-    { inference: transcripts.map((segments) => transcriptAnswer(segments)) },
+    {
+      inference: transcripts.map((answer) =>
+        Array.isArray(answer) ? transcriptAnswer(answer) : answer
+      )
+    },
     {
       // whisper-server stops soon after its work, which is when indexing may start.
-      whisperIdleTimeoutMs: 100,
+      whisperIdleTimeoutMs: options.whisperIdleTimeoutMs ?? 100,
       ...(!options.withoutEmbedding && {
         fakeEmbedding: options.fakeEmbedding ?? { concepts },
         embedding: {
           contextSegments: 0,
+          ...(options.searchTimeoutMs !== undefined && {
+            searchTimeoutMs: options.searchTimeoutMs
+          }),
           ...(options.questionMinSimilarity !== undefined && {
             questionMinSimilarity: options.questionMinSimilarity
           })
@@ -380,42 +397,38 @@ describe('asking a Question about recent Meetings', () => {
     expect(excerpts).not.toContain(`#${thanks.id} `)
   })
 
-  test('answers from the Question’s words alone when search by meaning is off', async () => {
-    t = await startAsking([budgetMeeting], { withoutEmbedding: true })
-    const meeting = await importReady(t)
-    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
-    answerQuestionsWith(t, () =>
-      claims({ text: 'Falta fechar o orçamento.', citedSegmentIds: [budget.id] })
-    )
-
-    expect((await t.engine.askMeetings('quanto dinheiro vamos gastar?')).kind).toBe('not-found')
-    const answer = await t.engine.askMeetings('Como está o orçamento do trimestre?')
-
-    expect(answer.kind).toBe('answered')
-    expect(await t.embeddingRequests()).toEqual([])
-  })
-
-  test('answers from the Question’s words alone, with nothing to judge them by, when search by meaning fails', async () => {
-    t = await startAsking([budgetMeeting], { fakeEmbedding: { fail: 'no model' } })
-    const meeting = await importReady(t)
-    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
-    answerQuestionsWith(t, () => claims())
-
-    await t.engine.askMeetings('Quem ganhou o campeonato do trimestre?')
-
-    expect(questionsSent(t)[0].body.messages[1].content).toContain(`#${budget.id} `)
-  })
-
   test('matches a short word of the Question whole and skips English function words', async () => {
-    t = await startAsking([budgetMeeting], { withoutEmbedding: true })
-    await importReady(t)
+    // Meaning alone never sends a Segment here: only a word hit can.
+    t = await startAsking([budgetMeeting], { questionMinSimilarity: 0.99 })
+    const meeting = await importIndexed(t)
+    const delivery = t.engine.getMeeting(meeting.id)!.finalTranscript[2]
     answerQuestionsWith(t, () => claims())
 
     // "ENT" as a prefix would match "entrega"; "will", "we" and "this" are no content.
-    const answer = await t.engine.askMeetings('Will we see this ENT doctor?')
+    const answer = await t.engine.askMeetings('Will we see this ENT doctor about the cronograma?')
 
     expect(answer).toEqual({ kind: 'not-found', reason: 'nothing-relevant', windowDays: 30 })
     expect(questionsSent(t)).toEqual([])
+    // The whole word does match, and its Segment is close enough to be sent.
+    await t.engine.askMeetings('Will we see this entrega doctor about the cronograma?')
+    expect(questionsSent(t)[0].body.messages[1].content).toContain(`#${delivery.id} `)
+  })
+
+  test('stops an idle whisper-server at once, instead of loading the embedding model beside it, and answers from the Meeting just processed', async () => {
+    t = await startAsking([budgetMeeting], { whisperIdleTimeoutMs: 60_000 })
+    const meeting = await importReady(t)
+    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    answerQuestionsWith(t, () =>
+      claims({ text: 'Fechar o orçamento do trimestre.', citedSegmentIds: [budget.id] })
+    )
+    expect(t.events.some((e) => e.type === 'embedder-started')).toBe(false)
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar?')
+
+    expect(answer.kind).toBe('answered')
+    const stopped = t.events.findIndex((e) => e.type === 'transcriber-stopped')
+    expect(t.events[stopped]).toEqual({ type: 'transcriber-stopped', reason: 'idle' })
+    expect(t.events.findIndex((e) => e.type === 'embedder-started')).toBeGreaterThan(stopped)
   })
 
   test('answers through Ollama on this Mac, without OpenRouter’s routing or a key', async () => {
@@ -449,6 +462,74 @@ describe('when a Question cannot be answered', () => {
     )
     expect(questionsSent(t)).toEqual([])
     expect(await t.embeddingRequests()).toHaveLength(embeddingRequestsBefore)
+  })
+
+  test('sends nothing, and says how to get it, when the search by meaning model is not downloaded', async () => {
+    t = await startAsking([budgetMeeting], { withoutEmbedding: true })
+    await importReady(t)
+    answerQuestionsWith(t, () => claims())
+
+    // "orçamento" and "trimestre" match the budget Segment word for word.
+    const answer = await t.engine.askMeetings('Como está o orçamento do trimestre?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'model-missing' })
+    expect(questionsSent(t)).toEqual([])
+  })
+
+  test('sends nothing while a Meeting is recorded, starting no embedding process beside it', async () => {
+    t = await startAsking([budgetMeeting])
+    await importIndexed(t)
+    answerQuestionsWith(t, () => claims())
+    await t.engine.startMeeting()
+    const embeddingRequests = (await t.embeddingRequests()).length
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar com o orçamento?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'meeting-in-progress' })
+    expect(questionsSent(t)).toEqual([])
+    expect(await t.embeddingRequests()).toHaveLength(embeddingRequests)
+  })
+
+  test('sends nothing while a Meeting is processed, and answers once it is ready', async () => {
+    t = await startAsking([budgetMeeting, { ...transcriptAnswer(budgetMeeting), delayMs: 1_500 }])
+    await importIndexed(t)
+    answerQuestionsWith(t, () => claims())
+    const processing = await t.engine.importFile(fixturePath('planning-pt-br.m4a'))
+    await t.waitForStage(processing.id, 'transcribing')
+    const embeddingRequests = (await t.embeddingRequests()).length
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar com o orçamento?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'processing' })
+    expect(questionsSent(t)).toEqual([])
+    expect(await t.embeddingRequests()).toHaveLength(embeddingRequests)
+
+    await t.waitForStage(processing.id, 'ready')
+    const again = await t.engine.askMeetings('quanto dinheiro vamos gastar com o orçamento?')
+    expect(again.kind).toBe('not-found')
+    expect(questionsSent(t)).toHaveLength(1)
+  })
+
+  test('sends nothing when search by meaning fails, so the Question can be asked again', async () => {
+    t = await startAsking([budgetMeeting], { fakeEmbedding: { fail: 'model file is corrupt' } })
+    await importReady(t)
+    answerQuestionsWith(t, () => claims())
+
+    const answer = await t.engine.askMeetings('Como está o orçamento do trimestre?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'failed' })
+    expect(questionsSent(t)).toEqual([])
+  })
+
+  test('sends nothing when search by meaning does not answer in time', async () => {
+    t = await startAsking([budgetMeeting], { fakeEmbedding: { hang: true }, searchTimeoutMs: 200 })
+    await importReady(t)
+    answerQuestionsWith(t, () => claims())
+
+    const answer = await t.engine.askMeetings('Como está o orçamento do trimestre?')
+
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'timed-out' })
+    expect(questionsSent(t)).toEqual([])
   })
 
   test('refuses a blank Question and one too long to be a Question', async () => {
