@@ -148,6 +148,20 @@ describe('checkBudget', () => {
   })
 })
 
+describe('the search by meaning budget', () => {
+  it("takes the embedding process's peak while it indexes and searches", () => {
+    const summaries = summarizePhases([
+      sample('indexing', proc('main', 60, 120), proc('search-by-meaning', 150, 200)),
+      sample('indexing', proc('main', 60, 120), proc('search-by-meaning', 190, 240)),
+      sample('searching', proc('main', 60, 120), proc('search-by-meaning', 170, 220))
+    ])
+    const rule = checkBudget(summaries, MEMORY_BUDGET).find((check) =>
+      check.name.startsWith('Search by meaning')
+    )
+    expect(rule).toMatchObject({ measuredBytes: 190 * MB, worstPhase: 'indexing', met: true })
+  })
+})
+
 describe('the MCP server budget', () => {
   it("measures only the server's own process while an assistant is connected", () => {
     const summaries = summarizePhases([

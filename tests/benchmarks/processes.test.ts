@@ -50,6 +50,15 @@ describe('processRole', () => {
   ])('%s is %s', (args, role) => {
     expect(processRole(args)).toBe(role)
   })
+
+  it('names the forked process search by meaning while the benchmark knows it is that one', () => {
+    // Both are Electron utilityProcess forks with the same command line, never up at once.
+    const forked = `${HELPER}/Electron Helper.app/Contents/MacOS/Electron Helper --type=utility --utility-sub-type=node.mojom.NodeService`
+    expect(processRole(forked, 'search-by-meaning')).toBe('search-by-meaning')
+    expect(processRole('/opt/homebrew/bin/whisper-server --port 5000', 'search-by-meaning')).toBe(
+      'whisper-server'
+    )
+  })
 })
 
 describe('parsePs', () => {

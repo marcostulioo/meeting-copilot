@@ -106,6 +106,11 @@ export function startMenuBar(engine: MeetingEngine): {
       else if (command.type === 'call-detection') {
         engine.updateSettings({ offerToRecordCalls: command.on })
         callDetection.settingsChanged()
+      } else if (command.type === 'search') {
+        engine.hybridSearch(command.query).then(
+          (hits) => console.info(`[menu bar] search found ${hits.length} hits`),
+          (error) => console.warn(`[menu bar] ${error}`)
+        )
       } else engine.importFile(command.path).catch((error) => console.warn(`[menu bar] ${error}`))
     }
     process.on('SIGUSR2', () => {

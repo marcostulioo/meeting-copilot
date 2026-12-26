@@ -10,6 +10,7 @@ export const PROCESS_ROLES = [
   'renderer',
   'utility',
   'speaker-separation',
+  'search-by-meaning',
   'whisper-server',
   // Started by an assistant, not by the app; the benchmark samples it next to the app's tree.
   'mcp-server',
@@ -39,12 +40,20 @@ export interface PsRow {
 
 const UTILITY_ROLES: Record<string, ProcessRole> = {
   'network.mojom.NetworkService': 'network',
-  'audio.mojom.AudioService': 'audio',
-  // Electron's utilityProcess.fork: the app forks one only for Speaker separation.
-  'node.mojom.NodeService': 'speaker-separation'
+  'audio.mojom.AudioService': 'audio'
 }
+/** Electron's utilityProcess.fork: what the app forks Node processes for. */
+const FORKED = 'node.mojom.NodeService'
 
-export function processRole(args: string): ProcessRole {
+/**
+ * `forkedRole`: what a utilityProcess fork is doing. The app forks one for Speaker separation and
+ * one for search by meaning, with the same command line but never at the same time (indexing waits
+ * for processing to end), so the benchmark says which one its current phase runs.
+ */
+export function processRole(
+  args: string,
+  forkedRole: ProcessRole = 'speaker-separation'
+): ProcessRole {
   if (/(^|\/)whisper-server( |$)/.test(args)) return 'whisper-server'
   // Electron's binary (or Node) running the server entry: before 'main', whose binary it shares.
   if (/(^|\/)mcp-server\.js( |$)/.test(args)) return 'mcp-server'
@@ -54,6 +63,7 @@ export function processRole(args: string): ProcessRole {
   if (type === 'renderer') return 'renderer'
   if (type === 'utility') {
     const subType = /--utility-sub-type=(\S+)/.exec(args)?.[1] ?? ''
+    if (subType === FORKED) return forkedRole
     return UTILITY_ROLES[subType] ?? 'utility'
   }
   if (type === undefined && /\/MacOS\/Electron( |$)/.test(args)) return 'main'

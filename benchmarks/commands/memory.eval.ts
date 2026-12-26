@@ -1,6 +1,7 @@
 // Memory benchmark (ticket 15): runs the built app through LaunchServices on a throwaway data
 // folder and drives it through idle, the history window, a recorded Meeting and its processing,
-// sampling every app process's phys_footprint and RSS each second. Writes
+// sampling every app process's phys_footprint and RSS each second. After the Meeting, it waits
+// for search by meaning to index it (ticket 26) and searches it a few times. Writes
 // benchmarks/results/memory-live.json and memory-live.md (memory-import.* with an import).
 //
 //   npm run benchmark:memory                       builds the app first
@@ -38,7 +39,14 @@ import {
   type ProcessSample
 } from '../lib/memory-report'
 import { runPhases, type Phase } from '../lib/phases'
-import { appProcessTree, parseFootprint, parsePs, processRole, type PsRow } from '../lib/processes'
+import {
+  appProcessTree,
+  parseFootprint,
+  parsePs,
+  processRole,
+  type ProcessRole,
+  type PsRow
+} from '../lib/processes'
 import { writeMeetings, type FixtureMeeting } from '../../tests/support/meeting-database'
 
 const ROOT = process.cwd()
@@ -66,6 +74,11 @@ const WINDOW_MS = 20_000
 const STARTUP_SETTLE_MS = 15_000
 // The engine's whisper-server idle timeout is 3 minutes; give it some slack.
 const SIDECAR_TIMEOUT_MS = 4 * 60_000
+/** What the searching phase types, a few seconds apart. */
+const SEARCHES = ['orçamento', 'quanto dinheiro vamos gastar', 'quem fica com a tarefa', 'prazo']
+const SEARCH_GAP_MS = 3_000
+// The embedding process's idle timeout is 1 minute; give it some slack.
+const EMBEDDER_TIMEOUT_MS = 2 * 60_000
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const run = (command: string, args: string[]): string =>
@@ -87,6 +100,11 @@ const readPs = (): PsRow[] => parsePs(run('ps', ['-ww', '-A', '-o', 'pid=,ppid=,
 
 /** Processes outside the app's tree to sample too (the MCP server while it runs). */
 const extraPids = new Set<number>()
+/**
+ * What the app's utilityProcess fork is doing: Speaker separation until the Meeting is processed,
+ * then search by meaning (the two never run at once; see processRole).
+ */
+let forkedRole: ProcessRole = 'speaker-separation'
 
 function readProcesses(rootPid: number): ProcessSample[] {
   const rows = readPs()
@@ -99,7 +117,7 @@ function readProcesses(rootPid: number): ProcessSample[] {
   )
   return tree.map((row) => ({
     pid: row.pid,
-    role: processRole(row.args),
+    role: processRole(row.args, forkedRole),
     rssBytes: row.rssBytes,
     footprintBytes: footprints.get(row.pid) ?? null
   }))
@@ -138,7 +156,10 @@ function isRunning(pid: number): boolean {
   }
 }
 
-/** Meetings of 45 minutes, each with a Summary, as the app would have stored them. */
+/**
+ * Meetings of 45 minutes, each with a Summary, as the app would have stored them. All older than
+ * search by meaning's 30 days, so idle is measured without backfilling them.
+ */
 function seededMeetings(): FixtureMeeting[] {
   const script = readFileSync(join(ROOT, 'benchmarks/fixtures/meeting-ptbr.txt'), 'utf8')
     .split(/(?<=[.!?])\s+/)
@@ -146,7 +167,7 @@ function seededMeetings(): FixtureMeeting[] {
   return Array.from({ length: SEEDED_MEETINGS }, (_, i) => ({
     id: `seeded-${i}`,
     title: `Reunião ${i + 1}`,
-    createdAt: new Date(Date.now() - (i + 1) * 86_400_000),
+    createdAt: new Date(Date.now() - (31 + i) * 86_400_000),
     durationMs: 45 * 60_000,
     segments: Array.from({ length: 540 }, (_, j) => ({
       speaker: `Speaker ${(j % 3) + 1}`,
@@ -243,6 +264,8 @@ test('memory benchmark', async () => {
           : `importing the ${clipSeconds} s clip: Final Transcript, Speaker separation, Summary`,
       'sidecar-idle-timeout': "waiting for whisper-server's idle timeout",
       'idle-after-meeting': 'menu bar only again, sidecars gone',
+      indexing: 'search by meaning embeds the Meeting, once whisper-server has stopped',
+      searching: `${SEARCHES.length} searches by words and meaning, then the embedding process's idle timeout`,
       'mcp-connected': `an assistant connected to the MCP server, calling its tools, for ${MCP_CONNECTED_MS / 1000} s`,
       'mcp-disconnected': 'the assistant disconnected: the MCP server exits',
       'call-detection': `menu bar only with "Offer to record calls" on: its helper waits for calls`
@@ -353,8 +376,30 @@ test('memory benchmark', async () => {
       {
         name: 'sidecar-idle-timeout',
         run: async () => {
+          // Speaker separation is done; a forked process from now on embeds.
+          forkedRole = 'search-by-meaning'
           await waitFor('whisper-server and Speaker separation to stop', SIDECAR_TIMEOUT_MS, () =>
             appRoles().every((role) => role !== 'whisper-server' && role !== 'speaker-separation')
+          )
+        }
+      },
+      {
+        name: 'indexing',
+        run: async () => {
+          await waitFor('search by meaning to index the Meeting', SIDECAR_TIMEOUT_MS, () =>
+            Number(query(`SELECT COUNT(*) FROM segment_vectors WHERE meeting_id = '${meetingId}'`))
+          )
+        }
+      },
+      {
+        name: 'searching',
+        run: async () => {
+          for (const text of SEARCHES) {
+            signal(`search ${text}`)
+            await sleep(SEARCH_GAP_MS)
+          }
+          await waitFor('the embedding process to stop', EMBEDDER_TIMEOUT_MS, () =>
+            appRoles().every((role) => role !== 'search-by-meaning')
           )
         }
       },

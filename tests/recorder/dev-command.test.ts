@@ -33,10 +33,18 @@ describe('a SIGUSR2 from a script', () => {
     expect(parseDevCommand('call-detection off')).toEqual({ type: 'call-detection', on: false })
   })
 
-  test('refuses an unknown command, or an import without a file, instead of toggling recording', () => {
+  test('searches Meetings for what it says, as typing in the history window would', () => {
+    expect(parseDevCommand('search quanto vamos gastar\n')).toEqual({
+      type: 'search',
+      query: 'quanto vamos gastar'
+    })
+  })
+
+  test('refuses an unknown command, or an import or search without text, instead of toggling recording', () => {
     expect(parseDevCommand('open-histroy')).toBeUndefined()
     expect(parseDevCommand('import ')).toBeUndefined()
     expect(parseDevCommand('call-detection maybe')).toBeUndefined()
+    expect(parseDevCommand('search')).toBeUndefined()
   })
 })
 

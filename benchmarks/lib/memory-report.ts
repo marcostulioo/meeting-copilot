@@ -128,6 +128,8 @@ export type BenchmarkPhase =
   | 'processing'
   | 'sidecar-idle-timeout'
   | 'idle-after-meeting'
+  | 'indexing'
+  | 'searching'
   | 'mcp-connected'
   | 'mcp-disconnected'
   | 'call-detection'
@@ -165,6 +167,14 @@ export const MEMORY_BUDGET: BudgetRule[] = [
     phases: ['recording', 'processing'],
     measure: 'peak',
     limitBytes: 2560 * MB
+  },
+  {
+    // Ticket 26: the embedding process, started after the Meeting (never beside whisper-server).
+    name: 'Search by meaning (embedding process)',
+    phases: ['indexing', 'searching'],
+    roles: ['search-by-meaning'],
+    measure: 'peak',
+    limitBytes: 300 * MB
   },
   {
     // Ticket 29: the process an assistant starts; the app itself is unchanged.

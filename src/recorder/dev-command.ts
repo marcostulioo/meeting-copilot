@@ -16,6 +16,8 @@ export type DevCommand =
   | { type: 'import'; path: string }
   /** Turns "Offer to record calls" on or off, as Settings would (starts or stops its helper). */
   | { type: 'call-detection'; on: boolean }
+  /** Searches Meetings, as typing in the history window would (the benchmark's searching phase). */
+  | { type: 'search'; query: string }
 
 /**
  * Whether the app listens for SIGUSR2: always when run from source; in the packaged app only
@@ -37,9 +39,9 @@ export const DEV_COMMAND_FILE = 'dev-command'
 
 /**
  * The command a SIGUSR2 asks for, from the command file's contents (undefined when there is
- * no file): one line, `toggle`, `open-history`, `close-windows`, `import <path>` or
- * `call-detection on|off`. Unknown commands are refused, so a typo never toggles recording by
- * surprise.
+ * no file): one line, `toggle`, `open-history`, `close-windows`, `import <path>`,
+ * `call-detection on|off` or `search <query>`. Unknown commands are refused, so a typo never
+ * toggles recording by surprise.
  */
 export function parseDevCommand(contents: string | undefined): DevCommand | undefined {
   const line = (contents ?? '').trim()
@@ -49,6 +51,8 @@ export function parseDevCommand(contents: string | undefined): DevCommand | unde
   if (importing) return { type: 'import', path: importing[1] }
   const calls = /^call-detection (on|off)$/.exec(line)
   if (calls) return { type: 'call-detection', on: calls[1] === 'on' }
+  const searching = /^search\s+(\S.*)$/.exec(line)
+  if (searching) return { type: 'search', query: searching[1] }
   return undefined
 }
 
