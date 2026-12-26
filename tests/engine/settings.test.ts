@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, test } from 'vitest'
-import { DEFAULT_SUMMARY_MODEL } from '../../src/engine'
+import { DEFAULT_CALL_APPS, DEFAULT_SUMMARY_MODEL, KNOWN_CALL_APPS } from '../../src/engine'
 import {
   fixturePath,
   startTestEngine,
@@ -35,8 +35,62 @@ describe('Settings', () => {
       transcriptionModels: expect.any(Array),
       removeEcho: true,
       contextTokenBudget: 150_000,
+      offerToRecordCalls: false,
+      stopWhenCallEnds: false,
+      callApps: DEFAULT_CALL_APPS,
+      knownCallApps: KNOWN_CALL_APPS,
       openRouterApiKey: 'missing'
     })
+  })
+
+  test('call detection is off until the User turns it on, with the known call apps listed', async () => {
+    t = await startTestEngine()
+
+    const { callApps } = t.engine.getSettings()
+    expect(callApps).toEqual(expect.arrayContaining(['us.zoom.xos', 'com.google.Chrome']))
+    expect(t.engine.getSettings()).toMatchObject({
+      offerToRecordCalls: false,
+      stopWhenCallEnds: false
+    })
+  })
+})
+
+describe('call detection Settings', () => {
+  test('are turned on and kept, and the call apps tidied: trimmed, blanks and repeats dropped', async () => {
+    t = await startTestEngine()
+
+    const changed = t.engine.updateSettings({
+      offerToRecordCalls: true,
+      stopWhenCallEnds: true,
+      callApps: ['  us.zoom.xos ', '', 'com.example.Calls', 'US.ZOOM.XOS', '   ']
+    })
+
+    expect(changed).toMatchObject({
+      offerToRecordCalls: true,
+      stopWhenCallEnds: true,
+      callApps: ['us.zoom.xos', 'com.example.Calls']
+    })
+  })
+
+  test.each([
+    [{ offerToRecordCalls: 'yes' }, 'Offering to record calls must be on or off (true or false)'],
+    [{ stopWhenCallEnds: 1 }, 'Stopping when the call ends must be on or off (true or false)'],
+    [{ callApps: 'us.zoom.xos' }, 'The call apps must be a list of bundle ids'],
+    [{ callApps: [42] }, 'The call apps must be a list of bundle ids'],
+    [
+      { callApps: ['Zoom Meetings'] },
+      '"Zoom Meetings" is not a bundle id (like us.zoom.xos): letters, digits, dots and hyphens'
+    ],
+    [
+      { callApps: Array.from({ length: 101 }, (_, i) => `com.example.app${i}`) },
+      'At most 100 call apps'
+    ]
+  ])('refuses %j', async (changes, reason) => {
+    t = await startTestEngine()
+    const before = t.engine.getSettings()
+
+    expect(() => t!.engine.updateSettings(changes as object)).toThrow(reason)
+    expect(t.engine.getSettings()).toEqual(before)
   })
 })
 

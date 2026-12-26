@@ -11,6 +11,7 @@ import {
   recordedDurationMs,
   type RecordedChannel
 } from './live-recording'
+import { KNOWN_CALL_APPS } from './call-apps'
 import { nonBlank, settingsFrom, validateSettingsChange } from './settings'
 import {
   defaultDiarizationWorkerPath,
@@ -412,6 +413,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       ...settings,
       vocabularyInPrompt: vocabularyPrompt(settings.vocabulary).termsInPrompt,
       transcriptionModels: transcriptionModels(),
+      knownCallApps: [...KNOWN_CALL_APPS],
       openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
         ? 'saved'
         : summaryOptions.environmentApiKey

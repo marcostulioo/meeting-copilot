@@ -1,4 +1,5 @@
 import { DEFAULT_CONTEXT_TOKEN_BUDGET } from './markdown-export'
+import { DEFAULT_CALL_APPS, parseCallApps } from './call-apps'
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
 import type { Settings } from './types'
 import { parseTranscriptionModel } from './transcription-models'
@@ -15,7 +16,10 @@ export const DEFAULT_SETTINGS: Settings = {
   audioRetentionDays: 0,
   transcriptionModel: null,
   removeEcho: true,
-  contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET
+  contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET,
+  offerToRecordCalls: false,
+  stopWhenCallEnds: false,
+  callApps: [...DEFAULT_CALL_APPS]
 }
 
 /** The context token budget's range: a short Meeting's Summary up to the largest context windows. */
@@ -32,6 +36,14 @@ export const nonBlank =
     const text = typeof value === 'string' ? value.trim() : ''
     if (text === '') throw new Error(`${what} cannot be blank`)
     return text
+  }
+
+/** Accepts only true or false, else throws "<what> must be on or off (true or false)". */
+const onOff =
+  (what: string) =>
+  (value: unknown): boolean => {
+    if (typeof value !== 'boolean') throw new Error(`${what} must be on or off (true or false)`)
+    return value
   }
 
 /**
@@ -105,7 +117,10 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
       )
     }
     return value as number
-  }
+  },
+  offerToRecordCalls: onOff('Offering to record calls'),
+  stopWhenCallEnds: onOff('Stopping when the call ends'),
+  callApps: parseCallApps
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

@@ -132,6 +132,19 @@ export interface Settings {
    * 150,000 by default, room for an assistant with a 200k-token context window.
    */
   contextTokenBudget: number
+  /**
+   * Whether a notification offers to record when a call app (`callApps`) starts using the
+   * microphone. Never starts a Meeting by itself. Off by default: while this or
+   * `stopWhenCallEnds` is on, a small helper process watches which apps use audio.
+   */
+  offerToRecordCalls: boolean
+  /**
+   * Whether a Meeting that recorded a call stops by itself once every call app in it has left
+   * both the microphone and the speakers for 30 seconds. Off by default.
+   */
+  stopWhenCallEnds: boolean
+  /** macOS bundle ids of the apps whose use of the microphone means a call, e.g. "us.zoom.xos". */
+  callApps: string[]
 }
 
 /** A Whisper model the User can transcribe with, and what the evals measured of it. */
@@ -172,6 +185,19 @@ export interface SettingsState extends Settings {
   vocabularyInPrompt: number
   /** The Whisper models Meeting Copilot knows, downloaded or not. */
   transcriptionModels: TranscriptionModel[]
+  /** The call apps Meeting Copilot knows by name (the ones `callApps` starts with). */
+  knownCallApps: KnownCallApp[]
+}
+
+/** An app whose use of the microphone means a call, known by its macOS bundle id. */
+export interface KnownCallApp {
+  bundleId: string
+  name: string
+  /**
+   * A browser is not always on a call when it uses the microphone (voice search, dictation, a
+   * voice note), so a call in one only counts once the microphone stayed on for a while.
+   */
+  browser: boolean
 }
 
 /** A Decision or Open Question, linked to the Segments that serve as its evidence. */
