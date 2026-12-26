@@ -1,4 +1,4 @@
-// Questions about recent Meetings (ticket 28): what is sent to the Summary provider (the retrieved
+// Questions about recent Meetings (ticket 28): what is sent to the provider (the retrieved
 // Segments, grouped by Meeting, and the Question), the JSON Schema of its answer, and how that
 // answer is checked so every claim left stands on Segments that were sent. Pure functions, no I/O.
 import { localDateTime } from './markdown-export'

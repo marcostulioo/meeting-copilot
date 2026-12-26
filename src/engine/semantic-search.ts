@@ -69,10 +69,6 @@ export function nearest<T>(
   return best
 }
 
-/** The Segment a hit points at; undefined for a hit on a Meeting's title or User Notes. */
-const segmentIdOf = (hit: SearchHit): number | undefined =>
-  hit.match.source === 'segment' ? hit.match.segmentId : undefined
-
 /** How close a Segment must be to a Question to be sent with it (see `questionHits`). */
 export interface QuestionFloors {
   /** For a Segment that also shares a word with the Question: search by meaning's own floor. */
@@ -83,39 +79,40 @@ export interface QuestionFloors {
 
 /**
  * The relevance gate of a Question (ticket 33): which word hits and which Segments close in
- * meaning may be sent to the provider. Sharing a word is not enough (a Question about a football
- * match shares "ano" with half the Meetings), so a word hit goes only when its Segment is also as
- * close in meaning as search asks; a Segment that shares no word must be closer still. `scored` is
- * every Segment in reach with its similarity to the Question; a word hit with no similarity
- * (search by meaning off or paused, or its Meeting not indexed yet) cannot be judged and goes as
- * before. At most `meaningCandidates` meaning hits, closest first.
+ * meaning may be sent to the provider. Sharing a word is not enough (a Question about the office
+ * party shares "ano" with half the Meetings), so a word hit goes only when its Segment is also as
+ * close in meaning as search asks; a Segment that shares no word must be closer still (at most
+ * `meaningCandidates` of those, closest first). `stored` is every Segment vector in reach, read
+ * once. A word hit whose Segment has no vector there yet (its Meeting is being indexed, a matter
+ * of seconds) cannot be judged, so it stays home too.
  */
 export function questionHits(
+  query: Float32Array,
+  stored: Iterable<StoredVector<SearchHit>>,
   words: SearchHit[],
-  scored: { item: SearchHit; similarity: number }[],
   floors: QuestionFloors,
   meaningCandidates: number
 ): { words: SearchHit[]; meaning: SearchHit[] } {
-  const closeness = new Map(scored.map(({ item, similarity }) => [segmentIdOf(item), similarity]))
+  const segmentIdOf = (hit: SearchHit): number | null =>
+    hit.match.source === 'segment' ? hit.match.segmentId : null
+  const wordIds = new Set(words.map(segmentIdOf).filter((id) => id !== null))
+  const closeness = new Map<number, number>()
+  // Notes the similarity of the (at most a few dozen) word hits on the way through.
+  function* noticingWordHits(): Generator<StoredVector<SearchHit>> {
+    for (const entry of stored) {
+      const id = segmentIdOf(entry.item)
+      if (id !== null && wordIds.has(id)) closeness.set(id, similarity(query, entry.vector))
+      yield entry
+    }
+  }
+  const meaning = nearest(query, noticingWordHits(), meaningCandidates, floors.meaningOnly)
   return {
     words: words.filter((hit) => {
-      const close = closeness.get(segmentIdOf(hit))
-      return close === undefined || close >= floors.withWords
+      const id = segmentIdOf(hit)
+      return id !== null && (closeness.get(id) ?? -1) >= floors.withWords
     }),
-    meaning: scored
-      .filter(({ similarity }) => similarity >= floors.meaningOnly)
-      .sort((a, b) => b.similarity - a.similarity)
-      .slice(0, meaningCandidates)
-      .map(({ item }) => item)
+    meaning: meaning.map(({ item }) => item)
   }
-}
-
-/** Every stored item with its similarity to a unit-length query vector, in the stored order. */
-export function scoreAll<T>(
-  query: Float32Array,
-  stored: Iterable<StoredVector<T>>
-): { item: T; similarity: number }[] {
-  return Array.from(stored, ({ vector, item }) => ({ item, similarity: similarity(query, vector) }))
 }
 
 /** Reciprocal rank fusion's constant: how much the first ranks weigh over the next ones. */

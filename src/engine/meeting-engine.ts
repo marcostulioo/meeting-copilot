@@ -27,14 +27,7 @@ import {
   ProcessEmbedder,
   type StartEmbeddingProcess
 } from './embedder'
-import {
-  fuseHits,
-  nearest,
-  questionHits,
-  scoreAll,
-  segmentTexts,
-  toVectorBlob
-} from './semantic-search'
+import { fuseHits, nearest, questionHits, segmentTexts, toVectorBlob } from './semantic-search'
 import { questionMatchQuery, toMatchQuery } from './search-query'
 import {
   answerRequestBody,
@@ -860,16 +853,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     const match = questionMatchQuery(question)
     const words = match ? store.searchSegments(match, since, scope, ASK_WORD_CANDIDATES) : []
     const vector = await queryVector(question)
-    const scored = vector
-      ? scoreAll(vector, store.segmentVectors(since, embeddingModel, scope))
-      : []
-    const minSimilarity = embeddingOptions?.minSimilarity ?? 0
+    // Without search by meaning there is nothing to judge relevance by: word hits go as before.
+    if (!vector) return fuseHits(words, [], ASK_SEGMENTS)
+    const minSimilarity = embeddingOptions!.minSimilarity
     const gated = questionHits(
+      vector,
+      store.segmentVectors(since, embeddingModel, scope),
       words,
-      scored,
       {
         withWords: minSimilarity,
-        meaningOnly: embeddingOptions?.questionMinSimilarity ?? minSimilarity
+        meaningOnly: embeddingOptions!.questionMinSimilarity ?? minSimilarity
       },
       MEANING_CANDIDATES
     )

@@ -395,6 +395,17 @@ describe('asking a Question about recent Meetings', () => {
     expect(await t.embeddingRequests()).toEqual([])
   })
 
+  test('answers from the Question’s words alone, with nothing to judge them by, when search by meaning fails', async () => {
+    t = await startAsking([budgetMeeting], { fakeEmbedding: { fail: 'no model' } })
+    const meeting = await importReady(t)
+    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    answerQuestionsWith(t, () => claims())
+
+    await t.engine.askMeetings('Quem ganhou o campeonato do trimestre?')
+
+    expect(questionsSent(t)[0].body.messages[1].content).toContain(`#${budget.id} `)
+  })
+
   test('matches a short word of the Question whole and skips English function words', async () => {
     t = await startAsking([budgetMeeting], { withoutEmbedding: true })
     await importReady(t)
