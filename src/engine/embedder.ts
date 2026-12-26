@@ -65,6 +65,8 @@ export interface ProcessEmbedderOptions {
   startProcess: StartEmbeddingProcess
   /** How long the process stays up with no work. */
   idleTimeoutMs: number
+  /** How long one request may take, model loading included, before the process is stopped. */
+  requestTimeoutMs: number
   onStarted?: () => void
   onStopped?: (reason: EmbedderStopReason) => void
 }
@@ -92,6 +94,7 @@ export class ProcessEmbedder {
   private current: { id: number; job: Job } | undefined
   private nextId = 1
   private idleTimer: ReturnType<typeof setTimeout> | undefined
+  private requestTimer: ReturnType<typeof setTimeout> | undefined
   private stopReason: EmbedderStopReason | undefined
   private closed = false
 
@@ -126,6 +129,7 @@ export class ProcessEmbedder {
   }
 
   private stop(reason: EmbedderStopReason): void {
+    clearTimeout(this.requestTimer)
     const failed = [...(this.current ? [this.current.job] : []), ...this.queue.splice(0)]
     this.current = undefined
     for (const job of failed) {
@@ -143,6 +147,7 @@ export class ProcessEmbedder {
     const job = this.queue.shift()!
     const id = this.nextId++
     this.current = { id, job }
+    this.requestTimer = setTimeout(() => this.stop('timed-out'), this.options.requestTimeoutMs)
     const { modelPath, tokenizerPath, maxTokens, threads } = this.options
     this.ensureProcess().send({
       id,
@@ -164,6 +169,7 @@ export class ProcessEmbedder {
       if (this.process !== child || !current || reply.id !== current.id) return
       const { job } = current
       this.current = undefined
+      clearTimeout(this.requestTimer)
       if (reply.type === 'vectors') job.resolve(reply.vectors)
       else job.reject(new Error(reply.message))
       this.afterJob()
@@ -172,6 +178,7 @@ export class ProcessEmbedder {
       if (this.process !== child) return
       this.process = undefined
       clearTimeout(this.idleTimer)
+      clearTimeout(this.requestTimer)
       const reason = this.stopReason ?? 'crashed'
       if (this.current) {
         this.current.job.reject(new Error(`The embedding process stopped unexpectedly (${how})`))

@@ -336,7 +336,7 @@ export type TranscriberStopReason = 'idle' | 'crashed' | 'closed' | 'model-chang
  * Why the embedding process (search by meaning) stopped: after its idle timeout, unexpectedly,
  * because the engine closed, or to make room for a Meeting being recorded or processed.
  */
-export type EmbedderStopReason = 'idle' | 'crashed' | 'closed' | 'paused'
+export type EmbedderStopReason = 'idle' | 'crashed' | 'closed' | 'paused' | 'timed-out'
 
 export type EngineEvent =
   | {

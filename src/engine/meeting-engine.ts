@@ -153,6 +153,10 @@ export interface EmbeddingOptions {
   contextSegments?: number
   /** How long the process stays up with no work. Default: 60 s. */
   idleTimeoutMs?: number
+  /** How long a search waits for the query's vector before answering by words. Default: 5 s. */
+  searchTimeoutMs?: number
+  /** How long one request may take before the process is stopped as hung. Default: 60 s. */
+  requestTimeoutMs?: number
   /** CPU threads the model may use. Default 2: indexing runs in the background. */
   threads?: number
   /** The worker script; defaults to embedding-worker next to the engine. */
@@ -577,6 +581,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       workerPath: embeddingOptions.workerPath ?? defaultEmbeddingWorkerPath(),
       startProcess: embeddingOptions.startProcess ?? forkEmbeddingProcess,
       idleTimeoutMs: embeddingOptions.idleTimeoutMs ?? DEFAULT_EMBEDDING_IDLE_TIMEOUT_MS,
+      requestTimeoutMs: embeddingOptions.requestTimeoutMs ?? 60_000,
       onStarted: () => emit({ type: 'embedder-started' }),
       onStopped: (reason) => emit({ type: 'embedder-stopped', reason })
     })
@@ -1455,9 +1460,9 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       if (!embedder || !toMatchQuery(query) || meetingInProgress()) return words
       let queryVector: Float32Array
       try {
-        ;[queryVector] = await embedder.embed(
-          [(embeddingOptions!.queryPrefix ?? '') + query],
-          'query'
+        ;[queryVector] = await withTimeout(
+          embedder.embed([(embeddingOptions!.queryPrefix ?? '') + query], 'query'),
+          embeddingOptions!.searchTimeoutMs ?? 5_000
         )
       } catch (error) {
         if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)
@@ -1575,4 +1580,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       store.close()
     }
   }
+}
+
+/** `promise`, or a rejection once `ms` have passed (the work itself goes on). */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }

@@ -41,6 +41,8 @@ async function startSearchingByMeaning(
     contextSegments?: number
     whisperIdleTimeoutMs?: number
     embeddingIdleTimeoutMs?: number
+    searchTimeoutMs?: number
+    requestTimeoutMs?: number
     housekeepingIntervalMs?: number
     dataDir?: string
     /** Search by meaning off, as in an engine before ticket 26. */
@@ -57,7 +59,9 @@ async function startSearchingByMeaning(
         embedding: {
           // Each Segment embedded alone, unless a test is about context.
           contextSegments: options.contextSegments ?? 0,
-          ...(options.embeddingIdleTimeoutMs && { idleTimeoutMs: options.embeddingIdleTimeoutMs })
+          ...(options.embeddingIdleTimeoutMs && { idleTimeoutMs: options.embeddingIdleTimeoutMs }),
+          ...(options.searchTimeoutMs && { searchTimeoutMs: options.searchTimeoutMs }),
+          ...(options.requestTimeoutMs && { requestTimeoutMs: options.requestTimeoutMs })
         }
       }),
       clock: options.clock,
@@ -218,6 +222,37 @@ describe('searching recent Meetings by meaning', () => {
     ])
     expect(await t.engine.hybridSearch('dinheiro')).toEqual([])
     expect(t.events.some((e) => e.type === 'meeting-indexed')).toBe(false)
+  })
+
+  test('searches by words alone when the embedding process crashes, and starts it again later', async () => {
+    t = await startSearchingByMeaning([budgetMeeting], { fakeEmbedding: { exit: 3 } })
+    const meeting = await importReady(t)
+    await t.waitForEvent((e) => e.type === 'embedder-stopped' && e.reason === 'crashed')
+
+    expect((await t.engine.hybridSearch('orçamento')).map((hit) => hit.meetingId)).toEqual([
+      meeting.id
+    ])
+    const crashes = t.events.filter((e) => e.type === 'embedder-stopped').length
+    expect(crashes).toBeGreaterThanOrEqual(2)
+  })
+
+  test('answers by words when the embedding process takes too long, and stops a process that hangs', async () => {
+    t = await startSearchingByMeaning([budgetMeeting], {
+      fakeEmbedding: { hang: true },
+      searchTimeoutMs: 200,
+      requestTimeoutMs: 1_000
+    })
+    const meeting = await importReady(t)
+    await t.waitForEvent((e) => e.type === 'embedder-started')
+
+    const started = Date.now()
+    expect((await t.engine.hybridSearch('orçamento')).map((hit) => hit.meetingId)).toEqual([
+      meeting.id
+    ])
+    expect(Date.now() - started).toBeLessThan(1_000)
+    const pid = (await t.fakeEmbeddingPid())!
+    await t.waitForEvent((e) => e.type === 'embedder-stopped' && e.reason === 'timed-out')
+    await eventually(() => !isAlive(pid))
   })
 })
 

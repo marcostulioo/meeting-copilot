@@ -236,7 +236,8 @@ test('retrieval eval', async () => {
         threads: THREADS,
         workerPath: defaultEmbeddingWorkerPath(),
         startProcess: tracked.start,
-        idleTimeoutMs: 60_000
+        idleTimeoutMs: 60_000,
+        requestTimeoutMs: 120_000
       })
       try {
         // Load the model before timing anything.
