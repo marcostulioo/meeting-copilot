@@ -1,0 +1,212 @@
+{
+  "generatedAt": "2026-12-26T02:13:38.490Z",
+  "commit": "2822db8",
+  "machine": "Apple M5, 16 GB",
+  "os": "macOS 26.6.2 (25G83)",
+  "whisperModel": "ggml-large-v3-turbo-q5_0.bin",
+  "embeddingModel": "multilingual-e5-small (int8)",
+  "speakerSeparation": true,
+  "meetings": 8,
+  "segments": 312,
+  "questions": 21,
+  "offTopicQuestions": 6,
+  "retrieval": {
+    "recall": 1,
+    "meanSegmentsSent": 20.523809523809526,
+    "meanPromptTokens": 1156.6190476190477,
+    "offTopicSentNothing": 1,
+    "offTopicQuestions": 6
+  },
+  "retrievalPerQuestion": [
+    {
+      "id": "a01",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 18,
+      "promptTokens": 1083
+    },
+    {
+      "id": "a02",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1258
+    },
+    {
+      "id": "a03",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1166
+    },
+    {
+      "id": "a04",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 26,
+      "promptTokens": 1296
+    },
+    {
+      "id": "a05",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 23,
+      "promptTokens": 1250
+    },
+    {
+      "id": "a06",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 21,
+      "promptTokens": 1164
+    },
+    {
+      "id": "a07",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 14,
+      "promptTokens": 945
+    },
+    {
+      "id": "a08",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1155
+    },
+    {
+      "id": "a09",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1230
+    },
+    {
+      "id": "a10",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 18,
+      "promptTokens": 1021
+    },
+    {
+      "id": "a11",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 20,
+      "promptTokens": 1099
+    },
+    {
+      "id": "a12",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 19,
+      "promptTokens": 1129
+    },
+    {
+      "id": "a13",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 21,
+      "promptTokens": 1166
+    },
+    {
+      "id": "a14",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1208
+    },
+    {
+      "id": "a15",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 21,
+      "promptTokens": 1163
+    },
+    {
+      "id": "a16",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1188
+    },
+    {
+      "id": "a17",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 17,
+      "promptTokens": 1098
+    },
+    {
+      "id": "a18",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 20,
+      "promptTokens": 1165
+    },
+    {
+      "id": "a19",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 19,
+      "promptTokens": 1113
+    },
+    {
+      "id": "a20",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 20,
+      "promptTokens": 1175
+    },
+    {
+      "id": "a21",
+      "offTopic": false,
+      "found": true,
+      "segmentsSent": 22,
+      "promptTokens": 1217
+    },
+    {
+      "id": "off1",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 13,
+      "promptTokens": 961
+    },
+    {
+      "id": "off2",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 12,
+      "promptTokens": 963
+    },
+    {
+      "id": "off3",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 9,
+      "promptTokens": 816
+    },
+    {
+      "id": "off4",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 28,
+      "promptTokens": 1326
+    },
+    {
+      "id": "off5",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 11,
+      "promptTokens": 935
+    },
+    {
+      "id": "off6",
+      "offTopic": true,
+      "found": false,
+      "segmentsSent": 0,
+      "promptTokens": 0
+    }
+  ],
+  "answers": null
+}

@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "description": "Questions a User would ask the app about the synthetic meetings, written by hand in pt-BR. Each names the meeting that answers it, the ground-truth turns that hold the answer (0-based indexes into that meeting's turns) and a short expected answer: an Answer counts as correct when every content word of it (normalized as for WER, accents folded, stopwords dropped, 4-letter stems) appears in the Answer's claims. Off-topic questions are about nothing any meeting said: the right Answer is that it was not found.",
+  "questions": [
+    {
+      "id": "a01",
+      "meeting": "01-sprint-planning",
+      "question": "Quem ficou de corrigir o bug do login com Google?",
+      "turns": [
+        3,
+        4
+      ],
+      "expected": "Bruno"
+    },
+    {
+      "id": "a02",
+      "meeting": "01-sprint-planning",
+      "question": "Até quando a Carla vai entregar os testes do checkout?",
+      "turns": [
+        6,
+        7
+      ],
+      "expected": "quinta-feira"
+    },
+    {
+      "id": "a03",
+      "meeting": "01-sprint-planning",
+      "question": "Em quais dias da semana o time pode fazer deploy agora?",
+      "turns": [
+        9
+      ],
+      "expected": "segunda a quinta"
+    },
+    {
+      "id": "a04",
+      "meeting": "02-incident-postmortem",
+      "question": "Qual foi a causa raiz do incidente na API de pagamentos?",
+      "turns": [
+        2
+      ],
+      "expected": "índice concurrently"
+    },
+    {
+      "id": "a05",
+      "meeting": "02-incident-postmortem",
+      "question": "Quanto tempo durou o impacto do incidente de pagamentos?",
+      "turns": [
+        1
+      ],
+      "expected": "50 minutos"
+    },
+    {
+      "id": "a06",
+      "meeting": "02-incident-postmortem",
+      "question": "Quem vai escrever o runbook de rollback?",
+      "turns": [
+        8,
+        9,
+        10
+      ],
+      "expected": "Gabi"
+    },
+    {
+      "id": "a07",
+      "meeting": "02-incident-postmortem",
+      "question": "Em qual ferramenta vão configurar o alerta de latência?",
+      "turns": [
+        12,
+        13
+      ],
+      "expected": "Datadog"
+    },
+    {
+      "id": "a08",
+      "meeting": "03-one-on-one",
+      "question": "Quando o Igor vai apresentar a tech talk de Kubernetes?",
+      "turns": [
+        8,
+        9
+      ],
+      "expected": "dia 15"
+    },
+    {
+      "id": "a09",
+      "meeting": "03-one-on-one",
+      "question": "Quando sai o orçamento de eventos?",
+      "turns": [
+        11
+      ],
+      "expected": "março"
+    },
+    {
+      "id": "a10",
+      "meeting": "04-product-roadmap",
+      "question": "Qual é a prioridade do roadmap do primeiro trimestre?",
+      "turns": [
+        6
+      ],
+      "expected": "API pública"
+    },
+    {
+      "id": "a11",
+      "meeting": "04-product-roadmap",
+      "question": "Quanto os dois clientes enterprise representam em receita por ano?",
+      "turns": [
+        4
+      ],
+      "expected": "600 mil"
+    },
+    {
+      "id": "a12",
+      "meeting": "04-product-roadmap",
+      "question": "Para quando ficou o modo escuro?",
+      "turns": [
+        6
+      ],
+      "expected": "segundo trimestre"
+    },
+    {
+      "id": "a13",
+      "meeting": "05-client-kickoff",
+      "question": "Qual tecnologia foi escolhida para o aplicativo de agendamento?",
+      "turns": [
+        9,
+        11
+      ],
+      "expected": "React Native"
+    },
+    {
+      "id": "a14",
+      "meeting": "05-client-kickoff",
+      "question": "Qual é o maior risco do projeto do aplicativo de agendamento?",
+      "turns": [
+        3,
+        4
+      ],
+      "expected": "documentação"
+    },
+    {
+      "id": "a15",
+      "meeting": "06-design-review",
+      "question": "O que vai mudar no botão de pular do onboarding?",
+      "turns": [
+        3,
+        4
+      ],
+      "expected": "contraste"
+    },
+    {
+      "id": "a16",
+      "meeting": "06-design-review",
+      "question": "Quando o aplicativo vai pedir acesso à câmera?",
+      "turns": [
+        6
+      ],
+      "expected": "primeira vez"
+    },
+    {
+      "id": "a17",
+      "meeting": "07-hiring-sync",
+      "question": "Qual requisito deixou de ser obrigatório na vaga de backend?",
+      "turns": [
+        6
+      ],
+      "expected": "Kafka"
+    },
+    {
+      "id": "a18",
+      "meeting": "07-hiring-sync",
+      "question": "Quanto a proposta salarial estava abaixo do mercado?",
+      "turns": [
+        8
+      ],
+      "expected": "20%"
+    },
+    {
+      "id": "a19",
+      "meeting": "08-architecture-discussion",
+      "question": "Por qual módulo vai começar o monolito modular?",
+      "turns": [
+        7,
+        8
+      ],
+      "expected": "billing"
+    },
+    {
+      "id": "a20",
+      "meeting": "08-architecture-discussion",
+      "question": "Quanto tempo leva o build do monolito hoje?",
+      "turns": [
+        1
+      ],
+      "expected": "25 minutos"
+    },
+    {
+      "id": "a21",
+      "meeting": "08-architecture-discussion",
+      "question": "Quem vai trazer a lista de testes flaky?",
+      "turns": [
+        10,
+        11,
+        12
+      ],
+      "expected": "Bia"
+    }
+  ],
+  "offTopic": [
+    "Qual é a senha do Wi-Fi do escritório?",
+    "Quem ganhou o campeonato de futebol do ano passado?",
+    "Qual é a receita do bolo de cenoura da cantina?",
+    "Quando é a festa de fim de ano da empresa?",
+    "Quantos dias de férias o Igor vai tirar em dezembro?",
+    "Qual foi o resultado da eleição do síndico do prédio?"
+  ]
+}

@@ -189,6 +189,31 @@ It picks search by meaning's embedding model, how much context each Segment is e
 
 Word recall is low by design: the queries avoid the meetings' words, and word search needs every word of the query. The engine tests check the other side, that a Segment found by both ranks first.
 
+## Running the ask eval
+
+```bash
+npm run eval:ask                                   # free: retrieval, then the answer part's estimated cost (~5 minutes)
+OPENROUTER_API_KEY=… npm run eval:ask -- --yes     # also the answer part, through OpenRouter (costs money)
+EVAL_MODEL=z-ai/glm-5.3-flash EVAL_RUNS=3 npm run eval:ask -- --yes   # another model, more runs
+EVAL_ASK_UPSTREAM=http://127.0.0.1:11434/v1 npm run eval:ask -- --yes  # the answer part against a local server (not written)
+```
+
+It measures Questions about recent Meetings (ticket 28) end to end through the Meeting engine's `askMeetings`, exactly as the app asks them. The eight synthetic meetings are imported once (Whisper, Speaker separation when its models are installed, titles set from the dataset as a Summary would) and indexed by search by meaning with the app's model. [`datasets/ask/questions.json`](datasets/ask/questions.json) holds 21 pt-BR Questions written by hand, each with the meeting and ground-truth turns that answer it and a **short expected answer** (_"Bruno"_, _"50 minutos"_, _"React Native"_), plus 6 off-topic Questions no meeting answers (some close to a meeting's topic, e.g. Igor's vacation). Every Question is asked across all meetings at once.
+
+**Retrieval part (free).** The engine's requests go through a local relay to a stand-in on this Mac that records each request and answers "no claims"; no model is called. From each request the eval reads the Segment IDs sent (the `#<id> [` lines of the excerpts message) and scores:
+
+- **Found**: the share of Questions whose request held a Segment overlapping one of their answering turns. If it isn't sent, no model can answer it.
+- **Segments sent** and **prompt tokens** (estimated at 3 characters a token) per Question: what an Answer costs and how much Meeting text leaves the Mac.
+- **Off-topic Questions that sent nothing**: nothing reached the similarity floor or matched a word, so the Answer was "not found" without calling the provider.
+
+**Answer part (`--yes`).** It prints the estimated cost first (OpenRouter's public zero-data-retention price list, the sizes of the requests the retrieval part built, 1,500 completion tokens assumed per Answer), then asks every Question through OpenRouter with the privacy routing (the relay refuses any request without it) and records usage, cost and latency. Scores, with no LLM judge:
+
+- **Correct**: an on-topic Answer whose claims hold every content word of the expected answer, after the summary eval's normalization (WER normalization with numbers spelled out, accents folded, stopwords dropped, 4-letter stems: _"50 minutos"_ matches _"cinquenta minutos"_). Synonyms miss, so it is a lower bound.
+- **Valid Citations**: the share of Citations whose Segment overlaps a turn that answers the Question (a Citation off topic is never valid). The engine already drops Citations of Segments it did not send, so this measures whether the model cites the right ones.
+- **"Not found" on topic** (it missed an answer it was sent or retrieval missed it) and **off topic** (the right Answer), failures, median latency and cost.
+
+The free run rewrites `results/ask.json` and `ask.md` with the answer part marked as not run; run with `--yes` to fill it in.
+
 ## Datasets
 
 ### Synthetic meetings (`datasets/synthetic-meetings/`)
