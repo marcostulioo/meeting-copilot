@@ -23,8 +23,10 @@ files:
   - '!node_modules/onnxruntime-node/bin/napi-v*/{linux,win32}/**'
   - '!node_modules/onnxruntime-node/bin/napi-v*/darwin/x64/**'
   - '!node_modules/onnxruntime-node/bin/napi-v*/darwin/arm64/libonnxruntime.1.*.*.dylib'
-  # Only its install script uses these.
+  # Only its install script uses these (and its dependencies adm-zip and global-agent).
   - '!node_modules/onnxruntime-node/script/**'
+  - '!node_modules/adm-zip/**'
+  - '!node_modules/global-agent/**'
 
 # The call detection helper (scripts/build-call-watcher.sh, run by `npm run build`) goes to
 # Contents/Resources/bin/call-watcher, where src/main/call-detection.ts looks for it. A build

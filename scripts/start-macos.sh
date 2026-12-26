@@ -23,7 +23,8 @@ cd "$(dirname "$0")/.."
 STAGE="${MEETING_COPILOT_STAGE:-${TMPDIR:-/tmp}/meeting-copilot-app}"
 mkdir -p "$STAGE/node_modules"
 rsync -a --delete out package.json resources "$STAGE/"
-rsync -a --delete node_modules/sherpa-onnx-node node_modules/sherpa-onnx-darwin-arm64 "$STAGE/node_modules/"
+rsync -a --delete node_modules/sherpa-onnx-node node_modules/sherpa-onnx-darwin-arm64 \
+  node_modules/onnxruntime-node node_modules/onnxruntime-common "$STAGE/node_modules/"
 
 # `open` starts the app from / with LaunchServices' environment: pass .env along explicitly,
 # then the app's variables set in this shell, which win as they do with `npm run dev`.
