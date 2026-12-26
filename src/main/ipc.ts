@@ -32,6 +32,9 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string, scope?: FolderScope) =>
     engine.hybridSearch(query, scope)
   )
+  ipcMain.handle(IpcChannel.askMeetings, (_event, question: string, scope?: FolderScope) =>
+    engine.askMeetings(question, scope)
+  )
   ipcMain.handle(IpcChannel.listFolders, () => engine.listFolders())
   ipcMain.handle(IpcChannel.createFolder, (_event, name: string) => engine.createFolder(name))
   ipcMain.handle(IpcChannel.renameFolder, (_event, id: string, name: string) =>

@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react'
+import type { Answer, Citation, SettingsState } from '../../engine/types'
+import { formatTimestamp, providerLabel, UNTITLED } from './format'
+
+/** A Question the User asked while the window is open, and what came of it. */
+export interface AskedQuestion {
+  id: number
+  question: string
+  /** The Folder it was asked in, by name; null for all Meetings. */
+  folderName: string | null
+  outcome:
+    | { state: 'asking' }
+    | { state: 'answered'; answer: Answer }
+    | { state: 'failed'; reason: string }
+}
+
+/**
+ * Questions about the recent Meetings, in the history window's main pane. The Questions live in
+ * the history window (`asked`), so they stay while the window is open and are never stored.
+ */
+export function AskPanel({
+  asked,
+  onAsk,
+  folderName,
+  onOpenCitation
+}: {
+  /** Newest first. */
+  asked: AskedQuestion[]
+  onAsk(question: string): void
+  /** The Folder shown, by name: Questions are asked within it. Null for all Meetings. */
+  folderName: string | null
+  onOpenCitation(citation: Citation): void
+}): React.JSX.Element {
+  const api = window.meetingCopilot
+  const [question, setQuestion] = useState('')
+  const [settings, setSettings] = useState<SettingsState | null>(null)
+
+  // Read again when the window comes back to the front: the User may have just saved a key.
+  useEffect(() => {
+    let current = true
+    const load = (): void => {
+      void api.getSettings().then((loaded) => current && setSettings(loaded))
+    }
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      current = false
+      window.removeEventListener('focus', load)
+    }
+  }, [api])
+
+  const needsKey =
+    settings?.summaryProvider === 'openrouter' && settings.openRouterApiKey === 'missing'
+  const asking = asked.some((entry) => entry.outcome.state === 'asking')
+
+  function submit(event: React.FormEvent): void {
+    event.preventDefault()
+    const text = question.trim()
+    if (text === '' || asking || needsKey) return
+    onAsk(text)
+    setQuestion('')
+  }
+
+  const openSettings = (): void => void api.openSettings()
+
+  return (
+    <section className="ask" aria-label="Ask your Meetings">
+      <h2>Ask your Meetings</h2>
+      {settings && (
+        <p className="hint">
+          Ask about your Meetings from the last {settings.vectorRetentionDays} days. Only the
+          passages that match are sent to {providerLabel[settings.summaryProvider]}, and Questions
+          are not saved.
+        </p>
+      )}
+      {folderName && <p className="hint">Asking in {folderName}.</p>}
+      {needsKey && (
+        <div className="ask-setup">
+          <p>
+            Questions are answered by the Summary provider. Add an OpenRouter API key in Settings,
+            or choose Ollama, to ask.
+          </p>
+          <button type="button" onClick={openSettings}>
+            Open Settings
+          </button>
+        </div>
+      )}
+      <form className="ask-form" onSubmit={submit}>
+        <textarea
+          aria-label="Question"
+          placeholder="e.g. Who took on fixing the login?"
+          rows={2}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter asks; Shift+Enter starts a new line.
+            if (event.key === 'Enter' && !event.shiftKey) submit(event)
+          }}
+        />
+        <button
+          type="submit"
+          className="primary"
+          disabled={question.trim() === '' || asking || needsKey}
+        >
+          Ask
+        </button>
+      </form>
+      {asked.length > 0 && (
+        <ul className="ask-list" aria-label="Questions and Answers">
+          {asked.map((entry) => (
+            <li key={entry.id} className="ask-entry">
+              <p className="question">{entry.question}</p>
+              {entry.folderName && <p className="hint">in {entry.folderName}</p>}
+              <Outcome
+                entry={entry}
+                onOpenCitation={onOpenCitation}
+                onOpenSettings={openSettings}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Outcome({
+  entry,
+  onOpenCitation,
+  onOpenSettings
+}: {
+  entry: AskedQuestion
+  onOpenCitation(citation: Citation): void
+  onOpenSettings(): void
+}): React.JSX.Element {
+  const { outcome } = entry
+  if (outcome.state === 'asking') {
+    return (
+      <p role="status" className="hint">
+        Looking through your recent Meetings…
+      </p>
+    )
+  }
+  if (outcome.state === 'failed') {
+    return (
+      <div className="ask-failed">
+        <p role="alert" className="error">
+          Could not answer: {outcome.reason}
+        </p>
+        <button type="button" onClick={onOpenSettings}>
+          Open Settings
+        </button>
+      </div>
+    )
+  }
+  const { answer } = outcome
+  if (answer.kind === 'not-found') {
+    const days = `the last ${answer.windowDays} days`
+    return (
+      <p className="not-found">
+        {answer.reason === 'no-recent-meetings'
+          ? `No Meetings from ${days} to look in.`
+          : answer.reason === 'nothing-relevant'
+            ? `I didn’t find that in your Meetings from ${days}. Nothing was sent to the Summary provider.`
+            : `I didn’t find that in your Meetings from ${days}.`}
+      </p>
+    )
+  }
+  return (
+    <>
+      <ul className="claims">
+        {answer.claims.map((claim, index) => (
+          <li key={index}>
+            {claim.text}{' '}
+            {claim.citations.map((citation) => (
+              <CitationLink
+                key={citation.segmentId}
+                citation={citation}
+                onOpen={() => onOpenCitation(citation)}
+              />
+            ))}
+          </li>
+        ))}
+      </ul>
+      <p className="hint">
+        Answered by {providerLabel[answer.provider]} ({answer.model}) from Meetings of the last{' '}
+        {answer.windowDays} days. Check the Citations: they show what was said.
+      </p>
+    </>
+  )
+}
+
+function CitationLink({
+  citation,
+  onOpen
+}: {
+  citation: Citation
+  onOpen(): void
+}): React.JSX.Element {
+  const title = citation.meetingTitle ?? UNTITLED
+  const at = formatTimestamp(citation.startMs)
+  return (
+    <button
+      type="button"
+      className="citation"
+      aria-label={`Open “${title}” at ${at}`}
+      title={`${citation.speaker ? `${citation.speaker}: ` : ''}${citation.text}`}
+      onClick={onOpen}
+    >
+      {title} · {at}
+    </button>
+  )
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  Citation,
   Folder,
   FolderScope,
   Meeting,
@@ -7,6 +8,7 @@ import type {
   SearchHit,
   SearchMatch
 } from '../../engine/types'
+import { AskPanel, type AskedQuestion } from './AskPanel'
 import { ContextCopyPanel } from './ContextCopyPanel'
 import { FolderList, MEETING_DRAG_TYPE } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
@@ -34,6 +36,13 @@ export function HistoryWindow(): React.JSX.Element {
   // "Copy as context…": while on, ready Meetings in the list get a checkbox.
   const [selecting, setSelecting] = useState(false)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
+  // The main pane shows the selected Meeting, or the Questions asked while the window is open
+  // (kept here, never stored; newest first).
+  const [askOpen, setAskOpen] = useState(false)
+  const [asked, setAsked] = useState<AskedQuestion[]>([])
+  const nextQuestionId = useRef(0)
+  // Whether the Meeting shown was opened from a Citation, to offer the way back.
+  const [fromCitation, setFromCitation] = useState(false)
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
   const latestSearch = useRef(0)
@@ -192,6 +201,33 @@ export function HistoryWindow(): React.JSX.Element {
   function open(meetingId: string, match: SearchMatch | null): void {
     setSelectedId(meetingId)
     setHighlight(match && { ...match })
+    setAskOpen(false)
+    setFromCitation(false)
+  }
+
+  /** Shows the Meeting a Citation points at, scrolled to its Segment. */
+  function openCitation(citation: Citation): void {
+    open(citation.meetingId, {
+      source: 'segment',
+      segmentId: citation.segmentId,
+      startMs: citation.startMs
+    })
+    setFromCitation(true)
+  }
+
+  /** Asks a Question within the Folder shown; its Answer replaces "asking" when it arrives. */
+  function askQuestion(question: string): void {
+    const id = ++nextQuestionId.current
+    const update = (outcome: AskedQuestion['outcome']): void =>
+      setAsked((list) => list.map((entry) => (entry.id === id ? { ...entry, outcome } : entry)))
+    setAsked((list) => [
+      { id, question, folderName: scopeName(scope, folders), outcome: { state: 'asking' } },
+      ...list
+    ])
+    api.askMeetings(question, scope).then(
+      (answer) => update({ state: 'answered', answer }),
+      (error: unknown) => update({ state: 'failed', reason: errorText(error) })
+    )
   }
 
   return (
@@ -218,19 +254,24 @@ export function HistoryWindow(): React.JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          {!selecting && (
-            <button
-              type="button"
-              className="context-copy-open"
-              onClick={() => {
-                // Ticks must stay in view: search results have no checkboxes.
-                setQuery('')
-                setSelecting(true)
-              }}
-            >
-              Copy as context…
+          <div className="sidebar-tools">
+            <button type="button" className="ask-open" onClick={() => setAskOpen(true)}>
+              Ask…
             </button>
-          )}
+            {!selecting && (
+              <button
+                type="button"
+                className="context-copy-open"
+                onClick={() => {
+                  // Ticks must stay in view: search results have no checkboxes.
+                  setQuery('')
+                  setSelecting(true)
+                }}
+              >
+                Copy as context…
+              </button>
+            )}
+          </div>
         </header>
         <FolderList
           folders={folders}
@@ -294,17 +335,31 @@ export function HistoryWindow(): React.JSX.Element {
         )}
       </aside>
       <main className="detail">
-        {detail ? (
-          <MeetingView
-            key={detail.id}
-            meeting={detail}
-            folders={folders}
-            onMove={(folderId) => moveMeeting(detail.id, folderId)}
-            highlight={highlight}
-            onChanged={refreshSelected}
-            // The engine's "meeting-deleted" event updates the list and closes the Meeting.
-            onDelete={() => api.deleteMeeting(detail.id)}
+        {askOpen ? (
+          <AskPanel
+            asked={asked}
+            onAsk={askQuestion}
+            folderName={scopeName(scope, folders)}
+            onOpenCitation={openCitation}
           />
+        ) : detail ? (
+          <>
+            {fromCitation && (
+              <button type="button" className="link-button back" onClick={() => setAskOpen(true)}>
+                ← Back to Questions
+              </button>
+            )}
+            <MeetingView
+              key={detail.id}
+              meeting={detail}
+              folders={folders}
+              onMove={(folderId) => moveMeeting(detail.id, folderId)}
+              highlight={highlight}
+              onChanged={refreshSelected}
+              // The engine's "meeting-deleted" event updates the list and closes the Meeting.
+              onDelete={() => api.deleteMeeting(detail.id)}
+            />
+          </>
         ) : (
           <p className="empty">Select a Meeting to see its transcript.</p>
         )}
@@ -316,6 +371,12 @@ export function HistoryWindow(): React.JSX.Element {
 /** The name of the Folder the scope shows. */
 const folderNameIn = (scope: FolderScope, folders: Folder[]): string =>
   folders.find((f) => f.id === scope.folderId)?.name ?? 'this Folder'
+
+/** The Folder a scope shows, as the sidebar names it; null for all Meetings. */
+function scopeName(scope: FolderScope | undefined, folders: Folder[]): string | null {
+  if (!scope) return null
+  return scope.folderId === null ? 'No Folder' : folderNameIn(scope, folders)
+}
 
 function searchPlaceholder(scope: FolderScope | undefined, folders: Folder[]): string {
   if (!scope) return 'Search titles and transcripts'

@@ -7,6 +7,7 @@ const api: MeetingCopilotApi = {
   listMeetings: (scope) => ipcRenderer.invoke(IpcChannel.listMeetings, scope),
   getMeeting: (id) => ipcRenderer.invoke(IpcChannel.getMeeting, id),
   searchMeetings: (query, scope) => ipcRenderer.invoke(IpcChannel.searchMeetings, query, scope),
+  askMeetings: (question, scope) => ipcRenderer.invoke(IpcChannel.askMeetings, question, scope),
   listFolders: () => ipcRenderer.invoke(IpcChannel.listFolders),
   createFolder: (name) => ipcRenderer.invoke(IpcChannel.createFolder, name),
   renameFolder: (id, name) => ipcRenderer.invoke(IpcChannel.renameFolder, id, name),

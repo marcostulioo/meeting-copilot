@@ -1,4 +1,5 @@
 import type {
+  Answer,
   Channel,
   ContextCopy,
   CopyablePart,
@@ -44,6 +45,10 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.meetings.delete(id)
     this.emit({ type: 'meeting-deleted', meetingId: id })
   }
+  /** Every Question the window asked, with the Folder scope it asked in, in order. */
+  readonly questions: { question: string; scope: FolderScope | undefined }[] = []
+  private nextAnswer: (question: string, scope: FolderScope | undefined) => Promise<Answer> =
+    async () => ({ kind: 'not-found', reason: 'unsupported', windowDays: 30 })
   /** Every query the window searched for, in order. */
   readonly searches: string[] = []
   private searchError: unknown
@@ -238,6 +243,28 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   searchWillThrow(error: unknown): void {
     this.searchError = error
+  }
+
+  /** How the next Questions are answered (by default: nothing found). */
+  answerWith(answer: (question: string, scope: FolderScope | undefined) => Promise<Answer>): void {
+    this.nextAnswer = answer
+  }
+
+  /** Makes Question answers wait until `release()` is called, to simulate a slow provider. */
+  holdAnswers(): { release(): void } {
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const answer = this.nextAnswer
+    this.nextAnswer = async (question, scope) => {
+      await held
+      return answer(question, scope)
+    }
+    return { release: () => release() }
+  }
+
+  async askMeetings(question: string, scope?: FolderScope): Promise<Answer> {
+    this.questions.push({ question, scope })
+    return this.nextAnswer(question, scope)
   }
 
   deleteWillThrow(error: unknown): void {

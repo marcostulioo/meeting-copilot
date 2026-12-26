@@ -1094,7 +1094,13 @@ h3 {
   margin-left: auto;
 }
 
-.sidebar-header .context-copy-open {
+.sidebar-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.sidebar-header .context-copy-open,
+.sidebar-header .ask-open {
   justify-self: start;
   font-size: 12px;
 }
@@ -1274,4 +1280,115 @@ h3 {
 /* Dragging over a Folder's name or count must not count as leaving the Folder (no flicker). */
 .folder-item > * {
   pointer-events: none;
+}
+
+/* Questions about recent Meetings, in the main pane. */
+.ask {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.ask h2 {
+  font-size: 20px;
+}
+
+.ask .hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ask-setup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.ask-setup p {
+  margin: 0;
+}
+
+.ask-form {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.ask-form textarea {
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  resize: vertical;
+}
+
+.ask-form textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.detail .ask-form button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  padding: 6px 16px;
+}
+
+.ask-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.ask-entry {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ask-entry .question {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ask-entry .not-found {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ask-entry .claims {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.detail .citation {
+  font-size: 11px;
+  padding: 0 6px;
+  margin: 0 2px;
+  color: var(--accent);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.ask-failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.detail .back {
+  margin-bottom: 12px;
 }

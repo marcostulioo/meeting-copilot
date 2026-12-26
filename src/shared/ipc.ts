@@ -1,6 +1,7 @@
 // Contract between the renderer and the main process. The bridge only forwards
 // calls and events to the Meeting engine; it holds no domain logic.
 import type {
+  Answer,
   Channel,
   ContextCopy,
   CopyablePart,
@@ -30,6 +31,7 @@ export const IpcChannel = {
   listMeetings: 'meetings:list',
   getMeeting: 'meetings:get',
   searchMeetings: 'meetings:search',
+  askMeetings: 'meetings:ask',
   moveMeeting: 'meetings:move',
   listFolders: 'folders:list',
   createFolder: 'folders:create',
@@ -121,6 +123,12 @@ export interface MeetingCopilotApi {
   getMeeting(id: string): Promise<MeetingDetail | undefined>
   /** Searches all Meetings, or those in one Folder (or in none) when given a scope. */
   searchMeetings(query: string, scope?: FolderScope): Promise<SearchHit[]>
+  /**
+   * Answers a Question from the Segments of the recent Meetings (inside the vector retention
+   * window), all of them or those in one Folder (or in none). Rejects with a reason the User can
+   * read, e.g. no OpenRouter API key. Nothing is stored.
+   */
+  askMeetings(question: string, scope?: FolderScope): Promise<Answer>
   listFolders(): Promise<Folder[]>
   /** The engine refuses a blank name or one another Folder has. */
   createFolder(name: string): Promise<Folder>
