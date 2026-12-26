@@ -145,7 +145,16 @@ export interface Settings {
   stopWhenCallEnds: boolean
   /** macOS bundle ids of the apps whose use of the microphone means a call, e.g. "us.zoom.xos". */
   callApps: string[]
+  /**
+   * For how many days after a Meeting search finds its Segments by meaning as well as by words:
+   * 7, 14 or 30 (the default). The vectors of older Meetings are deleted; word search, export and
+   * the MCP server keep working for them.
+   */
+  vectorRetentionDays: VectorRetentionDays
 }
+
+/** The choices of `Settings.vectorRetentionDays`. */
+export type VectorRetentionDays = 7 | 14 | 30
 
 /** A Whisper model the User can transcribe with, and what the evals measured of it. */
 export interface TranscriptionModel {
@@ -276,6 +285,11 @@ export interface SearchHit {
   match: SearchMatch
   /** The matching text, or a window of it around the match, split at the matched words. */
   excerpt: ExcerptPart[]
+  /**
+   * True when the hit was found by meaning only: a Segment of a recent Meeting close to what the
+   * User typed, without the words typed (so no part of its excerpt is matched).
+   */
+  byMeaning?: true
 }
 
 /** A Meeting rendered for export: the Markdown and a file name safe for macOS. */
@@ -318,6 +332,12 @@ export interface ExportSettings {
  */
 export type TranscriberStopReason = 'idle' | 'crashed' | 'closed' | 'model-changed'
 
+/**
+ * Why the embedding process (search by meaning) stopped: after its idle timeout, unexpectedly,
+ * because the engine closed, or to make room for a Meeting being recorded or processed.
+ */
+export type EmbedderStopReason = 'idle' | 'crashed' | 'closed' | 'paused'
+
 export type EngineEvent =
   | {
       type: 'meeting-stage-changed'
@@ -348,6 +368,12 @@ export type EngineEvent =
    * The Final Transcript replaces them all after the Meeting stops.
    */
   | { type: 'provisional-segments'; meetingId: string; segments: Segment[] }
+  /**
+   * The Segments of a ready Meeting can now be found by meaning (search by meaning indexed them).
+   */
+  | { type: 'meeting-indexed'; meetingId: string }
+  | { type: 'embedder-started' }
+  | { type: 'embedder-stopped'; reason: EmbedderStopReason }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 

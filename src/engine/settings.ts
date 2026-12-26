@@ -1,7 +1,7 @@
 import { DEFAULT_CONTEXT_TOKEN_BUDGET } from './markdown-export'
 import { DEFAULT_CALL_APPS, parseCallApps } from './call-apps'
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
-import type { Settings } from './types'
+import type { Settings, VectorRetentionDays } from './types'
 import { parseTranscriptionModel } from './transcription-models'
 import { parseVocabulary } from './vocabulary'
 
@@ -19,8 +19,12 @@ export const DEFAULT_SETTINGS: Settings = {
   contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET,
   offerToRecordCalls: false,
   stopWhenCallEnds: false,
-  callApps: [...DEFAULT_CALL_APPS]
+  callApps: [...DEFAULT_CALL_APPS],
+  vectorRetentionDays: 30
 }
+
+/** How long search by meaning covers a Meeting, in days. */
+export const VECTOR_RETENTION_CHOICES: readonly VectorRetentionDays[] = [7, 14, 30]
 
 /** The context token budget's range: a short Meeting's Summary up to the largest context windows. */
 const MIN_CONTEXT_TOKENS = 1_000
@@ -116,7 +120,15 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
   },
   offerToRecordCalls: onOff('Offering to record calls'),
   stopWhenCallEnds: onOff('Stopping when the call ends'),
-  callApps: parseCallApps
+  callApps: parseCallApps,
+  vectorRetentionDays(value) {
+    if (!VECTOR_RETENTION_CHOICES.includes(value as VectorRetentionDays)) {
+      throw new Error(
+        `Search by meaning covers ${VECTOR_RETENTION_CHOICES.join(', ')} days, not ${String(value)}`
+      )
+    }
+    return value as VectorRetentionDays
+  }
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

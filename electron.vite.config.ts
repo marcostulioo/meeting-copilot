@@ -15,6 +15,8 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           'diarization-worker': resolve(__dirname, 'src/engine/diarization-worker.ts'),
+          // Search by meaning's embedding process: also its own utilityProcess.
+          'embedding-worker': resolve(__dirname, 'src/engine/embedding-worker.ts'),
           'mcp-server': resolve(__dirname, 'src/mcp/main.ts')
         }
       }

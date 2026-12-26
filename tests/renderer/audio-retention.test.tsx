@@ -72,3 +72,19 @@ describe('a Meeting with kept audio', () => {
     expect(screen.queryByText('Audio kept on this Mac')).not.toBeInTheDocument()
   })
 })
+
+describe('search by meaning in Settings', () => {
+  test('covers 30 days by default, and saves a shorter window', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    const window = await screen.findByRole('combobox', { name: 'Search by meaning covers' })
+    expect(window).toHaveDisplayValue('The last 30 days')
+    expect(screen.getByText(/older Meetings are still found by their words/)).toBeInTheDocument()
+
+    await user.selectOptions(window, 'The last 7 days')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('status')
+    expect(api.settings.vectorRetentionDays).toBe(7)
+  })
+})

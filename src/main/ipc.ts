@@ -30,7 +30,7 @@ export function registerIpc(
   )
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string, scope?: FolderScope) =>
-    engine.searchMeetings(query, scope)
+    engine.hybridSearch(query, scope)
   )
   ipcMain.handle(IpcChannel.listFolders, () => engine.listFolders())
   ipcMain.handle(IpcChannel.createFolder, (_event, name: string) => engine.createFolder(name))
@@ -83,13 +83,10 @@ export function registerIpc(
       serverPath: join(__dirname, 'mcp-server.js'),
       dataDir: process.env.MEETING_COPILOT_DATA_DIR || undefined
     })
-  ipcMain.handle(
-    IpcChannel.getAssistantConfig,
-    (): AssistantConfig => ({
-      snippet: assistantSnippet(),
-      warning: locationWarning(app.getPath('exe'))
-    })
-  )
+  ipcMain.handle(IpcChannel.getAssistantConfig, (): AssistantConfig => ({
+    snippet: assistantSnippet(),
+    warning: locationWarning(app.getPath('exe'))
+  }))
   ipcMain.handle(IpcChannel.copyAssistantConfig, () => clipboard.writeText(assistantSnippet()))
   ipcMain.handle(IpcChannel.openPrivacySettings, (_event, channel: Channel) =>
     shell.openExternal(privacySettingsUrl(channel))
@@ -125,7 +122,10 @@ export function registerIpc(
       try {
         result.imported.push(await engine.importFile(filePath))
       } catch (error) {
-        result.failed.push({ filePath, reason: error instanceof Error ? error.message : String(error) })
+        result.failed.push({
+          filePath,
+          reason: error instanceof Error ? error.message : String(error)
+        })
       }
     }
     return result

@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^2.0.0",
+    "@huggingface/tokenizers": "^0.3.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@testing-library/dom": "^10.4.2",
@@ -64,6 +65,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
+    "onnxruntime-node": "^1.31.1",
     "sherpa-onnx-node": "^2.0.4"
   }
 }

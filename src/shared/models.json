@@ -63,5 +63,25 @@
       "werPercent": 11.2,
       "realTimeFactor": 0.035
     }
-  ]
+  ],
+  "embedding": {
+    "name": "multilingual-e5-small (int8)",
+    "model": {
+      "file": "multilingual-e5-small-int8.onnx",
+      "url": "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_int8.onnx",
+      "bytes": 118054593,
+      "sha256": "4d24e2bc01a447951524466ef533e52944bf48509e6552810bcee1a2711cb02c"
+    },
+    "tokenizer": {
+      "file": "multilingual-e5-small-tokenizer.json",
+      "url": "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/tokenizer.json",
+      "bytes": 17082730,
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    },
+    "queryPrefix": "query: ",
+    "passagePrefix": "passage: ",
+    "maxTokens": 512,
+    "minSimilarity": 0.8,
+    "contextSegments": 1
+  }
 }

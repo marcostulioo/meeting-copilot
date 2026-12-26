@@ -39,6 +39,7 @@ describe('Settings', () => {
       stopWhenCallEnds: false,
       callApps: DEFAULT_CALL_APPS,
       knownCallApps: KNOWN_CALL_APPS,
+      vectorRetentionDays: 30,
       openRouterApiKey: 'missing'
     })
   })

@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import models from '../../src/shared/models.json'
 
-const appModelsDir = (): string => join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
+const appModelsDir = (): string =>
+  join(homedir(), 'Library', 'Application Support', 'Meeting Copilot', 'models')
 
 /**
  * The Whisper model the tests run with: MEETING_COPILOT_TEST_WHISPER_MODEL if set,
@@ -28,8 +29,7 @@ export const missingModelMessage =
 
 /** The Speaker separation models (pyannote segmentation + speaker embedding), when both are installed. */
 export function findDiarizationModels():
-  | { segmentationModelPath: string; embeddingModelPath: string }
-  | undefined {
+  { segmentationModelPath: string; embeddingModelPath: string } | undefined {
   const segmentationModelPath = join(appModelsDir(), models.speakerSegmentation.file)
   const embeddingModelPath = join(appModelsDir(), models.speakerEmbedding.file)
   return existsSync(segmentationModelPath) && existsSync(embeddingModelPath)
@@ -39,3 +39,15 @@ export function findDiarizationModels():
 
 export const missingDiarizationModelsMessage =
   'requires the Speaker separation models: run `npm run setup:models`'
+
+/** The embedding model and its tokenizer (search by meaning), when both are installed. */
+export function embeddingModelFiles(): { modelPath: string; tokenizerPath: string } | undefined {
+  const modelPath = join(appModelsDir(), models.embedding.model.file)
+  const tokenizerPath = join(appModelsDir(), models.embedding.tokenizer.file)
+  return existsSync(modelPath) && existsSync(tokenizerPath)
+    ? { modelPath, tokenizerPath }
+    : undefined
+}
+
+export const missingEmbeddingModelMessage =
+  'requires the embedding model: run `npm run setup:models`'

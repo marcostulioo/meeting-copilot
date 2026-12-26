@@ -3,10 +3,13 @@
 //   npm run setup:models                     Whisper large-v3-turbo (q5_0) + Silero VAD
 //                                            + Speaker separation (pyannote segmentation 3.0
 //                                            and the 3D-Speaker CAM++ speaker-embedding model)
+//                                            + search by meaning (multilingual-e5-small int8
+//                                            and its tokenizer)
 //   npm run setup:models -- --with-test-model  also the smaller model the tests prefer
 //   npm run setup:models -- --test-models-only only what the tests need (the smaller Whisper
-//                                            model, VAD and Speaker separation), without the
-//                                            app's large model: used by CI
+//                                            model, VAD, Speaker separation and search by
+//                                            meaning), without the app's large
+//                                            model: used by CI
 //   npm run setup:models -- --whisper <file>    also another Whisper model the app can transcribe
 //                                            with (picked in Settings), e.g. ggml-small.bin; the
 //                                            known ones are listed in src/shared/models.json
@@ -82,7 +85,13 @@ async function main(): Promise<void> {
   const { dir, withAppModel, withTestModel, extraWhisper } = parseArgs(process.argv.slice(2))
   console.log(`Models folder: ${dir}`)
 
-  const wanted: ModelFile[] = [models.vad, models.speakerSegmentation, models.speakerEmbedding]
+  const wanted: ModelFile[] = [
+    models.vad,
+    models.speakerSegmentation,
+    models.speakerEmbedding,
+    models.embedding.model,
+    models.embedding.tokenizer
+  ]
   if (withAppModel) wanted.unshift(models.whisper)
   if (withTestModel) wanted.push(models.testWhisper)
   if (extraWhisper && !wanted.some((model) => model.file === extraWhisper.file)) {

@@ -365,6 +365,7 @@ function SearchResults({
               <span className="meeting-title">{hit.meetingTitle ?? UNTITLED}</span>
               <span className="meeting-meta">
                 {formatDate(hit.meetingCreatedAt)} · {hitPlace(hit.match)}
+                {hit.byMeaning && ' · similar meaning'}
               </span>
               <span className="excerpt">
                 {hit.excerpt.map((part, index) =>

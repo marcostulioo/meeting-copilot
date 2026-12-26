@@ -261,4 +261,25 @@ describe('searching Meetings', () => {
 
     expect(api.subscriptionCount).toBe(subscriptionsBefore)
   })
+
+  test('says which hits were found by meaning, without the words typed', async () => {
+    const meeting = api.save(planning())
+    api.searchFinds('quanto vamos gastar', [
+      {
+        ...aSegmentHit(meeting, 2, [
+          { text: 'Precisamos fechar o orçamento do trimestre.', matched: false }
+        ]),
+        byMeaning: true
+      }
+    ])
+    render(<HistoryWindow />)
+
+    await search('quanto vamos gastar')
+
+    const [hit] = within(await screen.findByRole('list', { name: 'Search results' })).getAllByRole(
+      'listitem'
+    )
+    expect(hit).toHaveTextContent('at 1:23 · similar meaning')
+    expect(within(hit).queryByRole('mark')).not.toBeInTheDocument()
+  })
 })

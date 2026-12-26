@@ -17,11 +17,13 @@ export interface ModelManifest {
   speakerEmbedding: ModelFile
   /** The Whisper models the User can pick in Settings. */
   whisperModels: ModelFile[]
+  /** Search by meaning: the embedding model and its tokenizer. */
+  embedding: { model: ModelFile; tokenizer: ModelFile }
 }
 
 /**
- * The models the app needs: the Whisper model it transcribes with, VAD and the two Speaker
- * separation models. The Whisper model is the one picked in Settings (the engine's
+ * The models the app needs: the Whisper model it transcribes with, VAD, the two Speaker
+ * separation models and search by meaning's embedding model with its tokenizer. The Whisper model is the one picked in Settings (the engine's
  * `transcriptionModel` setting), else the default; MEETING_COPILOT_WHISPER_MODEL replaces the
  * default with a model outside the catalog, which is then not checked. The test model is for the
  * test suite only.
@@ -33,7 +35,13 @@ export function requiredModels(
     pickedWhisperModel
   }: { env: Record<string, string | undefined>; pickedWhisperModel: string | null }
 ): ModelFile[] {
-  const required = [manifest.vad, manifest.speakerSegmentation, manifest.speakerEmbedding]
+  const required = [
+    manifest.vad,
+    manifest.speakerSegmentation,
+    manifest.speakerEmbedding,
+    manifest.embedding.model,
+    manifest.embedding.tokenizer
+  ]
   const picked = manifest.whisperModels.find((model) => model.file === pickedWhisperModel)
   if (picked) return [picked, ...required]
   return env.MEETING_COPILOT_WHISPER_MODEL ? required : [manifest.whisper, ...required]

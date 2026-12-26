@@ -197,6 +197,19 @@ const migrations: string[] = [
   CREATE UNIQUE INDEX folders_by_name ON folders(name COLLATE NOCASE);
   ALTER TABLE meetings ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE SET NULL;
   CREATE INDEX meetings_by_folder ON meetings(folder_id);
+  `,
+  // Search by meaning (ticket 26): one vector per Final Transcript Segment of a recent Meeting,
+  // from the embedding model named in `model`. Replacing a Final Transcript or deleting a Meeting
+  // deletes its vectors (ON DELETE CASCADE); the engine deletes those older than the retention
+  // Setting.
+  `
+  CREATE TABLE segment_vectors (
+    segment_id INTEGER PRIMARY KEY REFERENCES segments(id) ON DELETE CASCADE,
+    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    vector BLOB NOT NULL
+  );
+  CREATE INDEX segment_vectors_by_meeting ON segment_vectors(meeting_id, model);
   `
 ]
 
@@ -807,6 +820,112 @@ export class Store {
           : { source: row.field },
       excerpt: toExcerpt(row.excerpt)
     }))
+  }
+
+  /**
+   * The most recent ready Meeting created at `since` or later whose Final Transcript has no
+   * vectors from `model` yet, with that transcript; undefined when every one has them.
+   */
+  meetingToIndex(since: string, model: string): { id: string; segments: Segment[] } | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT m.id FROM meetings m
+         WHERE m.stage = 'ready' AND m.created_at >= :since
+           AND EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = m.id AND s.kind = 'final')
+           AND NOT EXISTS (
+             SELECT 1 FROM segment_vectors v WHERE v.meeting_id = m.id AND v.model = :model
+           )
+         ORDER BY m.created_at DESC, m.rowid DESC
+         LIMIT 1`
+      )
+      .get({ since, model }) as { id: string } | undefined
+    return row && { id: row.id, segments: this.getFinalTranscript(row.id) }
+  }
+
+  /**
+   * Replaces the Meeting's vectors with these, in one transaction. Throws (storing none) when a
+   * Segment is gone, e.g. its Final Transcript was replaced while it was being indexed.
+   */
+  saveVectors(
+    meetingId: string,
+    model: string,
+    vectors: { segmentId: number; vector: Uint8Array }[]
+  ): void {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM segment_vectors WHERE meeting_id = ?').run(meetingId)
+      const insert = this.db.prepare(
+        `INSERT INTO segment_vectors (segment_id, meeting_id, model, vector)
+         SELECT :segment, :meeting, :model, :vector
+         WHERE EXISTS (SELECT 1 FROM segments WHERE id = :segment AND meeting_id = :meeting AND kind = 'final')`
+      )
+      for (const { segmentId, vector } of vectors) {
+        const { changes } = insert.run({
+          segment: segmentId,
+          meeting: meetingId,
+          model,
+          vector
+        })
+        if (changes === 0) throw new Error(`Segment ${segmentId} is no longer in the Meeting`)
+      }
+    })
+  }
+
+  /**
+   * Deletes the vectors of Meetings created before `before`, and those of any model but `model`.
+   * Returns how many were deleted.
+   */
+  deleteVectors(before: string, model: string): number {
+    return Number(
+      this.db
+        .prepare(
+          `DELETE FROM segment_vectors
+           WHERE model != :model
+              OR meeting_id IN (SELECT id FROM meetings WHERE created_at < :before)`
+        )
+        .run({ before, model }).changes
+    )
+  }
+
+  /**
+   * The vectors from `model` of the Segments of Meetings created at `since` or later (within the
+   * scope), each with what a search hit shows, read one row at a time.
+   */
+  *segmentVectors(
+    since: string,
+    model: string,
+    scope?: FolderScope
+  ): Generator<{ vector: Uint8Array; item: SearchHit }> {
+    const filter = folderFilter(scope)
+    const rows = this.db
+      .prepare(
+        `SELECT v.vector, m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id,
+                s.start_ms, s.text
+         FROM segment_vectors v
+         JOIN segments s ON s.id = v.segment_id
+         JOIN meetings m ON m.id = v.meeting_id
+         WHERE v.model = :model AND m.created_at >= :since AND ${filter.sql}`
+      )
+      .iterate({ model, since, ...filter.params }) as Iterable<{
+      vector: Uint8Array
+      meeting_id: string
+      title: string | null
+      created_at: string
+      segment_id: number
+      start_ms: number
+      text: string
+    }>
+    for (const row of rows) {
+      yield {
+        vector: row.vector,
+        item: {
+          meetingId: row.meeting_id,
+          meetingTitle: row.title,
+          meetingCreatedAt: row.created_at,
+          match: { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms },
+          excerpt: [{ text: row.text.trim(), matched: false }]
+        }
+      }
+    }
   }
 
   /** The setting stored under `key`, parsed from JSON; undefined when it was never set. */

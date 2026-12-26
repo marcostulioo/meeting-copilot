@@ -11,11 +11,14 @@ import {
   type SecretEncryptor
 } from '../../src/engine'
 import { FakeLlmServer } from './fake-llm-server'
+import models from '../../src/shared/models.json'
 import {
+  embeddingModelFiles,
   findDiarizationModels,
   findTestWhisperModel,
   findVadModel,
   missingDiarizationModelsMessage,
+  missingEmbeddingModelMessage,
   missingModelMessage
 } from './models'
 
@@ -25,11 +28,21 @@ export const whisperModel = findTestWhisperModel()
 export { missingModelMessage }
 
 export const diarizationModels = findDiarizationModels()
+
+export const embeddingModels = embeddingModelFiles()
+export { missingEmbeddingModelMessage }
 export { missingDiarizationModelsMessage }
 
 export const fakeWhisperServer = join(__dirname, 'fake-whisper-server.mjs')
 
 export const fakeDiarizationWorker = join(__dirname, 'fake-diarization-worker.mjs')
+
+export const fakeEmbeddingWorker = join(__dirname, 'fake-embedding-worker.mjs')
+
+/** How the fake embedding process answers (see fake-embedding-worker.mjs). */
+export type FakeEmbedding = (
+  { concepts: string[][] } | { fail: string } | { exit: number } | { hang: true }
+) & { delayMs?: number }
 
 /** How the fake Speaker separation process answers (see fake-diarization-worker.mjs). */
 export type FakeDiarization =
@@ -72,6 +85,10 @@ export interface TestEngine {
   useOllama(model?: string): void
   /** The process ID of the last fake Speaker separation process, once one has started. */
   fakeDiarizationPid(): Promise<number | undefined>
+  /** The process ID of the last fake embedding process, once one has started. */
+  fakeEmbeddingPid(): Promise<number | undefined>
+  /** The texts of each request the fake embedding process got, in order. */
+  embeddingRequests(): Promise<string[][]>
   events: EngineEvent[]
   /** Resolves with the stage event once the Meeting reaches `stage` (or rejects on another final stage). */
   waitForStage(meetingId: string, stage: MeetingStage): Promise<EngineEvent>
@@ -83,6 +100,7 @@ export interface TestEngine {
 type TranscriptionOverrides = Partial<MeetingEngineOptions['transcription']>
 type SummaryOverrides = NonNullable<MeetingEngineOptions['summary']>
 type DiarizationOverrides = Partial<NonNullable<MeetingEngineOptions['diarization']>>
+type EmbeddingOverrides = Partial<NonNullable<MeetingEngineOptions['embedding']>>
 
 export async function startTestEngine(
   overrides: {
@@ -101,6 +119,13 @@ export async function startTestEngine(
     diarization?: DiarizationOverrides
     /** Replaces Speaker separation with the fake process behaving like this (no models needed). */
     fakeDiarization?: FakeDiarization
+    /**
+     * Turns search by meaning on: with the installed embedding model (real ONNX Runtime) unless
+     * the overrides say otherwise. Off by default, so other tests don't pay for it.
+     */
+    embedding?: EmbeddingOverrides
+    /** Replaces the embedding process with the fake one behaving like this (no model needed). */
+    fakeEmbedding?: FakeEmbedding
     dataDir?: string
     /** Encrypts the saved API key, as the app's Keychain-backed safeStorage does. */
     secretEncryptor?: SecretEncryptor
@@ -128,6 +153,18 @@ export async function startTestEngine(
       ...diarization
     }
   }
+  let embedding = overrides.embedding
+  if (overrides.fakeEmbedding) {
+    const behaviorPath = join(dataDir, 'fake-embedding.json')
+    await writeFile(behaviorPath, JSON.stringify(overrides.fakeEmbedding))
+    embedding = {
+      modelPath: behaviorPath,
+      tokenizerPath: behaviorPath,
+      workerPath: fakeEmbeddingWorker,
+      minSimilarity: 0.5,
+      ...embedding
+    }
+  }
   const llm = await FakeLlmServer.start()
   const ollama = await FakeLlmServer.start()
   const summary: SummaryOverrides = {
@@ -153,6 +190,21 @@ export async function startTestEngine(
         segmentationModelPath: diarizationModels?.segmentationModelPath ?? 'missing-model.onnx',
         embeddingModelPath: diarizationModels?.embeddingModelPath ?? 'missing-model.onnx',
         ...diarization
+      }
+    }),
+    ...(embedding && {
+      embedding: {
+        ...(models.embedding && {
+          modelPath: embeddingModels?.modelPath ?? 'missing-model.onnx',
+          tokenizerPath: embeddingModels?.tokenizerPath ?? 'missing-tokenizer.json',
+          modelName: models.embedding.name,
+          queryPrefix: models.embedding.queryPrefix,
+          passagePrefix: models.embedding.passagePrefix,
+          maxTokens: models.embedding.maxTokens,
+          minSimilarity: models.embedding.minSimilarity,
+          contextSegments: models.embedding.contextSegments
+        }),
+        ...embedding
       }
     })
   })
@@ -207,6 +259,18 @@ export async function startTestEngine(
     async fakeDiarizationPid() {
       const pidFile = join(dataDir, 'fake-diarization.json.pid')
       return existsSync(pidFile) ? Number(await readFile(pidFile, 'utf8')) : undefined
+    },
+    async fakeEmbeddingPid() {
+      const pidFile = join(dataDir, 'fake-embedding.json.pid')
+      return existsSync(pidFile) ? Number(await readFile(pidFile, 'utf8')) : undefined
+    },
+    async embeddingRequests() {
+      const log = join(dataDir, 'fake-embedding.json.requests.jsonl')
+      if (!existsSync(log)) return []
+      return (await readFile(log, 'utf8'))
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { texts: string[] }).texts)
     },
     events,
     waitForStage,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ApiKeyStatus, Settings, SettingsState } from '../../engine/types'
+import type { ApiKeyStatus, Settings, SettingsState, VectorRetentionDays } from '../../engine/types'
 import { AssistantSetting } from './AssistantSetting'
 import { AutoExportSetting } from './AutoExportSetting'
 import { CallDetectionSetting } from './CallDetectionSetting'
@@ -22,6 +22,8 @@ const editableSettings = ({
 
 /** Audio retention choices, in days; null keeps audio until the Meeting is deleted. */
 const RETENTION_DAYS: (number | null)[] = [0, 7, 30, null]
+/** How far back search by meaning reaches (Settings.vectorRetentionDays). */
+const VECTOR_RETENTION_DAYS: VectorRetentionDays[] = [7, 14, 30]
 /** A <select> value for a retention: the number of days, or "forever" for null. */
 const FOREVER = 'forever'
 
@@ -219,6 +221,25 @@ function SummarySettings({
         <p className="hint">
           What happens to a recorded Meeting&apos;s audio once its Final Transcript is done. It
           never leaves this Mac. Choosing a shorter time deletes audio already kept longer.
+        </p>
+        <label className="field">
+          Search by meaning covers
+          <select
+            value={draft.vectorRetentionDays}
+            onChange={(event) =>
+              change({ vectorRetentionDays: Number(event.target.value) as VectorRetentionDays })
+            }
+          >
+            {VECTOR_RETENTION_DAYS.map((days) => (
+              <option key={days} value={days}>
+                The last {days} days
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">
+          Search also finds what recent Meetings said in other words, from data computed on this
+          Mac; older Meetings are still found by their words, exported and read by assistants.
         </p>
         <label className="choice">
           <input

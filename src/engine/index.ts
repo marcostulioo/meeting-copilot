@@ -6,12 +6,14 @@ export {
 } from './meeting-engine'
 export type {
   DiarizationOptions,
+  EmbeddingOptions,
   MeetingEngine,
   MeetingEngineOptions,
   SecretEncryptor
 } from './meeting-engine'
 export { DEFAULT_CALL_APPS, KNOWN_CALL_APPS, knownCallApp, sameBundleId } from './call-apps'
 export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
+export type { EmbeddingProcess, StartEmbeddingProcess } from './embedder'
 export { dropEchoes, ECHO_RULE, echoSimilarity, isEcho } from './echo'
 export type { EchoRule, EchoSimilarity, TimedText } from './echo'
 export {

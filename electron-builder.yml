@@ -9,8 +9,8 @@ directories:
   buildResources: build
 
 # Only what runs: the electron-vite build, the tray icons and package.json. The production
-# dependencies (sherpa-onnx-node and its prebuilt darwin-arm64 addon) are added by
-# electron-builder itself.
+# dependencies (sherpa-onnx-node and its prebuilt darwin-arm64 addon, onnxruntime-node) are
+# added by electron-builder itself.
 files:
   - out/**
   - resources/**
@@ -18,6 +18,13 @@ files:
   - '!**/*.map'
   # The call detection helper is an executable: it can't run from inside app.asar.
   - '!out/bin/**'
+  # ONNX Runtime (search by meaning) ships its addon for every platform: keep Apple Silicon's,
+  # and one copy of its dylib (the addon links libonnxruntime.1.dylib; the other is a duplicate).
+  - '!node_modules/onnxruntime-node/bin/napi-v*/{linux,win32}/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v*/darwin/x64/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v*/darwin/arm64/libonnxruntime.1.*.*.dylib'
+  # Only its install script uses these.
+  - '!node_modules/onnxruntime-node/script/**'
 
 # The call detection helper (scripts/build-call-watcher.sh, run by `npm run build`) goes to
 # Contents/Resources/bin/call-watcher, where src/main/call-detection.ts looks for it. A build
@@ -32,6 +39,8 @@ extraResources:
 # native code can't load from inside app.asar, so the whole package goes to app.asar.unpacked.
 asarUnpack:
   - node_modules/sherpa-onnx-darwin-arm64/**
+  # The same for ONNX Runtime's addon and its dylib (search by meaning).
+  - node_modules/onnxruntime-node/bin/**
 
 # The addon ships prebuilt for Node and Electron alike (N-API): nothing to rebuild.
 npmRebuild: false

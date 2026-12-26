@@ -141,16 +141,22 @@ describe('requiredModels', () => {
     testWhisper: small,
     speakerSegmentation: server.missing('segmentation.onnx'),
     speakerEmbedding: server.missing('embedding.onnx'),
-    whisperModels: [turbo, small]
+    whisperModels: [turbo, small],
+    embedding: {
+      model: server.missing('e5.onnx'),
+      tokenizer: server.missing('e5-tokenizer.json')
+    }
   }
   const files = (models: { file: string }[]): string[] => models.map((model) => model.file)
 
-  it('is the default Whisper model, VAD and the two Speaker separation models', () => {
+  it('is the default Whisper model, VAD, the two Speaker separation models and search by meaning’s', () => {
     expect(files(requiredModels(manifest, { env: {}, pickedWhisperModel: null }))).toEqual([
       'whisper.bin',
       'vad.bin',
       'segmentation.onnx',
-      'embedding.onnx'
+      'embedding.onnx',
+      'e5.onnx',
+      'e5-tokenizer.json'
     ])
   })
 
@@ -159,7 +165,9 @@ describe('requiredModels', () => {
       'small.bin',
       'vad.bin',
       'segmentation.onnx',
-      'embedding.onnx'
+      'embedding.onnx',
+      'e5.onnx',
+      'e5-tokenizer.json'
     ])
   })
 
@@ -175,7 +183,9 @@ describe('requiredModels', () => {
     expect(files(requiredModels(manifest, { env, pickedWhisperModel: null }))).toEqual([
       'vad.bin',
       'segmentation.onnx',
-      'embedding.onnx'
+      'embedding.onnx',
+      'e5.onnx',
+      'e5-tokenizer.json'
     ])
   })
 })

@@ -21,6 +21,14 @@ import {
   type StartDiarizationProcess
 } from './diarizer'
 import { dropEchoes, isEcho } from './echo'
+import {
+  defaultEmbeddingWorkerPath,
+  forkEmbeddingProcess,
+  ProcessEmbedder,
+  type StartEmbeddingProcess
+} from './embedder'
+import { fuseHits, nearest, segmentTexts, toVectorBlob } from './semantic-search'
+import { toMatchQuery } from './search-query'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
@@ -121,6 +129,36 @@ export interface MeetingEngineOptions {
    * of imported Meetings carry no Speaker and a live Meeting's system audio stays "Others".
    */
   diarization?: DiarizationOptions
+  /**
+   * Search by meaning (a multilingual embedding model in a separate process). Without it, search
+   * matches words only.
+   */
+  embedding?: EmbeddingOptions
+}
+
+export interface EmbeddingOptions {
+  /** The ONNX model and its Hugging Face tokenizer.json. */
+  modelPath: string
+  tokenizerPath: string
+  /** Stored with each vector: vectors of another model are deleted and the Meetings indexed again. */
+  modelName?: string
+  /** Text put before a query and before each Segment's text, as the model was trained (e5: "query: "). */
+  queryPrefix?: string
+  passagePrefix?: string
+  /** Tokens the model reads per text. Default 512. */
+  maxTokens?: number
+  /** How close a Segment must be to a query to be found by meaning (cosine similarity). */
+  minSimilarity: number
+  /** Segments before and after each one embedded with it, as context. Default 1. */
+  contextSegments?: number
+  /** How long the process stays up with no work. Default: 60 s. */
+  idleTimeoutMs?: number
+  /** CPU threads the model may use. Default 2: indexing runs in the background. */
+  threads?: number
+  /** The worker script; defaults to embedding-worker next to the engine. */
+  workerPath?: string
+  /** How to start the worker; defaults to a Node child process (the app uses a utilityProcess). */
+  startProcess?: StartEmbeddingProcess
 }
 
 export interface DiarizationOptions {
@@ -207,6 +245,15 @@ export interface MeetingEngine {
    * Accents and case are ignored, and every word typed is matched as a prefix.
    */
   searchMeetings(query: string, scope?: FolderScope): SearchHit[]
+  /**
+   * The history search: word search (as `searchMeetings`) combined with search by meaning over
+   * the Segments of Meetings from the last `vectorRetentionDays` days. Title and User Notes hits
+   * come first; Segments follow, those both searches found first (reciprocal rank fusion), and a
+   * Segment found only by meaning is marked `byMeaning`. Words only when search by meaning is off,
+   * fails, or while a Meeting is recorded or processed (so the embedding model never sits in
+   * memory beside the transcription).
+   */
+  hybridSearch(query: string, scope?: FolderScope): Promise<SearchHit[]>
   /** The User's Folders by name, each with how many Meetings are in it. */
   listFolders(): Folder[]
   /**
@@ -325,6 +372,14 @@ export interface MeetingEngine {
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000
 const DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS = 60 * 60 * 1000
+const DEFAULT_EMBEDDING_IDLE_TIMEOUT_MS = 60 * 1000
+const DEFAULT_EMBEDDING_MODEL_NAME = 'embedding-model'
+/** How many Segments search by meaning offers to the fusion with word search. */
+const MEANING_CANDIDATES = 20
+/** As many hits as word search gives. */
+const HYBRID_SEARCH_LIMIT = 50
+/** Segments embedded per request while indexing: a search waits at most for one of these. */
+const INDEX_BATCH = 32
 const DAY_MS = 24 * 60 * 60 * 1000
 const CLOSED_MID_TRANSCRIPT = 'Meeting Copilot was closed before the Final Transcript finished'
 const CLOSED_MID_SEPARATION = 'Meeting Copilot was closed before its Speakers were told apart'
@@ -332,6 +387,8 @@ const CLOSED_MID_RETRANSCRIPTION = 'Meeting Copilot was closed before it finishe
 const QUIT_MID_RETRANSCRIPTION = 'Meeting Copilot quit before it finished'
 /** Stages in which the engine is working on a Meeting that already stopped recording. */
 const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', 'summarizing']
+/** A Meeting in one of these stages holds search by meaning back (see `meetingInProgress`). */
+const BUSY_STAGES: MeetingStage[] = ['recording', ...WORKING_STAGES]
 const EXPORT_SETTINGS_KEY = 'export'
 const GLOBAL_SHORTCUT_KEY = 'globalShortcut'
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
@@ -483,8 +540,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
     initialPrompt: () => vocabularyPrompt(storedSettings().vocabulary).prompt,
-    onStarted: (url) => emit({ type: 'transcriber-started', url }),
-    onStopped: (reason) => emit({ type: 'transcriber-stopped', reason })
+    onStarted: (url) => {
+      transcribersUp++
+      // The embedding model never sits in memory beside whisper-server's.
+      embedder?.pause()
+      emit({ type: 'transcriber-started', url })
+    },
+    onStopped: (reason) => {
+      transcribersUp = Math.max(0, transcribersUp - 1)
+      emit({ type: 'transcriber-stopped', reason })
+      scheduleIndexing()
+    }
   })
 
   const diarizer: Diarizer | undefined =
@@ -497,9 +563,104 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       startProcess: options.diarization.startProcess ?? forkDiarizationProcess
     })
 
+  /** whisper-servers up (two for a moment when the transcription model changes). */
+  let transcribersUp = 0
+  const embeddingOptions = options.embedding
+  const embeddingModel = embeddingOptions?.modelName ?? DEFAULT_EMBEDDING_MODEL_NAME
+  const embedder: ProcessEmbedder | undefined =
+    embeddingOptions &&
+    new ProcessEmbedder({
+      modelPath: embeddingOptions.modelPath,
+      tokenizerPath: embeddingOptions.tokenizerPath,
+      maxTokens: embeddingOptions.maxTokens ?? 512,
+      threads: embeddingOptions.threads ?? 2,
+      workerPath: embeddingOptions.workerPath ?? defaultEmbeddingWorkerPath(),
+      startProcess: embeddingOptions.startProcess ?? forkEmbeddingProcess,
+      idleTimeoutMs: embeddingOptions.idleTimeoutMs ?? DEFAULT_EMBEDDING_IDLE_TIMEOUT_MS,
+      onStarted: () => emit({ type: 'embedder-started' }),
+      onStopped: (reason) => emit({ type: 'embedder-stopped', reason })
+    })
+
   const moveToStage = (meetingId: string, stage: MeetingStage, reason?: string): void => {
     store.setStage(meetingId, stage, reason ?? null)
+    if (BUSY_STAGES.includes(stage)) embedder?.pause()
     emit({ type: 'meeting-stage-changed', meetingId, stage, ...(reason ? { reason } : {}) })
+    if (!BUSY_STAGES.includes(stage)) scheduleIndexing()
+  }
+
+  /**
+   * Whether a Meeting is being recorded or processed (transcription, Speaker separation, Summary):
+   * search by meaning then waits, so the Meeting's peak memory does not grow.
+   */
+  const meetingInProgress = (): boolean =>
+    recordings.size > 0 || store.listMeetings().some((m) => BUSY_STAGES.includes(m.stage))
+
+  /** The oldest Meeting date search by meaning covers, from the retention Setting. */
+  const vectorCutoff = (): string =>
+    new Date(now().getTime() - storedSettings().vectorRetentionDays * DAY_MS).toISOString()
+
+  let indexing: Promise<void> | undefined
+  let indexAgain = false
+
+  /**
+   * Indexes, one after the other, the ready Meetings inside the retention window that have no
+   * vectors yet, newest first: after a Meeting is ready, at launch (backfill), hourly and when the
+   * Setting changes. Background work, so it waits until no Meeting is in progress and
+   * whisper-server has stopped; a Meeting starting meanwhile pauses it (the embedding process is
+   * stopped) and it picks up later.
+   */
+  function scheduleIndexing(): void {
+    if (!embedder || closed) return
+    if (indexing) {
+      indexAgain = true
+      return
+    }
+    indexing = indexPending()
+      .catch((error: unknown) => {
+        if (!closed) console.warn(`Search by meaning could not index: ${errorMessage(error)}`)
+      })
+      .finally(() => {
+        indexing = undefined
+        if (indexAgain) {
+          indexAgain = false
+          scheduleIndexing()
+        }
+      })
+    track(indexing)
+  }
+
+  async function indexPending(): Promise<void> {
+    while (embedder && !closed && transcribersUp === 0 && !meetingInProgress()) {
+      const meeting = store.meetingToIndex(vectorCutoff(), embeddingModel)
+      if (!meeting) return
+      const texts = segmentTexts(meeting.segments, embeddingOptions!.contextSegments ?? 1).map(
+        (text) => (embeddingOptions!.passagePrefix ?? '') + text
+      )
+      const vectors: Float32Array[] = []
+      for (let i = 0; i < texts.length; i += INDEX_BATCH) {
+        vectors.push(...(await embedder.embed(texts.slice(i, i + INDEX_BATCH), 'index')))
+      }
+      if (closed || isDeleted(meeting.id)) continue
+      try {
+        store.saveVectors(
+          meeting.id,
+          embeddingModel,
+          meeting.segments.map((segment, i) => ({
+            segmentId: segment.id,
+            vector: toVectorBlob(vectors[i])
+          }))
+        )
+      } catch {
+        // Its Final Transcript was replaced meanwhile: the next turn of the loop indexes the new one.
+        continue
+      }
+      emit({ type: 'meeting-indexed', meetingId: meeting.id })
+    }
+  }
+
+  /** Deletes the vectors the retention Setting no longer allows (and any of another model). */
+  function deleteExpiredVectors(): void {
+    if (embedder) store.deleteVectors(vectorCutoff(), embeddingModel)
   }
 
   /** Where a live Meeting's Channel is recorded: a WAV file that stays valid while it grows. */
@@ -1033,18 +1194,36 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     store.setDuration(meetingId, durationMs)
     store.setStage(meetingId, 'interrupted', reason)
   }
-  recoverUnfinishedMeetings()
-  deleteExpiredAudio()
-  const audioRetentionTimer = setInterval(() => {
+  /**
+   * The startup and hourly checks: kept audio and vectors against their retention Settings, then
+   * indexing the Meetings that lack vectors.
+   */
+  function housekeeping(): void {
     try {
       deleteExpiredAudio()
     } catch (error) {
       // A failed check must not take the app down; the next one tries again.
       console.error('Could not check kept audio against the retention Setting', error)
     }
-  }, options.audioRetentionCheckIntervalMs ?? DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS)
+    try {
+      deleteExpiredVectors()
+    } catch (error) {
+      console.error('Could not check search by meaning against its retention Setting', error)
+    }
+    scheduleIndexing()
+  }
+
+  recoverUnfinishedMeetings()
+  deleteExpiredAudio()
+  deleteExpiredVectors()
+  const audioRetentionTimer = setInterval(
+    housekeeping,
+    options.audioRetentionCheckIntervalMs ?? DEFAULT_AUDIO_RETENTION_CHECK_INTERVAL_MS
+  )
   // The check alone must not keep a process (a test, a script) alive.
   audioRetentionTimer.unref()
+  // Backfill: ready Meetings inside the window that have no vectors yet (e.g. from before).
+  scheduleIndexing()
 
   /**
    * A Folder name as stored: trimmed, not blank and not another Folder's (ignoring case; the
@@ -1270,6 +1449,30 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return store.search(query, scope)
     },
 
+    async hybridSearch(query, scope) {
+      assertOpen()
+      const words = store.search(query, scope)
+      if (!embedder || !toMatchQuery(query) || meetingInProgress()) return words
+      let queryVector: Float32Array
+      try {
+        ;[queryVector] = await embedder.embed(
+          [(embeddingOptions!.queryPrefix ?? '') + query],
+          'query'
+        )
+      } catch (error) {
+        if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)
+        return words
+      }
+      if (closed) return words
+      const meaning = nearest(
+        queryVector,
+        store.segmentVectors(vectorCutoff(), embeddingModel, scope),
+        MEANING_CANDIDATES,
+        embeddingOptions!.minSimilarity
+      ).map(({ item }) => item)
+      return fuseHits(words, meaning, HYBRID_SEARCH_LIMIT)
+    },
+
     renameMeeting(id, title) {
       assertOpen()
       const trimmed = title.trim()
@@ -1321,6 +1524,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       }
       store.saveSettings(valid)
       if ('audioRetentionDays' in valid) deleteExpiredAudio()
+      if ('vectorRetentionDays' in valid) {
+        deleteExpiredVectors()
+        scheduleIndexing()
+      }
       return currentSettings()
     },
 
@@ -1361,6 +1568,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       for (const recording of recordings.values()) recording.finish()
       recordings.clear()
       for (const meetingId of [...provisionals.keys()]) stopProvisional(meetingId)
+      embedder?.close()
       await transcriber.close()
       await Promise.allSettled([...inFlight])
       listeners.clear()

@@ -59,7 +59,10 @@ export interface FakeWhisperTestEngine extends TestEngine {
  */
 export async function startWithFakeWhisperServer(
   behavior: FakeWhisperBehavior,
-  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'transcription' | 'ownsDataDir'> = {}
+  overrides: Omit<Parameters<typeof startTestEngine>[0] & {}, 'transcription' | 'ownsDataDir'> & {
+    /** How long the fake whisper-server stays up with no work (the test engine's default: 60 s). */
+    whisperIdleTimeoutMs?: number
+  } = {}
 ): Promise<FakeWhisperTestEngine> {
   const dataDir = overrides.dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-test-')))
   const modelPath = join(dataDir, `fake-model-${randomUUID()}.json`)
@@ -68,7 +71,14 @@ export async function startWithFakeWhisperServer(
     ...overrides,
     dataDir,
     ownsDataDir: !overrides.dataDir,
-    transcription: { modelPath, whisperServerPath: fakeWhisperServer, vadModelPath: undefined }
+    transcription: {
+      modelPath,
+      whisperServerPath: fakeWhisperServer,
+      vadModelPath: undefined,
+      ...(overrides.whisperIdleTimeoutMs !== undefined && {
+        idleTimeoutMs: overrides.whisperIdleTimeoutMs
+      })
+    }
   })
   const requestsFile = `${modelPath}.requests.jsonl`
   return {

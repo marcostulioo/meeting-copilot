@@ -7,6 +7,7 @@ import type { CallDetection } from '../recorder/call-detection'
 import type { Recorder } from '../recorder/recorder'
 import models from '../shared/models.json'
 import { startDiarizationUtilityProcess } from './diarization-process'
+import { startEmbeddingUtilityProcess } from './embedding-process'
 import { registerIpc } from './ipc'
 import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
@@ -52,6 +53,18 @@ function startEngine(): MeetingEngine {
       // Built next to this file by electron-vite (see electron.vite.config.ts).
       workerPath: join(__dirname, 'diarization-worker.js'),
       startProcess: startDiarizationUtilityProcess
+    },
+    embedding: {
+      modelPath: join(modelsDir, models.embedding.model.file),
+      tokenizerPath: join(modelsDir, models.embedding.tokenizer.file),
+      modelName: models.embedding.name,
+      queryPrefix: models.embedding.queryPrefix,
+      passagePrefix: models.embedding.passagePrefix,
+      maxTokens: models.embedding.maxTokens,
+      minSimilarity: models.embedding.minSimilarity,
+      contextSegments: models.embedding.contextSegments,
+      workerPath: join(__dirname, 'embedding-worker.js'),
+      startProcess: startEmbeddingUtilityProcess
     }
   })
 }

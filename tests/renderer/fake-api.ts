@@ -130,6 +130,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       { bundleId: 'us.zoom.xos', name: 'Zoom', browser: false },
       { bundleId: 'com.google.Chrome', name: 'Google Chrome', browser: true }
     ],
+    vectorRetentionDays: 30,
     openRouterApiKey: 'missing'
   }
   /**
@@ -394,13 +395,17 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async listFolders(): Promise<Folder[]> {
     const meetings = [...this.meetings.values()]
-    return [...this.folders.values()]
-      .map((folder) => ({
-        ...folder,
-        meetingCount: meetings.filter((m) => m.folder?.id === folder.id).length
-      }))
-      // Like the engine: reading order, case and accents aside.
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+    return (
+      [...this.folders.values()]
+        .map((folder) => ({
+          ...folder,
+          meetingCount: meetings.filter((m) => m.folder?.id === folder.id).length
+        }))
+        // Like the engine: reading order, case and accents aside.
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
+        )
+    )
   }
 
   async createFolder(name: string): Promise<Folder> {
