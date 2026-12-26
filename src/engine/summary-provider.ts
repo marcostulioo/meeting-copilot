@@ -77,7 +77,8 @@ const languageInstruction = (language: string | null | undefined): string =>
     ? `Write the title and every item in ${language}, whatever language the meeting was held in.`
     : "Write the title and every item in the meeting's main language."
 
-const timestamp = (ms: number): string => {
+/** 3_723_000 → "01:02:03": a Segment's start time as prompts write it. */
+export const timestamp = (ms: number): string => {
   const total = Math.floor(ms / 1000)
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
@@ -147,75 +148,106 @@ export function summaryRequestBody(
   }
 }
 
+/** The provider's answer to a Chat Completions request: its message and the model that wrote it. */
+export interface ChatCompletionAnswer {
+  content: string
+  model: string
+}
+
+/**
+ * Whether text sent to `config` carries OpenRouter's privacy routing: whatever the configured
+ * name, text sent to openrouter.ai always does.
+ */
+export const providerNameOf = (config: SummaryProviderConfig): SummaryProviderName =>
+  isOpenRouterUrl(config.baseUrl) ? 'openrouter' : config.provider
+
+/**
+ * Sends a Chat Completions request built for `config` (see `summaryRequestBody`) and returns the
+ * message. Refuses any base URL but OpenRouter's or one on this Mac, and OpenRouter without a key
+ * (`missingKeyHint` says what to do then). Throws an Error the User can read on a timeout, a
+ * network failure, an HTTP error or an answer with no message.
+ */
+export async function requestChatCompletion(
+  config: SummaryProviderConfig,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+  missingKeyHint: string
+): Promise<ChatCompletionAnswer> {
+  const { baseUrl, model, apiKey } = config
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
+    throw new Error(
+      `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
+    )
+  }
+  if (providerNameOf(config) === 'openrouter' && !apiKey) {
+    throw new Error(`No OpenRouter API key: ${missingKeyHint}`)
+  }
+
+  const timeout = AbortSignal.timeout(timeoutMs)
+  let response: Response
+  let text: string
+  try {
+    response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([signal, timeout])
+    })
+    text = await response.text()
+  } catch (error) {
+    if (signal.aborted) throw error
+    if (timeout.aborted) {
+      throw new Error(
+        `The summary provider did not answer within ${Number((timeoutMs / 1000).toFixed(1))} s`
+      )
+    }
+    const cause =
+      error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error)
+    throw new Error(`Could not reach the summary provider: ${cause}`)
+  }
+
+  let completion: ChatCompletion | undefined
+  try {
+    completion = JSON.parse(text) as ChatCompletion
+  } catch {
+    completion = undefined
+  }
+  if (!response.ok) {
+    const detail = completion?.error?.message ?? text.slice(0, 200)
+    throw new Error(`The summary provider answered HTTP ${response.status}: ${detail}`)
+  }
+  const content = completion?.choices?.[0]?.message?.content
+  if (typeof content !== 'string') {
+    throw new Error(`The summary provider returned no message: ${text.slice(0, 200)}`)
+  }
+  return { content, model: completion?.model || model }
+}
+
 /** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter or Ollama). */
 export class ChatCompletionsSummaryProvider implements SummaryProvider {
   readonly name: SummaryProviderName
 
   constructor(private readonly config: SummaryProviderConfig) {
-    // Whatever the configured name, text sent to openrouter.ai always carries the privacy routing.
-    this.name = isOpenRouterUrl(config.baseUrl) ? 'openrouter' : config.provider
+    this.name = providerNameOf(config)
   }
 
   async summarize(input: SummaryInput, signal: AbortSignal): Promise<SummaryResult> {
-    const { baseUrl, model, apiKey } = this.config
-    const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-    if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
-      throw new Error(
-        `Summaries go only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
-      )
-    }
-    if (this.name === 'openrouter' && !apiKey) {
-      throw new Error('No OpenRouter API key: add it in Settings and generate the Summary again')
-    }
-
     const body = summaryRequestBody(input, {
-      model,
+      model: this.config.model,
       language: this.config.language,
       openRouter: this.name === 'openrouter'
     })
-
-    const timeout = AbortSignal.timeout(timeoutMs)
-    let response: Response
-    let text: string
-    try {
-      response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.any([signal, timeout])
-      })
-      text = await response.text()
-    } catch (error) {
-      if (signal.aborted) throw error
-      if (timeout.aborted) {
-        throw new Error(
-          `The summary provider did not answer within ${Number((timeoutMs / 1000).toFixed(1))} s`
-        )
-      }
-      const cause =
-        error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error)
-      throw new Error(`Could not reach the summary provider: ${cause}`)
-    }
-
-    let completion: ChatCompletion | undefined
-    try {
-      completion = JSON.parse(text) as ChatCompletion
-    } catch {
-      completion = undefined
-    }
-    if (!response.ok) {
-      const detail = completion?.error?.message ?? text.slice(0, 200)
-      throw new Error(`The summary provider answered HTTP ${response.status}: ${detail}`)
-    }
-    const content = completion?.choices?.[0]?.message?.content
-    if (typeof content !== 'string') {
-      throw new Error(`The summary provider returned no message: ${text.slice(0, 200)}`)
-    }
-
+    const { content, model } = await requestChatCompletion(
+      this.config,
+      body,
+      signal,
+      'add it in Settings and generate the Summary again'
+    )
     const summary = parseSummary(content, new Set(input.segments.map((s) => s.id)))
-    return { ...summary, model: completion?.model || model }
+    return { ...summary, model }
   }
 }

@@ -292,6 +292,46 @@ export interface SearchHit {
   byMeaning?: true
 }
 
+/** A link from an Answer to the Segment it relies on, with what opening it needs and shows. */
+export interface Citation {
+  meetingId: string
+  meetingTitle: string | null
+  meetingCreatedAt: string
+  segmentId: number
+  startMs: number
+  /** Who said it, as the User named them in that Meeting; null when the voice was not told apart. */
+  speaker: string | null
+  text: string
+}
+
+/** One statement of an Answer, with the Citations that back it (at least one). */
+export interface AnswerClaim {
+  text: string
+  citations: Citation[]
+}
+
+/**
+ * Why an Answer found nothing: no ready Meeting inside the vector retention window (in the
+ * Folder asked about); no Segment close enough to the Question, so nothing was sent to the
+ * Summary provider; or the provider found no answer in the Segments sent (or cited none of them).
+ */
+export type NotFoundReason = 'no-recent-meetings' | 'nothing-relevant' | 'unsupported'
+
+/**
+ * The reply to a Question, built only from Segments of the User's recent Meetings. `windowDays`
+ * is how far back it looked (the vector retention Setting). Answers are never stored.
+ */
+export type Answer =
+  | {
+      kind: 'answered'
+      claims: AnswerClaim[]
+      windowDays: number
+      provider: SummaryProviderName
+      /** The model that answered, as the provider reported it. */
+      model: string
+    }
+  | { kind: 'not-found'; reason: NotFoundReason; windowDays: number }
+
 /** A Meeting rendered for export: the Markdown and a file name safe for macOS. */
 export interface MeetingMarkdown {
   fileName: string

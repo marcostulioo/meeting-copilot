@@ -28,7 +28,14 @@ import {
   type StartEmbeddingProcess
 } from './embedder'
 import { fuseHits, nearest, segmentTexts, toVectorBlob } from './semantic-search'
-import { toMatchQuery } from './search-query'
+import { questionMatchQuery, toMatchQuery } from './search-query'
+import {
+  answerRequestBody,
+  citableSegments,
+  parseAnswer,
+  QUESTION_MAX_LENGTH,
+  type Excerpt
+} from './questions'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
 import { labelSegments } from './speaker-labels'
@@ -37,6 +44,8 @@ import { DATABASE_FILE, Store } from './store'
 import {
   ChatCompletionsSummaryProvider,
   OPENROUTER_BASE_URL,
+  providerNameOf,
+  requestChatCompletion,
   type SummaryProviderConfig
 } from './summary-provider'
 import {
@@ -46,6 +55,7 @@ import {
   type Transcription
 } from './transcriber'
 import type {
+  Answer,
   ContextExport,
   CopyablePart,
   Channel,
@@ -59,6 +69,7 @@ import type {
   MeetingMarkdown,
   MeetingSource,
   MeetingStage,
+  NotFoundReason,
   SearchHit,
   Segment,
   Settings,
@@ -258,6 +269,16 @@ export interface MeetingEngine {
    * memory beside the transcription).
    */
   hybridSearch(query: string, scope?: FolderScope): Promise<SearchHit[]>
+  /**
+   * Answers a Question about the ready Meetings inside the vector retention window (within the
+   * scope). Finds the Segments closest to it as `hybridSearch` does (by meaning, and by any of its
+   * words), sends only those, each with its neighbors, plus each Meeting's title and date, to the
+   * Summary provider of the Settings, and keeps only the claims that cite Segments it sent. When
+   * no Meeting is in the window, nothing is close enough (then nothing is sent) or no claim is
+   * left, the Answer says it found nothing. Nothing is stored. Rejects a blank Question, a missing
+   * OpenRouter API key and a provider failure, with a reason the User can read.
+   */
+  askMeetings(question: string, scope?: FolderScope): Promise<Answer>
   /** The User's Folders by name, each with how many Meetings are in it. */
   listFolders(): Folder[]
   /**
@@ -387,6 +408,13 @@ const DEFAULT_EMBEDDING_MODEL_NAME = 'embedding-model'
 const MEANING_CANDIDATES = 20
 /** As many hits as word search gives. */
 const HYBRID_SEARCH_LIMIT = 50
+/** Segments a Question's Answer is built from (each sent with its neighbors). */
+const ASK_SEGMENTS = 10
+/** Neighbors sent on each side of each of those, as they were embedded with it. */
+const ASK_CONTEXT_SEGMENTS = 1
+/** Segments word search offers to the fusion for a Question. */
+const ASK_WORD_CANDIDATES = 20
+const ASK_MISSING_KEY_HINT = 'add it in Settings to ask questions, or answer them with Ollama'
 /** Segments embedded per request while indexing: a search waits at most for one of these. */
 const INDEX_BATCH = 32
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -772,6 +800,72 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       )
     }
     moveToStage(meetingId, 'ready')
+  }
+
+  /**
+   * Segments of Meetings inside the vector retention window (within the scope) whose meaning is
+   * close to `query`, closest first. None when search by meaning is off, fails or takes too long,
+   * and never beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
+   */
+  async function meaningHits(query: string, scope: FolderScope | undefined): Promise<SearchHit[]> {
+    if (!embedder || transcribersUp > 0 || meetingInProgress()) return []
+    let queryVector: Float32Array
+    try {
+      ;[queryVector] = await withTimeout(
+        embedder.embed([(embeddingOptions!.queryPrefix ?? '') + query], 'query'),
+        embeddingOptions!.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS
+      )
+    } catch (error) {
+      if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)
+      return []
+    }
+    if (closed) return []
+    return nearest(
+      queryVector,
+      store.segmentVectors(vectorCutoff(), embeddingModel, scope),
+      MEANING_CANDIDATES,
+      embeddingOptions!.minSimilarity
+    ).map(({ item }) => item)
+  }
+
+  /**
+   * What a Question sends: each hit Segment with `ASK_CONTEXT_SEGMENTS` neighbors on each side,
+   * merged into runs of consecutive Segments, grouped by Meeting, oldest Meeting first.
+   */
+  function excerptsAround(hits: SearchHit[]): Excerpt[] {
+    const hitIds = new Map<string, Set<number>>()
+    for (const hit of hits) {
+      if (hit.match.source !== 'segment') continue
+      const ids = hitIds.get(hit.meetingId) ?? new Set<number>()
+      ids.add(hit.match.segmentId)
+      hitIds.set(hit.meetingId, ids)
+    }
+    const excerpts: Excerpt[] = []
+    for (const [meetingId, ids] of hitIds) {
+      const meeting = store.getMeeting(meetingId)
+      if (!meeting) continue
+      const transcript = store.getFinalTranscript(meetingId)
+      const sent = new Set<number>()
+      transcript.forEach((segment, index) => {
+        if (!ids.has(segment.id)) return
+        const from = Math.max(0, index - ASK_CONTEXT_SEGMENTS)
+        const to = Math.min(transcript.length - 1, index + ASK_CONTEXT_SEGMENTS)
+        for (let i = from; i <= to; i++) sent.add(i)
+      })
+      const passages: Segment[][] = []
+      let previous = -2
+      for (const index of [...sent].sort((a, b) => a - b)) {
+        if (index !== previous + 1) passages.push([])
+        passages[passages.length - 1].push(transcript[index])
+        previous = index
+      }
+      if (passages.length === 0) continue
+      excerpts.push({
+        meeting: { id: meeting.id, title: meeting.title, createdAt: meeting.createdAt },
+        passages
+      })
+    }
+    return excerpts.sort((a, b) => a.meeting.createdAt.localeCompare(b.meeting.createdAt))
   }
 
   const exportSettings = (): ExportSettings =>
@@ -1484,28 +1578,53 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     async hybridSearch(query, scope) {
       assertOpen()
       const words = store.search(query, scope)
-      // Never beside whisper-server, even idle after a Meeting: its memory is the Meeting's peak.
-      if (!embedder || !toMatchQuery(query) || transcribersUp > 0 || meetingInProgress()) {
-        return words
+      if (!toMatchQuery(query)) return words
+      return fuseHits(words, await meaningHits(query, scope), HYBRID_SEARCH_LIMIT)
+    },
+
+    async askMeetings(question, scope) {
+      assertOpen()
+      const text = question.trim()
+      if (text === '') throw new Error('A Question cannot be blank')
+      if (text.length > QUESTION_MAX_LENGTH) {
+        throw new Error(`A Question can be at most ${QUESTION_MAX_LENGTH} characters long`)
       }
-      let queryVector: Float32Array
-      try {
-        ;[queryVector] = await withTimeout(
-          embedder.embed([(embeddingOptions!.queryPrefix ?? '') + query], 'query'),
-          embeddingOptions!.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS
-        )
-      } catch (error) {
-        if (!closed) console.warn(`Searching by words only: ${errorMessage(error)}`)
-        return words
+      const config = await currentSummaryConfig()
+      const openRouter = providerNameOf(config) === 'openrouter'
+      // Checked before anything is searched, so the User learns it at once.
+      if (openRouter && !config.apiKey) {
+        throw new Error(`No OpenRouter API key: ${ASK_MISSING_KEY_HINT}`)
       }
-      if (closed) return words
-      const meaning = nearest(
-        queryVector,
-        store.segmentVectors(vectorCutoff(), embeddingModel, scope),
-        MEANING_CANDIDATES,
-        embeddingOptions!.minSimilarity
-      ).map(({ item }) => item)
-      return fuseHits(words, meaning, HYBRID_SEARCH_LIMIT)
+      const windowDays = storedSettings().vectorRetentionDays
+      const notFound = (reason: NotFoundReason): Answer => ({
+        kind: 'not-found',
+        reason,
+        windowDays
+      })
+      const since = vectorCutoff()
+      if (store.countReadyMeetings(since, scope) === 0) return notFound('no-recent-meetings')
+
+      const match = questionMatchQuery(text)
+      const words = match ? store.searchSegments(match, since, scope, ASK_WORD_CANDIDATES) : []
+      const hits = fuseHits(words, await meaningHits(text, scope), ASK_SEGMENTS)
+      if (hits.length === 0) return notFound('nothing-relevant')
+
+      const excerpts = excerptsAround(hits)
+      const { content, model } = await requestChatCompletion(
+        config,
+        answerRequestBody(text, excerpts, { model: config.model, openRouter }),
+        closing.signal,
+        ASK_MISSING_KEY_HINT
+      )
+      const claims = parseAnswer(content, citableSegments(excerpts))
+        // A Meeting the User deleted while the provider answered is not cited.
+        .map((claim) => ({
+          ...claim,
+          citations: claim.citations.filter((c) => !isDeleted(c.meetingId))
+        }))
+        .filter((claim) => claim.citations.length > 0)
+      if (claims.length === 0) return notFound('unsupported')
+      return { kind: 'answered', claims, windowDays, provider: providerNameOf(config), model }
     },
 
     renameMeeting(id, title) {

@@ -822,6 +822,57 @@ export class Store {
     }))
   }
 
+  /** How many ready Meetings (within the scope) were created at `since` or later. */
+  countReadyMeetings(since: string, scope?: FolderScope): number {
+    const filter = folderFilter(scope)
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM meetings m
+         WHERE m.stage = 'ready' AND m.created_at >= :since AND ${filter.sql}`
+      )
+      .get({ since, ...filter.params }) as { count: number }
+    return Number(row.count)
+  }
+
+  /**
+   * Final Transcript Segments of ready Meetings created at `since` or later (within the scope)
+   * that match an FTS5 query as `questionMatchQuery` builds it, best first by bm25. At most
+   * `limit`; their excerpts are left empty.
+   */
+  searchSegments(
+    match: string,
+    since: string,
+    scope: FolderScope | undefined,
+    limit: number
+  ): SearchHit[] {
+    const filter = folderFilter(scope)
+    const rows = this.db
+      .prepare(
+        `SELECT m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id, s.start_ms
+         FROM segments_fts
+         JOIN segments s ON s.id = segments_fts.rowid
+         JOIN meetings m ON m.id = s.meeting_id
+         WHERE segments_fts MATCH :match AND m.stage = 'ready' AND m.created_at >= :since
+           AND ${filter.sql}
+         ORDER BY rank, s.start_ms
+         LIMIT :limit`
+      )
+      .all({ match, since, limit, ...filter.params }) as unknown as {
+      meeting_id: string
+      title: string | null
+      created_at: string
+      segment_id: number
+      start_ms: number
+    }[]
+    return rows.map((row) => ({
+      meetingId: row.meeting_id,
+      meetingTitle: row.title,
+      meetingCreatedAt: row.created_at,
+      match: { source: 'segment', segmentId: row.segment_id, startMs: row.start_ms },
+      excerpt: []
+    }))
+  }
+
   /**
    * The most recent ready Meeting created at `since` or later whose Final Transcript has no
    * vectors from `model` yet, with that transcript; undefined when every one has them.
