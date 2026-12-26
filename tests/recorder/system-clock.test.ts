@@ -17,3 +17,17 @@ test('the system clock reads the time and repeats a callback until stopped', () 
 
   expect(run).toHaveBeenCalledTimes(2)
 })
+
+test('the system clock runs a callback once after a delay, unless canceled first', () => {
+  vi.useFakeTimers({ now: 0 })
+  const once = vi.fn()
+  const canceled = vi.fn()
+
+  systemClock.after(1_000, once)
+  const cancel = systemClock.after(1_000, canceled)
+  cancel()
+  vi.advanceTimersByTime(5_000)
+
+  expect(once).toHaveBeenCalledTimes(1)
+  expect(canceled).not.toHaveBeenCalled()
+})

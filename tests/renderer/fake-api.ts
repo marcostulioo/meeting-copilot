@@ -17,6 +17,7 @@ import type {
 } from '../../src/engine/types'
 import type {
   AssistantConfig,
+  CallDetectionStatus,
   ImportResult,
   MeetingCopilotApi,
   ShortcutStatus
@@ -122,8 +123,20 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     ],
     removeEcho: true,
     contextTokenBudget: 150_000,
+    offerToRecordCalls: false,
+    stopWhenCallEnds: false,
+    callApps: ['us.zoom.xos', 'com.google.Chrome'],
+    knownCallApps: [
+      { bundleId: 'us.zoom.xos', name: 'Zoom', browser: false },
+      { bundleId: 'com.google.Chrome', name: 'Google Chrome', browser: true }
+    ],
     openRouterApiKey: 'missing'
   }
+  /**
+   * Call detection as the main process reports it. Like the app, saving Settings starts the
+   * helper when offers are on and stops it when they are off, unless it is unavailable.
+   */
+  callDetectionStatus: CallDetectionStatus = { watcher: { state: 'off' }, recentMicrophoneApps: [] }
   /** Every change the window asked for, in order. */
   readonly settingsChanges: Partial<Settings>[] = []
   private updateSettingsFailure: unknown
@@ -502,7 +515,17 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     if (this.updateSettingsFailure !== undefined) throw this.updateSettingsFailure
     this.settingsChanges.push(changes)
     this.settings = { ...this.settings, ...changes }
+    if (this.callDetectionStatus.watcher.state !== 'unavailable') {
+      const watcher = this.settings.offerToRecordCalls
+        ? ({ state: 'running' } as const)
+        : ({ state: 'off' } as const)
+      this.callDetectionStatus = { ...this.callDetectionStatus, watcher }
+    }
     return { ...this.settings }
+  }
+
+  async getCallDetectionStatus(): Promise<CallDetectionStatus> {
+    return this.callDetectionStatus
   }
 
   /** Like the engine: keeps no trace of the key the window could read back, only its status. */

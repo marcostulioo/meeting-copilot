@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
 import { opensHistoryAtLaunch } from '../recorder/launch'
+import type { CallDetection } from '../recorder/call-detection'
 import type { Recorder } from '../recorder/recorder'
 import models from '../shared/models.json'
 import { startDiarizationUtilityProcess } from './diarization-process'
@@ -30,6 +31,7 @@ if (process.env.MEETING_COPILOT_DATA_DIR) {
 
 let engine: MeetingEngine | undefined
 let recorder: Recorder | undefined
+let callDetection: CallDetection | undefined
 
 function startEngine(): MeetingEngine {
   const dataDir = app.getPath('userData')
@@ -76,7 +78,8 @@ void app.whenReady().then(() => {
   engine = startEngine()
   const menuBar = startMenuBar(engine)
   recorder = menuBar.recorder
-  registerIpc(engine, recorder, menuBar.shortcut)
+  callDetection = menuBar.callDetection
+  registerIpc(engine, recorder, menuBar.shortcut, callDetection)
   registerSetupIpc(engine, modelsDir)
   if (!setupStatus(engine, modelsDir).ready) openSetupWindow()
   else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
@@ -104,7 +107,8 @@ app.on('will-quit', (event) => {
   event.preventDefault()
   // A Meeting still recording keeps its audio; the next launch offers to finish it.
   recorder?.dispose()
-  void engine.close().finally(() => {
+  // Closes the call detection helper's stdin, so it exits (it would anyway once the app is gone).
+  void Promise.allSettled([callDetection?.dispose(), engine.close()]).finally(() => {
     engineClosed = true
     app.quit()
   })

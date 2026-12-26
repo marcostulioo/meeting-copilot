@@ -34,6 +34,7 @@ const api: MeetingCopilotApi = {
   openPrivacySettings: (channel) => ipcRenderer.invoke(IpcChannel.openPrivacySettings, channel),
   getAssistantConfig: () => ipcRenderer.invoke(IpcChannel.getAssistantConfig),
   copyAssistantConfig: () => ipcRenderer.invoke(IpcChannel.copyAssistantConfig),
+  getCallDetectionStatus: () => ipcRenderer.invoke(IpcChannel.getCallDetectionStatus),
   getShortcut: () => ipcRenderer.invoke(IpcChannel.getShortcut),
   changeShortcut: (accelerator) => ipcRenderer.invoke(IpcChannel.changeShortcut, accelerator),
   pauseShortcut: () => ipcRenderer.invoke(IpcChannel.pauseShortcut),

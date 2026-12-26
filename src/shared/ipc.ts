@@ -59,6 +59,7 @@ export const IpcChannel = {
   setUserNotes: 'meetings:set-user-notes',
   stopMeeting: 'meetings:stop',
   getProvisionalTranscript: 'meetings:get-provisional-transcript',
+  getCallDetectionStatus: 'settings:get-call-detection-status',
   getShortcut: 'settings:get-shortcut',
   changeShortcut: 'settings:change-shortcut',
   pauseShortcut: 'settings:pause-shortcut',
@@ -84,6 +85,28 @@ export interface AssistantConfig {
   snippet: string
   /** Set when the app runs from a place whose path won't last (its disk image, a temporary copy). */
   warning: string | null
+}
+
+/** An app using audio, as the call detection helper names it (helpers count as their app). */
+export interface AudioApp {
+  bundleId: string
+  name: string
+}
+
+/** The call detection helper's state. */
+export type CallWatcherStatus =
+  | { state: 'off' }
+  | { state: 'starting' }
+  | { state: 'running' }
+  /** It can't run here: not built (no swiftc), or this macOS can't tell who uses the mic. */
+  | { state: 'unavailable'; reason: string }
+  /** It was running and died on its own. */
+  | { state: 'failed'; reason: string }
+
+export interface CallDetectionStatus {
+  watcher: CallWatcherStatus
+  /** Apps seen using the microphone since the helper started, most recent first. */
+  recentMicrophoneApps: AudioApp[]
 }
 
 export interface ImportResult {
@@ -157,6 +180,11 @@ export interface MeetingCopilotApi {
   getAssistantConfig(): Promise<AssistantConfig>
   /** Puts that JSON on the clipboard. */
   copyAssistantConfig(): Promise<void>
+  /**
+   * Whether call detection's helper runs (or why it can't), and the apps it saw using the
+   * microphone, so the User can add one to the call apps.
+   */
+  getCallDetectionStatus(): Promise<CallDetectionStatus>
   /** The global shortcut that starts and stops a Meeting, and whether it works. */
   getShortcut(): Promise<ShortcutStatus>
   /**

@@ -18,10 +18,14 @@ export class FakeCapture {
   }
 }
 
-/** A clock the test moves by hand; `every` callbacks run as time passes. */
+/** A clock the test moves by hand; `every` and `after` callbacks run as time passes. */
 export class ManualClock implements Clock {
   private time = 0
-  private readonly timers = new Map<number, { everyMs: number; next: number; run: () => void }>()
+  /** `everyMs` is undefined for a one-shot timer (`after`). */
+  private readonly timers = new Map<
+    number,
+    { everyMs: number | undefined; next: number; run: () => void }
+  >()
   private nextId = 0
 
   now(): number {
@@ -38,17 +42,25 @@ export class ManualClock implements Clock {
     return () => this.timers.delete(id)
   }
 
+  after(afterMs: number, run: () => void): () => void {
+    const id = this.nextId++
+    this.timers.set(id, { everyMs: undefined, next: this.time + afterMs, run })
+    return () => this.timers.delete(id)
+  }
+
   /** Moves time forward, running each due callback at its time. */
   advance(ms: number): void {
     const end = this.time + ms
     for (;;) {
-      const due = [...this.timers.values()]
-        .filter((timer) => timer.next <= end)
-        .sort((a, b) => a.next - b.next)[0]
+      const due = [...this.timers.entries()]
+        .filter(([, timer]) => timer.next <= end)
+        .sort(([, a], [, b]) => a.next - b.next)[0]
       if (!due) break
-      this.time = due.next
-      due.next += due.everyMs
-      due.run()
+      const [id, timer] = due
+      this.time = timer.next
+      if (timer.everyMs === undefined) this.timers.delete(id)
+      else timer.next += timer.everyMs
+      timer.run()
     }
     this.time = end
   }

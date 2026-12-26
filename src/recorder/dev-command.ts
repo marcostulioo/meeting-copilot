@@ -14,6 +14,8 @@ export type DevCommand =
   | { type: 'close-windows' }
   /** Imports an audio file, as dropping it on the history window would. */
   | { type: 'import'; path: string }
+  /** Turns "Offer to record calls" on or off, as Settings would (starts or stops its helper). */
+  | { type: 'call-detection'; on: boolean }
 
 /**
  * Whether the app listens for SIGUSR2: always when run from source; in the packaged app only
@@ -35,8 +37,9 @@ export const DEV_COMMAND_FILE = 'dev-command'
 
 /**
  * The command a SIGUSR2 asks for, from the command file's contents (undefined when there is
- * no file): one line, `toggle`, `open-history`, `close-windows` or `import <path>`. Unknown
- * commands are refused, so a typo never toggles recording by surprise.
+ * no file): one line, `toggle`, `open-history`, `close-windows`, `import <path>` or
+ * `call-detection on|off`. Unknown commands are refused, so a typo never toggles recording by
+ * surprise.
  */
 export function parseDevCommand(contents: string | undefined): DevCommand | undefined {
   const line = (contents ?? '').trim()
@@ -44,6 +47,8 @@ export function parseDevCommand(contents: string | undefined): DevCommand | unde
   if (line === 'open-history' || line === 'close-windows') return { type: line }
   const importing = /^import\s+(\S.*)$/.exec(line)
   if (importing) return { type: 'import', path: importing[1] }
+  const calls = /^call-detection (on|off)$/.exec(line)
+  if (calls) return { type: 'call-detection', on: calls[1] === 'on' }
   return undefined
 }
 

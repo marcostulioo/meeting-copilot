@@ -10,6 +10,7 @@ import {
   type MeetingEngine,
   type Settings
 } from '../engine'
+import type { CallDetection } from '../recorder/call-detection'
 import type { Recorder } from '../recorder/recorder'
 import type { GlobalShortcut } from '../recorder/global-shortcut'
 import { privacySettingsUrl } from '../recorder/warnings'
@@ -21,7 +22,8 @@ import { openSettingsWindow } from './windows'
 export function registerIpc(
   engine: MeetingEngine,
   recorder: Recorder,
-  shortcut: GlobalShortcut
+  shortcut: GlobalShortcut,
+  callDetection: CallDetection
 ): void {
   ipcMain.handle(IpcChannel.listMeetings, (_event, scope?: FolderScope) =>
     engine.listMeetings(scope)
@@ -49,9 +51,13 @@ export function registerIpc(
     engine.renameMeeting(id, title)
   )
   ipcMain.handle(IpcChannel.getSettings, () => engine.getSettings())
-  ipcMain.handle(IpcChannel.updateSettings, (_event, changes: Partial<Settings>) =>
-    engine.updateSettings(changes)
-  )
+  ipcMain.handle(IpcChannel.updateSettings, (_event, changes: Partial<Settings>) => {
+    const settings = engine.updateSettings(changes)
+    // Starts or stops the call detection helper, and applies the call apps.
+    callDetection.settingsChanged()
+    return settings
+  })
+  ipcMain.handle(IpcChannel.getCallDetectionStatus, () => callDetection.status)
   ipcMain.handle(IpcChannel.saveOpenRouterApiKey, (_event, key: string) =>
     engine.saveOpenRouterApiKey(key)
   )

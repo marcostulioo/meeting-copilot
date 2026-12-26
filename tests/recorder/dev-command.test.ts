@@ -28,9 +28,15 @@ describe('a SIGUSR2 from a script', () => {
     })
   })
 
+  test('turns call detection on or off (the memory benchmark measures its helper)', () => {
+    expect(parseDevCommand('call-detection on\n')).toEqual({ type: 'call-detection', on: true })
+    expect(parseDevCommand('call-detection off')).toEqual({ type: 'call-detection', on: false })
+  })
+
   test('refuses an unknown command, or an import without a file, instead of toggling recording', () => {
     expect(parseDevCommand('open-histroy')).toBeUndefined()
     expect(parseDevCommand('import ')).toBeUndefined()
+    expect(parseDevCommand('call-detection maybe')).toBeUndefined()
   })
 })
 

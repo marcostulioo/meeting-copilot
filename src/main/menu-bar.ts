@@ -5,6 +5,8 @@ import { devCommandsEnabled, takeDevCommand, type DevCommand } from '../recorder
 import { createRecorder, type Recorder } from '../recorder/recorder'
 import { trayView, type TrayAction } from '../recorder/tray-view'
 import { needsPermission } from '../recorder/warnings'
+import type { CallDetection } from '../recorder/call-detection'
+import { startCallDetection } from './call-detection'
 import { captureWindow } from './capture-window'
 import { createTray } from './tray'
 import {
@@ -25,6 +27,7 @@ const shownNotifications = new Set<Notification>()
 export function startMenuBar(engine: MeetingEngine): {
   recorder: Recorder
   shortcut: GlobalShortcut
+  callDetection: CallDetection
 } {
   const recorder = createRecorder({
     engine,
@@ -54,6 +57,9 @@ export function startMenuBar(engine: MeetingEngine): {
       }
     }
   })
+
+  // Offers to record calls and stops Meetings whose call ended, while its Settings are on.
+  const callDetection = startCallDetection(engine, recorder)
 
   const toggle = (): void => void recorder.toggle()
   const actions: Record<TrayAction, () => void> = {
@@ -97,7 +103,10 @@ export function startMenuBar(engine: MeetingEngine): {
       if (command.type === 'toggle') toggle()
       else if (command.type === 'open-history') openHistoryWindow()
       else if (command.type === 'close-windows') closeAllWindows()
-      else engine.importFile(command.path).catch((error) => console.warn(`[menu bar] ${error}`))
+      else if (command.type === 'call-detection') {
+        engine.updateSettings({ offerToRecordCalls: command.on })
+        callDetection.settingsChanged()
+      } else engine.importFile(command.path).catch((error) => console.warn(`[menu bar] ${error}`))
     }
     process.on('SIGUSR2', () => {
       const { command, contents } = takeDevCommand(app.getPath('userData'))
@@ -111,5 +120,5 @@ export function startMenuBar(engine: MeetingEngine): {
   app.on('will-quit', () => globalShortcut.unregisterAll())
   // scripts/check-capture.sh waits for this line before sending SIGUSR2.
   console.info('[menu bar] ready')
-  return { recorder, shortcut }
+  return { recorder, shortcut, callDetection }
 }

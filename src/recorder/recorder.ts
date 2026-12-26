@@ -4,11 +4,13 @@ import { warningFor, type Warning, type WarningKind } from './warnings'
 
 export type { Warning, WarningKind } from './warnings'
 
-/** Wall-clock time and a repeating timer, injected so tests can move time by hand. */
+/** Wall-clock time and timers, injected so tests can move time by hand. */
 export interface Clock {
   now(): number
   /** Runs `run` every `everyMs` until the returned function is called. */
   every(everyMs: number, run: () => void): () => void
+  /** Runs `run` once after `afterMs`, unless the returned function is called first. */
+  after(afterMs: number, run: () => void): () => void
 }
 
 export const systemClock: Clock = {
@@ -16,6 +18,10 @@ export const systemClock: Clock = {
   every(everyMs, run) {
     const timer = setInterval(run, everyMs)
     return () => clearInterval(timer)
+  },
+  after(afterMs, run) {
+    const timer = setTimeout(run, afterMs)
+    return () => clearTimeout(timer)
   }
 }
 
