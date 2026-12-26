@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Meeting Copilot: Meet connector (PROTOTYPE)",
+  "version": "0.0.1",
+  "description": "PROTOTYPE. Reads who is speaking on Google Meet and sends it to the Meeting Copilot app on this Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAklT2fBzQADXJ+lLalVTiOlrf249x1pH6ZVhNBORlpbFw29crZXDmdvHdJuVCvx6WETRMwByWngMSO2v0xmQFaQGijrMauIxGzVbnVA8S4LYN2ZgwabIXOTHIkcL0ObNrVihJUbu/8TO7uDqse06tKI05UDs9RkScEWdUSXt5ieNJv0qBaS4M7KGuWNBRvjItCIrTOE/9/+/iTx79JaJTmPLQjhXEvhwYibiEweUYI1jQeqtDVlhu5GI9n67ipNCzJtBKAqvshrdlA6NoO8gAYuQjxAcUkI8Gmzichhqab1/I9le+RVdps73mcDsxSaLbtdvLHpwRY1/YCG4bqmllJQIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}
