@@ -81,7 +81,7 @@
     "queryPrefix": "query: ",
     "passagePrefix": "passage: ",
     "maxTokens": 512,
-    "minSimilarity": 0.8,
+    "minSimilarity": 0.86,
     "contextSegments": 1
   }
 }

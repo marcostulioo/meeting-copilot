@@ -1,0 +1,252 @@
+{
+  "generatedAt": "2026-12-26T01:12:51.861Z",
+  "machine": "Apple M5, 16 GB",
+  "os": "macOS 26.6.2 (25G83)",
+  "whisperModel": "ggml-large-v3-turbo-q5_0.bin",
+  "meetings": 8,
+  "segments": 312,
+  "queries": 42,
+  "offTopicQueries": 6,
+  "results": [
+    {
+      "model": "multilingual-e5-small",
+      "contextSegments": 0,
+      "minSimilarity": 0.86,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8095238095238095,
+          "at10": 0.8333333333333334
+        },
+        "hybrid": {
+          "at5": 0.8095238095238095,
+          "at10": 0.8333333333333334
+        }
+      },
+      "offTopicHits": 1.8333333333333333,
+      "modelBytes": 118054593,
+      "indexMsPerMeeting": 110.72229687500021,
+      "queryMs": 4.549417000001995,
+      "footprintBytes": 197272024
+    },
+    {
+      "model": "multilingual-e5-small",
+      "contextSegments": 1,
+      "minSimilarity": 0.86,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8571428571428571,
+          "at10": 0.9047619047619048
+        },
+        "hybrid": {
+          "at5": 0.8571428571428571,
+          "at10": 0.9047619047619048
+        }
+      },
+      "offTopicHits": 2.5,
+      "modelBytes": 118054593,
+      "indexMsPerMeeting": 207.9518907499969,
+      "queryMs": 4.410665999996127,
+      "footprintBytes": 197272024
+    },
+    {
+      "model": "multilingual-e5-small",
+      "contextSegments": 2,
+      "minSimilarity": 0.86,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8095238095238095,
+          "at10": 0.9047619047619048
+        },
+        "hybrid": {
+          "at5": 0.8095238095238095,
+          "at10": 0.9047619047619048
+        }
+      },
+      "offTopicHits": 1.6666666666666667,
+      "modelBytes": 118054593,
+      "indexMsPerMeeting": 309.7909582499997,
+      "queryMs": 4.3692080000037095,
+      "footprintBytes": 197272024
+    },
+    {
+      "model": "paraphrase-multilingual-MiniLM-L12-v2",
+      "contextSegments": 0,
+      "minSimilarity": 0.34,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.7380952380952381,
+          "at10": 0.8809523809523809
+        },
+        "hybrid": {
+          "at5": 0.7380952380952381,
+          "at10": 0.8809523809523809
+        }
+      },
+      "offTopicHits": 6.833333333333333,
+      "modelBytes": 118054609,
+      "indexMsPerMeeting": 100.90665612500015,
+      "queryMs": 4.226500000004307,
+      "footprintBytes": 209904088
+    },
+    {
+      "model": "paraphrase-multilingual-MiniLM-L12-v2",
+      "contextSegments": 1,
+      "minSimilarity": 0.35,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8095238095238095,
+          "at10": 0.8809523809523809
+        },
+        "hybrid": {
+          "at5": 0.8095238095238095,
+          "at10": 0.8809523809523809
+        }
+      },
+      "offTopicHits": 6.666666666666667,
+      "modelBytes": 118054609,
+      "indexMsPerMeeting": 211.34842187499635,
+      "queryMs": 4.085208000004059,
+      "footprintBytes": 209904088
+    },
+    {
+      "model": "paraphrase-multilingual-MiniLM-L12-v2",
+      "contextSegments": 2,
+      "minSimilarity": 0.34,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.7619047619047619,
+          "at10": 0.7857142857142857
+        },
+        "hybrid": {
+          "at5": 0.7619047619047619,
+          "at10": 0.7857142857142857
+        }
+      },
+      "offTopicHits": 7.5,
+      "modelBytes": 118054609,
+      "indexMsPerMeeting": 308.9135936249986,
+      "queryMs": 4.150749999986147,
+      "footprintBytes": 209904088
+    },
+    {
+      "model": "multilingual-e5-base",
+      "contextSegments": 0,
+      "minSimilarity": 0.8,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.9047619047619048,
+          "at10": 0.9285714285714286
+        },
+        "hybrid": {
+          "at5": 0.9047619047619048,
+          "at10": 0.9285714285714286
+        }
+      },
+      "offTopicHits": 7.333333333333333,
+      "modelBytes": 278184162,
+      "indexMsPerMeeting": 263.91580737500226,
+      "queryMs": 7.876042000003508,
+      "footprintBytes": 264607744
+    },
+    {
+      "model": "multilingual-e5-base",
+      "contextSegments": 1,
+      "minSimilarity": 0.81,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8571428571428571,
+          "at10": 0.9523809523809523
+        },
+        "hybrid": {
+          "at5": 0.8571428571428571,
+          "at10": 0.9523809523809523
+        }
+      },
+      "offTopicHits": 4,
+      "modelBytes": 278184162,
+      "indexMsPerMeeting": 498.1579893749986,
+      "queryMs": 7.749167000001762,
+      "footprintBytes": 264607744
+    },
+    {
+      "model": "multilingual-e5-base",
+      "contextSegments": 2,
+      "minSimilarity": 0.81,
+      "recall": {
+        "words": {
+          "at5": 0,
+          "at10": 0
+        },
+        "meaning": {
+          "at5": 0.8333333333333334,
+          "at10": 0.9523809523809523
+        },
+        "hybrid": {
+          "at5": 0.8333333333333334,
+          "at10": 0.9523809523809523
+        }
+      },
+      "offTopicHits": 3.3333333333333335,
+      "modelBytes": 278184162,
+      "indexMsPerMeeting": 749.0999011249987,
+      "queryMs": 7.692582999996375,
+      "footprintBytes": 264607744
+    }
+  ],
+  "winner": {
+    "model": "multilingual-e5-small",
+    "contextSegments": 1,
+    "minSimilarity": 0.86,
+    "recall": {
+      "words": {
+        "at5": 0,
+        "at10": 0
+      },
+      "meaning": {
+        "at5": 0.8571428571428571,
+        "at10": 0.9047619047619048
+      },
+      "hybrid": {
+        "at5": 0.8571428571428571,
+        "at10": 0.9047619047619048
+      }
+    },
+    "offTopicHits": 2.5,
+    "modelBytes": 118054593,
+    "indexMsPerMeeting": 207.9518907499969,
+    "queryMs": 4.410665999996127,
+    "footprintBytes": 197272024
+  }
+}

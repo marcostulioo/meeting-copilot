@@ -35,6 +35,7 @@
     "eval:summary": "node scripts/eval-summary.mts",
     "eval:der": "vitest run --config vitest.evals.config.mts evals/commands/der.eval.ts",
     "eval:echo": "vitest run --config vitest.evals.config.mts evals/commands/echo.eval.ts",
+    "eval:retrieval": "vitest run --config vitest.evals.config.mts evals/commands/retrieval.eval.ts",
     "benchmark:memory": "vitest run --config vitest.evals.config.mts benchmarks/commands/memory.eval.ts",
     "mcp": "node out/main/mcp-server.js"
   },

@@ -1,48 +1,399 @@
 {
   "schemaVersion": 1,
-  "description": "Questions a User would type to find a moment of the synthetic meetings, written by hand in other words than the meeting used (paraphrases, synonyms, the gist instead of the words). Each lists the ground-truth turns (0-based indexes into that meeting's turns) that answer it; a search hit counts when its Segment overlaps one of them in time.",
+  "description": "Questions a User would type to find a moment of the synthetic meetings, written by hand in other words than the meeting used (paraphrases, synonyms, the gist instead of the words). Each lists the ground-truth turns (0-based indexes into that meeting's turns) that answer it; a search hit counts when its Segment overlaps one of them in time. Off-topic queries are about nothing any meeting said: what search by meaning still offers for them is noise, which the similarity floor is chosen to keep down.",
   "queries": [
-    { "id": "q01", "meeting": "01-sprint-planning", "query": "quem vai consertar a falha de autenticação", "turns": [3, 4] },
-    { "id": "q02", "meeting": "01-sprint-planning", "query": "erro quando a sessão do usuário expira", "turns": [2] },
-    { "id": "q03", "meeting": "01-sprint-planning", "query": "proibido publicar em produção no fim da semana", "turns": [8, 9] },
-    { "id": "q04", "meeting": "01-sprint-planning", "query": "aumentar a porcentagem de código testado no carrinho de compras", "turns": [5, 6, 7] },
-    { "id": "q05", "meeting": "01-sprint-planning", "query": "atualizar a versão do banco de dados", "turns": [10, 11] },
-    { "id": "q06", "meeting": "02-incident-postmortem", "query": "quanto tempo os pagamentos ficaram fora do ar", "turns": [1] },
-    { "id": "q07", "meeting": "02-incident-postmortem", "query": "por que a tabela travou", "turns": [2] },
-    { "id": "q08", "meeting": "02-incident-postmortem", "query": "manual de como desfazer uma mudança no banco", "turns": [8, 9, 10] },
-    { "id": "q09", "meeting": "02-incident-postmortem", "query": "devolver o dinheiro de quem foi cobrado em dobro", "turns": [14, 15, 16] },
-    { "id": "q10", "meeting": "02-incident-postmortem", "query": "monitorar o tempo de resposta para detectar antes", "turns": [11, 12, 13] },
-    { "id": "q11", "meeting": "02-incident-postmortem", "query": "ambiente de testes com dados do tamanho real é caro demais", "turns": [5, 6] },
-    { "id": "q12", "meeting": "03-one-on-one", "query": "liderar a chegada dos novos funcionários", "turns": [4, 5, 6] },
-    { "id": "q13", "meeting": "03-one-on-one", "query": "verba para ir a uma conferência", "turns": [10, 11] },
-    { "id": "q14", "meeting": "03-one-on-one", "query": "apresentação para os engenheiros sobre o novo processo de publicação", "turns": [7, 8, 9] },
-    { "id": "q15", "meeting": "03-one-on-one", "query": "a implantação ficou muito mais rápida", "turns": [1] },
-    { "id": "q16", "meeting": "03-one-on-one", "query": "quer crescer como líder e ensinar outras pessoas", "turns": [2, 3] },
-    { "id": "q17", "meeting": "04-product-roadmap", "query": "o que os clientes mais pedem no suporte", "turns": [1] },
-    { "id": "q18", "meeting": "04-product-roadmap", "query": "clientes grandes ameaçam não renovar sem integração", "turns": [2, 3, 4] },
-    { "id": "q19", "meeting": "04-product-roadmap", "query": "o tema escuro foi adiado", "turns": [6] },
-    { "id": "q20", "meeting": "04-product-roadmap", "query": "a API vai ser paga ou gratuita", "turns": [12, 13, 15] },
-    { "id": "q21", "meeting": "04-product-roadmap", "query": "como numerar as versões da interface de integração", "turns": [14, 15] },
-    { "id": "q22", "meeting": "05-client-kickoff", "query": "pacientes marcando horário pelo telefone celular", "turns": [1] },
-    { "id": "q23", "meeting": "05-client-kickoff", "query": "o sistema antigo da clínica não tem documentação", "turns": [3, 4, 5] },
-    { "id": "q24", "meeting": "05-client-kickoff", "query": "qual tecnologia usar para fazer o app nos dois sistemas operacionais", "turns": [9, 10, 11] },
-    { "id": "q25", "meeting": "05-client-kickoff", "query": "lançar uma primeira versão sem conectar com o sistema deles", "turns": [14, 15] },
-    { "id": "q26", "meeting": "05-client-kickoff", "query": "plano com duas alternativas de prazo", "turns": [16, 17] },
-    { "id": "q27", "meeting": "06-design-review", "query": "o botão para sair do tutorial está escondido", "turns": [1, 2, 3, 4] },
-    { "id": "q28", "meeting": "06-design-review", "query": "quando pedir autorização para usar a câmera", "turns": [5, 6] },
-    { "id": "q29", "meeting": "06-design-review", "query": "texto ilegível em cima dos desenhos", "turns": [7, 8] },
-    { "id": "q30", "meeting": "06-design-review", "query": "quem revisa a versão em espanhol", "turns": [9, 10] },
-    { "id": "q31", "meeting": "06-design-review", "query": "nova sessão de testes com pessoas", "turns": [3, 12] },
-    { "id": "q32", "meeting": "07-hiring-sync", "query": "estamos pagando menos que o mercado", "turns": [2, 8] },
-    { "id": "q33", "meeting": "07-hiring-sync", "query": "tirar uma exigência da descrição da vaga", "turns": [4, 5, 6] },
-    { "id": "q34", "meeting": "07-hiring-sync", "query": "contratar gente de outros países trabalhando de casa", "turns": [10, 11] },
-    { "id": "q35", "meeting": "07-hiring-sync", "query": "por que ninguém foi contratado ainda", "turns": [0, 1, 2] },
-    { "id": "q36", "meeting": "08-architecture-discussion", "query": "a compilação demora demais", "turns": [1, 4] },
-    { "id": "q37", "meeting": "08-architecture-discussion", "query": "time pequeno demais para cuidar de muitos serviços", "turns": [3] },
-    { "id": "q38", "meeting": "08-architecture-discussion", "query": "testes que falham de forma aleatória", "turns": [1, 9, 10, 12] },
-    { "id": "q39", "meeting": "08-architecture-discussion", "query": "um banco de dados para cada módulo", "turns": [16, 17] },
-    { "id": "q40", "meeting": "08-architecture-discussion", "query": "atualizar o cache para a versão nova", "turns": [19, 20] },
-    { "id": "q41", "meeting": "08-architecture-discussion", "query": "guardar as dependências para acelerar a integração contínua", "turns": [14] },
-    { "id": "q42", "meeting": "02-incident-postmortem", "query": "mudanças em tabelas enormes precisam de aprovação", "turns": [5, 7] }
+    {
+      "id": "q01",
+      "meeting": "01-sprint-planning",
+      "query": "quem vai consertar a falha de autenticação",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "q02",
+      "meeting": "01-sprint-planning",
+      "query": "erro quando a sessão do usuário expira",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "id": "q03",
+      "meeting": "01-sprint-planning",
+      "query": "proibido publicar em produção no fim da semana",
+      "turns": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": "q04",
+      "meeting": "01-sprint-planning",
+      "query": "aumentar a porcentagem de código testado no carrinho de compras",
+      "turns": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "q05",
+      "meeting": "01-sprint-planning",
+      "query": "atualizar a versão do banco de dados",
+      "turns": [
+        10,
+        11
+      ]
+    },
+    {
+      "id": "q06",
+      "meeting": "02-incident-postmortem",
+      "query": "quanto tempo os pagamentos ficaram fora do ar",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "id": "q07",
+      "meeting": "02-incident-postmortem",
+      "query": "por que a tabela travou",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "id": "q08",
+      "meeting": "02-incident-postmortem",
+      "query": "manual de como desfazer uma mudança no banco",
+      "turns": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "id": "q09",
+      "meeting": "02-incident-postmortem",
+      "query": "devolver o dinheiro de quem foi cobrado em dobro",
+      "turns": [
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "id": "q10",
+      "meeting": "02-incident-postmortem",
+      "query": "monitorar o tempo de resposta para detectar antes",
+      "turns": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "id": "q11",
+      "meeting": "02-incident-postmortem",
+      "query": "ambiente de testes com dados do tamanho real é caro demais",
+      "turns": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "q12",
+      "meeting": "03-one-on-one",
+      "query": "liderar a chegada dos novos funcionários",
+      "turns": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "q13",
+      "meeting": "03-one-on-one",
+      "query": "verba para ir a uma conferência",
+      "turns": [
+        10,
+        11
+      ]
+    },
+    {
+      "id": "q14",
+      "meeting": "03-one-on-one",
+      "query": "apresentação para os engenheiros sobre o novo processo de publicação",
+      "turns": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": "q15",
+      "meeting": "03-one-on-one",
+      "query": "a implantação ficou muito mais rápida",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "id": "q16",
+      "meeting": "03-one-on-one",
+      "query": "quer crescer como líder e ensinar outras pessoas",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": "q17",
+      "meeting": "04-product-roadmap",
+      "query": "o que os clientes mais pedem no suporte",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "id": "q18",
+      "meeting": "04-product-roadmap",
+      "query": "clientes grandes ameaçam não renovar sem integração",
+      "turns": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "q19",
+      "meeting": "04-product-roadmap",
+      "query": "o tema escuro foi adiado",
+      "turns": [
+        6
+      ]
+    },
+    {
+      "id": "q20",
+      "meeting": "04-product-roadmap",
+      "query": "a API vai ser paga ou gratuita",
+      "turns": [
+        12,
+        13,
+        15
+      ]
+    },
+    {
+      "id": "q21",
+      "meeting": "04-product-roadmap",
+      "query": "como numerar as versões da interface de integração",
+      "turns": [
+        14,
+        15
+      ]
+    },
+    {
+      "id": "q22",
+      "meeting": "05-client-kickoff",
+      "query": "pacientes marcando horário pelo telefone celular",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "id": "q23",
+      "meeting": "05-client-kickoff",
+      "query": "o sistema antigo da clínica não tem documentação",
+      "turns": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "q24",
+      "meeting": "05-client-kickoff",
+      "query": "qual tecnologia usar para fazer o app nos dois sistemas operacionais",
+      "turns": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "q25",
+      "meeting": "05-client-kickoff",
+      "query": "lançar uma primeira versão sem conectar com o sistema deles",
+      "turns": [
+        14,
+        15
+      ]
+    },
+    {
+      "id": "q26",
+      "meeting": "05-client-kickoff",
+      "query": "plano com duas alternativas de prazo",
+      "turns": [
+        16,
+        17
+      ]
+    },
+    {
+      "id": "q27",
+      "meeting": "06-design-review",
+      "query": "o botão para sair do tutorial está escondido",
+      "turns": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "q28",
+      "meeting": "06-design-review",
+      "query": "quando pedir autorização para usar a câmera",
+      "turns": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "q29",
+      "meeting": "06-design-review",
+      "query": "texto ilegível em cima dos desenhos",
+      "turns": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "q30",
+      "meeting": "06-design-review",
+      "query": "quem revisa a versão em espanhol",
+      "turns": [
+        9,
+        10
+      ]
+    },
+    {
+      "id": "q31",
+      "meeting": "06-design-review",
+      "query": "nova sessão de testes com pessoas",
+      "turns": [
+        3,
+        12
+      ]
+    },
+    {
+      "id": "q32",
+      "meeting": "07-hiring-sync",
+      "query": "estamos pagando menos que o mercado",
+      "turns": [
+        2,
+        8
+      ]
+    },
+    {
+      "id": "q33",
+      "meeting": "07-hiring-sync",
+      "query": "tirar uma exigência da descrição da vaga",
+      "turns": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "q34",
+      "meeting": "07-hiring-sync",
+      "query": "contratar gente de outros países trabalhando de casa",
+      "turns": [
+        10,
+        11
+      ]
+    },
+    {
+      "id": "q35",
+      "meeting": "07-hiring-sync",
+      "query": "por que ninguém foi contratado ainda",
+      "turns": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q36",
+      "meeting": "08-architecture-discussion",
+      "query": "a compilação demora demais",
+      "turns": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "q37",
+      "meeting": "08-architecture-discussion",
+      "query": "time pequeno demais para cuidar de muitos serviços",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "id": "q38",
+      "meeting": "08-architecture-discussion",
+      "query": "testes que falham de forma aleatória",
+      "turns": [
+        1,
+        9,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "q39",
+      "meeting": "08-architecture-discussion",
+      "query": "um banco de dados para cada módulo",
+      "turns": [
+        16,
+        17
+      ]
+    },
+    {
+      "id": "q40",
+      "meeting": "08-architecture-discussion",
+      "query": "atualizar o cache para a versão nova",
+      "turns": [
+        19,
+        20
+      ]
+    },
+    {
+      "id": "q41",
+      "meeting": "08-architecture-discussion",
+      "query": "guardar as dependências para acelerar a integração contínua",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "id": "q42",
+      "meeting": "02-incident-postmortem",
+      "query": "mudanças em tabelas enormes precisam de aprovação",
+      "turns": [
+        5,
+        7
+      ]
+    }
+  ],
+  "offTopic": [
+    "receita de bolo de chocolate",
+    "previsão do tempo para o fim de semana",
+    "resultado do jogo de futebol de ontem",
+    "melhor praia para passar as férias",
+    "como trocar o pneu do carro",
+    "dicas para cuidar de plantas em casa"
   ]
 }

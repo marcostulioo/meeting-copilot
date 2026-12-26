@@ -8,6 +8,7 @@ On-demand measurements of how well Meeting Copilot works, kept apart from the te
 | `npm run eval:vocabulary`        | WER and term recall without and with a Vocabulary on a meeting full of rare names, alone and late in a long meeting → `results/vocabulary.json`, `results/vocabulary.md` |
 | `npm run eval:der`               | Diarization error rate per clustering threshold on the synthetic meetings → `results/der.json`, `results/der.md` |
 | `npm run eval:echo`              | "Me" Segments dropped as echo, and the WER of "Me", with the call on speakers and on headphones → `results/echo.json`, `results/echo.md` |
+| `npm run eval:retrieval`         | Search by meaning: recall@5 and @10 by words, by meaning and both fused, per embedding model and context size, with the similarity floor, model size, index time, query latency and process footprint → `results/retrieval.json`, `results/retrieval.md` |
 | `npm run eval:download-fleurs`   | Downloads the FLEURS pt-BR clips the WER eval needs (~17 MB download, 21 MB on disk, not committed)                      |
 | `npm run eval:summary`           | Summary quality, latency and cost per OpenRouter model → `results/summary.json`, `results/summary.md` (asks for `--yes` before spending) |
 | `npm run eval:generate-meetings` | Voices the meeting scripts again with macOS `say` (only after editing a script)                    |
@@ -168,6 +169,26 @@ The User's overlaps are voiced with `say` in the User's voice the first time and
 
 **Limits.** The echo is a linear model (filter, delay, reflections) of a real speaker and room: no loudspeaker distortion, no automatic gain control, no call-app compression, no clock drift between the two Channels. The User's overlaps are synthetic and scripted, and the hard cases (repeating the others' words) were written on purpose; real people may repeat more. The thresholds are chosen on this one fixture.
 
+## Running the retrieval eval
+
+```bash
+npm run setup:models                                              # Whisper turbo q5_0 + VAD
+npm run eval:retrieval                                            # three models × three context sizes (~5 minutes)
+EVAL_RETRIEVAL_MODELS=multilingual-e5-small npm run eval:retrieval   # only some models
+```
+
+It picks search by meaning's embedding model, how much context each Segment is embedded with and the similarity floor (ticket 26, [ADR 0006](../docs/adr/0006-search-by-meaning-with-a-local-embedding-model.md)). The candidates (int8 ONNX exports, checksum checked) are downloaded into `evals/models/` (git-ignored) on the first run.
+
+**What is measured.** The eight synthetic meetings are imported once through the Meeting engine, so the Final Transcripts and word search are exactly the app's. [`datasets/retrieval/queries.json`](datasets/retrieval/queries.json) holds 42 questions written by hand in other words than the meetings use (synonyms, the gist instead of the words: _"devolver o dinheiro de quem foi cobrado em dobro"_ for _"reembolsar automaticamente quem pagou duas vezes"_), each with the ground-truth turns that answer it, and 6 off-topic queries no meeting answers. Then, for each candidate and each context size (0, 1 or 2 Segments on each side), every Segment is embedded with the engine's own embedding process (`ProcessEmbedder`, same worker, threads and batches) and every query searches **all meetings at once**: by words (the engine's FTS5 search), by meaning (the closest stored vectors, as the app ranks them) and both fused with the app's own `fuseHits`.
+
+- **recall@k**: the share of queries with, among the first k hits, a Segment of their meeting that overlaps one of their answering turns in time.
+- **Similarity floor**: per model and context, raised from 0 in steps of 0.01 until one more step would lose more than one query found in the first 10 hybrid hits. Under the floor, search by meaning offers nothing: with a model every text has nearest neighbors, related or not.
+- **Off-topic hits**: Segments search by meaning still offers, on average, for an off-topic query at that floor: noise.
+- **Index / meeting**: embedding one meeting's Segments, averaged; **query**: embedding a query and ranking every stored vector, median; **process footprint**: the embedding process's phys_footprint after indexing everything.
+- **Winner rule**, written before the run: the best hybrid recall@10, then recall@5, then the least context; a model must find more than 5 points more (hybrid recall@10) than one under two thirds its size to be picked over it, since the process holds the model in memory while it runs.
+
+Word recall is low by design: the queries avoid the meetings' words, and word search needs every word of the query. The engine tests check the other side, that a Segment found by both ranks first.
+
 ## Datasets
 
 ### Synthetic meetings (`datasets/synthetic-meetings/`)
@@ -247,4 +268,4 @@ For ticket 14 (diarization error rate) and ticket 20 (Summary evals). Types and 
 - **Synthetic speech is easier than real calls.** TTS voices are clean, evenly paced and never overlap; there is no crosstalk, background noise, compression from a call app, accents or hesitations. WER on the synthetic meetings is a regression check and a floor, not a prediction for real meetings; FLEURS (real human voices, read speech) is closer to reality but still read, not conversational.
 - **The pt-BR voices read English words with Portuguese phonetics** ("migration" comes out close to "migrêixon"), which makes English terms harder than a Brazilian speaker usually would. Some errors on the synthetic set are the voice's, not Whisper's.
 - Eight of the nine voices come from the same synthesizer family (Eloquence), so they differ mostly in pitch and timbre: an easier case for transcription, a harder one for telling Speakers apart. The clustering threshold is tuned on them, so it may not be the best one for real voices; with no overlap, noise or call-app compression either, DER here is a floor and a regression check.
-- A small set: differences of a point or two of WER between models are within noise.
+- A small set: differences of a point or two of WER between models are within noise. The retrieval eval has 42 queries, so one query is 2.4 points of recall.
