@@ -130,6 +130,23 @@ describe('copying several Meetings as context', () => {
     expect(screen.getByRole('button', { name: 'Copy as context…' })).toBeInTheDocument()
   })
 
+  test('copies the Meetings of the Folder shown', async () => {
+    const clients = api.saveFolder('Clients')
+    const kickoff = transcribed('Kickoff', new Date(2026, 11, 1, 9, 0), { folder: clients })
+    transcribed('Daily', new Date(2026, 11, 2, 9, 0))
+    const renewal = transcribed('Renewal', new Date(2026, 11, 3, 9, 0), { folder: clients })
+    render(<HistoryWindow />)
+    const folders = screen.getByRole('navigation', { name: 'Folders' })
+    await userEvent.click(await within(folders).findByRole('button', { name: /Clients/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Copy as context…' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.queryByRole('checkbox', { name: 'Daily' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Copy 2 Meetings' }))
+
+    expect(api.contextCopies).toEqual([[renewal.id, kickoff.id]])
+  })
+
   test('says so when no ready Meeting falls in the dates', async () => {
     transcribed('Kickoff', new Date(2026, 11, 1, 9, 0))
     render(<HistoryWindow />)
