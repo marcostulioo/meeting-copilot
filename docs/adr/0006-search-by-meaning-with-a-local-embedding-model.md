@@ -7,3 +7,5 @@ The process never runs beside whisper-server or Speaker separation, so the peak 
 Vectors are derived data, kept only for the vector retention Setting (7, 14 or 30 days, default 30) and deleted by the existing housekeeping: what the User keeps and gives to assistants is the Markdown of transcripts and Summaries. Older Meetings keep word search, export and the MCP server.
 
 Rejected: sherpa-onnx's bundled ONNX Runtime (its Node addon exposes no generic session or text-embedding API); Transformers.js (the same runtime plus a tokenizer that alone costs ~200 MB); bge-m3 (568 MB in int8); sqlite-vec or another native vector extension (a native addon to ship and sign, for a few thousand vectors that a JavaScript loop ranks in milliseconds); an embedding API (Meeting text would leave the Mac for a feature that runs fine on it).
+
+Questions about recent Meetings (ticket 28) reuse this retrieval and this process: no other model or process is added, and a Question covers only the Meetings inside the vector retention window.
