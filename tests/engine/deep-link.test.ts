@@ -5,7 +5,7 @@ import {
   deepLinkTarget,
   meetingLink,
   parseMeetingLink,
-  type LinkedMeetingPresence
+  type MeetingPresence
 } from '../../src/engine'
 
 const ID = '0b6f6a2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b'
@@ -75,8 +75,8 @@ describe('a deep link to a Meeting', () => {
 
 describe('opening a deep link', () => {
   const presence =
-    (known: Record<string, LinkedMeetingPresence>) =>
-    (meetingId: string): LinkedMeetingPresence =>
+    (known: Record<string, MeetingPresence>) =>
+    (meetingId: string): MeetingPresence =>
       known[meetingId] ?? 'unknown'
 
   test('shows the Meeting, at the moment the link names', () => {

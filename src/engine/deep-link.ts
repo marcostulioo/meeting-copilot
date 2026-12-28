@@ -3,6 +3,7 @@
 // them next to timestamps; the main process reads them when macOS (or a second copy of the app)
 // hands one over. Building and reading live here together so they can never disagree. A link
 // can only ever name a Meeting and a moment: anything else is refused, never acted on.
+import type { MeetingPresence } from './types'
 
 /** The URL scheme, without "://" (also declared in electron-builder.yml's `protocols`). */
 export const DEEP_LINK_PROTOCOL = 'meetingcopilot'
@@ -75,9 +76,6 @@ export function deepLinkInArgv(argv: readonly string[]): string | undefined {
   return argv.find((arg) => arg.toLowerCase().startsWith(prefix))
 }
 
-/** Whether the Meeting a link names is in the app, in the Trash or not there at all. */
-export type LinkedMeetingPresence = 'present' | 'trashed' | 'unknown'
-
 /** Why a deep link opened no Meeting: the history window says so instead. */
 export type DeepLinkRefusal = 'not-a-meeting-link' | 'unknown-meeting' | 'trashed-meeting'
 
@@ -89,11 +87,11 @@ export type DeepLinkTarget =
 /**
  * What opening `link` does: show its Meeting (at its moment), or say why it can't (a link that
  * isn't one to a Meeting, a Meeting not in the app, one in the Trash). `presenceOf` looks the
- * Meeting up; it is only asked about a well-formed ID.
+ * Meeting up (the engine's `meetingPresence`); it is only asked about a well-formed ID.
  */
 export function deepLinkTarget(
   link: string,
-  presenceOf: (meetingId: string) => LinkedMeetingPresence
+  presenceOf: (meetingId: string) => MeetingPresence
 ): DeepLinkTarget {
   const parsed = parseMeetingLink(link)
   if (!parsed) return { type: 'link-refused', reason: 'not-a-meeting-link' }

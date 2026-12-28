@@ -106,7 +106,7 @@ function openLink(link: string): void {
     return
   }
   const meetings = engine
-  showInHistory(deepLinkTarget(link, (id) => (meetings.getMeeting(id) ? 'present' : 'unknown')))
+  showInHistory(deepLinkTarget(link, (id) => meetings.meetingPresence(id)))
   // A link followed in another app (or a second copy) brings the app forward.
   app.focus({ steal: true })
 }

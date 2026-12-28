@@ -21,12 +21,7 @@ export {
   meetingLink,
   parseMeetingLink
 } from './deep-link'
-export type {
-  DeepLinkRefusal,
-  DeepLinkTarget,
-  LinkedMeetingPresence,
-  MeetingLink
-} from './deep-link'
+export type { DeepLinkRefusal, DeepLinkTarget, MeetingLink } from './deep-link'
 export { dropEchoes, ECHO_RULE, echoSimilarity, isEcho } from './echo'
 export type { EchoRule, EchoSimilarity, TimedText } from './echo'
 export {
