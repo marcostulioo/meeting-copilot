@@ -1,10 +1,10 @@
 import type { DeepLinkRefusal } from '../../engine/deep-link'
 
-/** What the history window says when a meetingcopilot:// link opens no Meeting. */
+/** What the history window says when a meetingcopilot:// link (or the menu bar) opens no Meeting. */
 const MESSAGES: Record<DeepLinkRefusal, { title: string; text: string }> = {
   'unknown-meeting': {
     title: 'Meeting not found',
-    text: 'The Meeting this link points to isn’t in Meeting Copilot. It may have been deleted, or recorded on another Mac.'
+    text: 'This Meeting isn’t in Meeting Copilot. It may have been deleted, or recorded on another Mac.'
   },
   'trashed-meeting': {
     title: 'Meeting in the Trash',

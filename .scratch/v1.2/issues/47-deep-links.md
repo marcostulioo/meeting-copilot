@@ -33,4 +33,3 @@ Every ticket: follow the plan (`.scratch/v1.2/plan.md`) and the GLOSSARY vocabul
 - From source on macOS, `setAsDefaultProtocolClient` fails (logged once); if a future macOS lets it succeed, the dev Electron.app would take the scheme until the packaged app launches again (which re-registers itself).
 - Links cost about 22 tokens each, so Copy as context and MCP pages hold a little less transcript. Action Items in `list_action_items` link to their Meeting, not to their evidence moment (the reader's `StoredActionItem` has no Segment times); `get_meeting` has those.
 - 41 (command bar) could offer "Copy link to this moment" using `meetingLink`.
-
