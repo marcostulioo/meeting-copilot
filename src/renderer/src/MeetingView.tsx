@@ -40,7 +40,6 @@ import {
   formatDuration,
   formatTimestamp,
   providerLabel,
-  stageLabel,
   UNTITLED
 } from './format'
 import { AskIcon, ChevronDownIcon, CopyIcon, ExportIcon, FolderIcon, MoreIcon } from './icons'
@@ -53,6 +52,7 @@ import {
   speakerShown,
   type SpeakerColours
 } from './speaker-colours'
+import { StageBadge } from './StageBadge'
 import { SummaryTemplatePicker, templateName, useTemplateChoices } from './SummaryTemplatePicker'
 import { UserNotesField } from './UserNotesField'
 
@@ -64,10 +64,6 @@ export type { JumpTarget } from './evidence-jump'
  * time, so opening the same place again jumps again.
  */
 export type Highlight = SearchMatch | { source: 'time'; startMs: number }
-
-export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element {
-  return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
-}
 
 /**
  * What the window can ask of the Meeting shown: the app menu's View › Summary/Notes/Transcript

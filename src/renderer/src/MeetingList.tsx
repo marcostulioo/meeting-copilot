@@ -12,8 +12,8 @@ import {
   UNTITLED
 } from './format'
 import { deleteMeeting, deleteMenuItem, folderChoice, folderMenu } from './meeting-actions'
-import { StageBadge } from './MeetingView'
 import { coloursOfSpeakers } from './speaker-colours'
+import { StageBadge } from './StageBadge'
 
 /** What the User can do to a Meeting from its row's context menu. */
 export interface MeetingRowActions {
