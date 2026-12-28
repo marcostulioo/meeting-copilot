@@ -1,5 +1,5 @@
-// A minimal PNG encoder (8-bit RGBA, square, unfiltered), so the icon scripts need no image
-// tooling. Used by make-tray-icons.mts and make-app-icon.mts.
+// A minimal PNG encoder (8-bit RGBA, unfiltered), so the icon scripts need no image tooling.
+// Used by make-logo.mts.
 import { crc32, deflateSync } from 'node:zlib'
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -11,15 +11,15 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, body, crc])
 }
 
-/** A square PNG `width` pixels wide from RGBA bytes, row by row. */
-export function png(width: number, rgba: Buffer): Buffer {
+/** A PNG from RGBA bytes, row by row; square unless `height` is given. */
+export function png(width: number, rgba: Buffer, height = width): Buffer {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
-  header.writeUInt32BE(width, 4)
+  header.writeUInt32BE(height, 4)
   header.writeUInt8(8, 8) // bit depth
   header.writeUInt8(6, 9) // RGBA
-  const rows = Buffer.alloc((width * 4 + 1) * width)
-  for (let y = 0; y < width; y++) {
+  const rows = Buffer.alloc((width * 4 + 1) * height)
+  for (let y = 0; y < height; y++) {
     rows[y * (width * 4 + 1)] = 0 // no filter
     rgba.copy(rows, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4)
   }

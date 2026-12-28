@@ -4,7 +4,7 @@ import { trayMenuTemplate } from '../recorder/tray-menu'
 import type { TrayActionEntry, TrayMenuEntry, TrayView } from '../recorder/tray-view'
 import { menuSymbol } from './menu-symbols'
 
-/** Drawn by scripts/make-tray-icons.mts; the @2x files are picked up on Retina screens. */
+/** Drawn by scripts/logo.mts (`npm run make:logo`); the @2x files are picked up on Retina screens. */
 const ICONS_DIR = join(__dirname, '../../resources/tray')
 const iconFiles: Record<TrayView['icon'], string> = {
   // The "Template" suffix makes it a template image: macOS tints it for light and dark menu bars.

@@ -27,6 +27,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "setup:models": "node scripts/setup-models.mts",
+    "make:logo": "node scripts/make-logo.mts",
     "format": "prettier --write .",
     "test:coverage": "vitest run --coverage",
     "eval:generate-meetings": "vitest run --config vitest.evals.config.mts evals/commands/generate-meetings.eval.ts",
