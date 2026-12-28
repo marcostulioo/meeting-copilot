@@ -143,7 +143,8 @@ describe('design tokens', () => {
     'summary-templates.css',
     'settings.css',
     'floating.css',
-    'trash.css'
+    'trash.css',
+    'command-bar.css'
   ])('leaves no literal colour in the component styles (%s): they all come from tokens', (file) => {
     const styles = rendererCss(file).replace(/\/\*[\s\S]*?\*\//g, '')
     expect(styles.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([])

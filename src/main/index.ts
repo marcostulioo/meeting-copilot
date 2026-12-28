@@ -24,6 +24,7 @@ import {
   openHistoryWindow,
   openSettingsWindow,
   openSetupWindow,
+  sendFrontHistoryCommand,
   sendHistoryCommand,
   showInHistory,
   showProvisionalTranscriptWindow
@@ -172,7 +173,11 @@ void app.whenReady().then(() => {
     Menu.buildFromTemplate(
       appMenuTemplate(
         app.name,
-        { openSettings: () => void openSettingsWindow(), historyCommand: sendHistoryCommand },
+        {
+          openSettings: () => void openSettingsWindow(),
+          historyCommand: sendHistoryCommand,
+          frontHistoryCommand: sendFrontHistoryCommand
+        },
         { dev: !app.isPackaged }
       )
     )

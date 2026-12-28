@@ -1,4 +1,12 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState
+} from 'react'
 import type {
   CopyablePart,
   Folder,
@@ -11,6 +19,7 @@ import type {
   SummaryItem,
   SummaryTemplateId
 } from '../../engine/types'
+import { meetingLink } from '../../engine/deep-link'
 import type { ContextMenuItem } from '../../shared/ipc'
 import { canPopover, reducedMotion } from './browser-support'
 import {
@@ -19,7 +28,6 @@ import {
   rememberTab,
   tabAfterKey,
   tabLabel,
-  tabOfShortcut,
   type DetailTab
 } from './detail-tabs'
 import { citedSegments, segmentsAt, type JumpTarget } from './evidence-jump'
@@ -59,6 +67,18 @@ export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element
   return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
 }
 
+/**
+ * What the window can ask of the Meeting shown: the app menu's View › Summary/Notes/Transcript
+ * (Cmd+1…3) and File › Copy Meeting as Context (Shift+Cmd+C), and the command bar's commands.
+ */
+export interface MeetingViewHandle {
+  /** Shows a tab; when the focus was in the panel being hidden, it moves to the new tab. */
+  showTab(tab: DetailTab): void
+  copyAsContext(): Promise<void>
+  /** Puts the Meeting's meetingcopilot:// link on the clipboard. */
+  copyLink(): Promise<void>
+}
+
 /** What a toolbar action last did, or why it failed. */
 type Notice = { text: string; failed: boolean }
 
@@ -74,7 +94,8 @@ export function MeetingView({
   highlight,
   onChanged,
   onAsk,
-  onBack
+  onBack,
+  ref
 }: {
   meeting: MeetingDetail
   /** The Folders the Meeting can be moved to. */
@@ -89,6 +110,7 @@ export function MeetingView({
   onAsk(): void
   /** Set when the Meeting was opened from a Citation: goes back to the Questions. */
   onBack?: () => void
+  ref?: React.Ref<MeetingViewHandle>
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const scroller = useRef<HTMLElement>(null)
@@ -203,20 +225,18 @@ export function MeetingView({
     }
   }, [highlight, jumpTo, selectTab])
 
-  // Cmd+1, Cmd+2 and Cmd+3 pick a tab from anywhere in the window. When the focus was in the
-  // panel being hidden, it moves to the new tab instead of getting lost.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      const next = tabOfShortcut(event)
-      if (!next) return
-      event.preventDefault()
+  // Cmd+1, Cmd+2 and Cmd+3 are app menu items (View), so the window gets them as commands, not
+  // keys, and they come here; so does the command bar. When the focus was in the panel being
+  // hidden, it moves to the new tab instead of getting lost.
+  useImperativeHandle(ref, () => ({
+    showTab(next) {
       const focusInPanel = document.activeElement?.closest('[role="tabpanel"]')
       selectTab(next)
       if (focusInPanel) tabButtons.current.get(next)?.focus()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectTab])
+    },
+    copyAsContext: () => (ready ? copyAsContext() : Promise.resolve()),
+    copyLink
+  }))
 
   function onTabKeyDown(event: React.KeyboardEvent): void {
     const next = tabAfterKey(tab, event.key)
@@ -295,6 +315,12 @@ export function MeetingView({
       async () => contextCopiedText(await api.copyMeetingsAsContext([meeting.id])),
       'Could not copy'
     )
+
+  const copyLink = (): Promise<void> =>
+    run(async () => {
+      await navigator.clipboard.writeText(meetingLink(meeting.id))
+      return 'Link copied'
+    }, 'Could not copy the link')
 
   /** "Transcribe Again…": asks with a native sheet, then the engine's stage events show it. */
   const retranscribe = (): Promise<void> =>

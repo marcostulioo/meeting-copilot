@@ -8,6 +8,7 @@ import './summary-templates.css'
 import './trash.css'
 import './deep-links.css'
 import './settings.css'
+import './command-bar.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

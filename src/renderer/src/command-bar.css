@@ -1,0 +1,145 @@
+/*
+ * The command bar (Cmd+K): a panel near the top of the window over a light scrim, like
+ * Spotlight. Tokens only (a test checks it). It fades in, unless reduced motion asks it not to
+ * (the duration token is 0 then).
+ */
+
+.command-bar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh var(--space-4) var(--space-4);
+  background: var(--scrim);
+  animation: command-bar-fade var(--duration-short) var(--ease);
+}
+
+.command-bar {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(480px, 76vh);
+  overflow: hidden;
+  color: var(--label);
+  background: var(--popover-background);
+  border-radius: var(--radius-group);
+  box-shadow: var(--popover-shadow);
+  animation: command-bar-in var(--duration-short) var(--ease);
+}
+
+.command-bar-field {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--space-4);
+  font: var(--font-title-3);
+  font-weight: 400;
+  color: var(--label);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--separator);
+  border-radius: 0;
+}
+
+/* The field is the dialog's only control and always has the focus: no ring around the panel. */
+.command-bar-field:focus-visible {
+  outline: none;
+}
+
+.command-bar-results {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+.command-bar-results:empty {
+  display: none;
+}
+
+.command-bar-heading {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font: var(--font-callout);
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.command-bar-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+  cursor: default;
+}
+
+.command-bar-item .icon {
+  flex: none;
+  align-self: center;
+  color: var(--accent);
+}
+
+.command-bar-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-bar-detail,
+.command-bar-shortcut {
+  flex: none;
+  margin-left: auto;
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary-label);
+}
+
+.command-bar-shortcut {
+  font-family: var(--font-family);
+  letter-spacing: 0.04em;
+}
+
+/* The row Return runs: filled with the accent, like a picked menu item. */
+.command-bar-item.active {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.command-bar-item.active .command-bar-detail,
+.command-bar-item.active .command-bar-shortcut,
+.command-bar-item.active .icon {
+  color: var(--on-accent);
+}
+
+.command-bar-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Read by VoiceOver (how many rows), not shown. */
+.command-bar-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes command-bar-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes command-bar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}

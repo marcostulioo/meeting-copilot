@@ -5,7 +5,8 @@ import {
   rememberedTab,
   rememberTab,
   tabAfterKey,
-  tabOfShortcut
+  tabOfCommand,
+  tabShortcut
 } from '../../src/renderer/src/detail-tabs'
 import { citedSegments, segmentsAt } from '../../src/renderer/src/evidence-jump'
 import { folderChoice, folderMenu } from '../../src/renderer/src/meeting-actions'
@@ -106,18 +107,12 @@ describe('the detail tabs', () => {
     expect(DETAIL_TABS).toEqual(['summary', 'notes', 'transcript'])
   })
 
-  test('Cmd+1, Cmd+2 and Cmd+3 pick them; other keys and modifiers do not', () => {
-    const key = (key: string, extra: Partial<KeyboardEvent> = {}) =>
-      ({ key, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, ...extra }) as const
-
-    expect(tabOfShortcut(key('1'))).toBe('summary')
-    expect(tabOfShortcut(key('2'))).toBe('notes')
-    expect(tabOfShortcut(key('3'))).toBe('transcript')
-    expect(tabOfShortcut(key('4'))).toBeNull()
-    expect(tabOfShortcut(key('1', { metaKey: false }))).toBeNull()
-    expect(tabOfShortcut(key('1', { shiftKey: true }))).toBeNull()
-    expect(tabOfShortcut(key('1', { altKey: true }))).toBeNull()
-    expect(tabOfShortcut(key('1', { ctrlKey: true }))).toBeNull()
+  test('the app menu picks them with Cmd+1, Cmd+2 and Cmd+3, sent as commands', () => {
+    expect(tabOfCommand('show-summary')).toBe('summary')
+    expect(tabOfCommand('show-notes')).toBe('notes')
+    expect(tabOfCommand('show-transcript')).toBe('transcript')
+    expect(tabOfCommand('find')).toBeNull()
+    expect(DETAIL_TABS.map(tabShortcut)).toEqual(['⌘1', '⌘2', '⌘3'])
   })
 
   test('arrow keys move along the tab list and wrap; Home and End go to the ends', () => {

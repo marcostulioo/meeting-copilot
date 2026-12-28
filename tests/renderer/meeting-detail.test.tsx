@@ -72,7 +72,9 @@ const panel = (): HTMLElement => screen.getByRole('tabpanel')
 const toolbar = (): HTMLElement => document.querySelector('.detail-toolbar') as HTMLElement
 const highlighted = (): string[] =>
   [...document.querySelectorAll('.transcript [aria-current="true"]')].map((s) => s.textContent!)
-const pressCmd = (key: string): void => void fireEvent.keyDown(window, { key, metaKey: true })
+/** View › Summary, Notes or Transcript (Cmd+1…3): the app menu sends the window a command. */
+const pressCmd = (key: '1' | '2' | '3'): void =>
+  api.command((['show-summary', 'show-notes', 'show-transcript'] as const)[Number(key) - 1])
 
 describe('the detail header', () => {
   test('shows the title as a Large Title, then the date, duration, Folder and Speakers', async () => {
@@ -179,7 +181,7 @@ describe('the detail tabs', () => {
     expect(selectedTab()).toBe('Transcript')
   })
 
-  test('Cmd+1, Cmd+2 and Cmd+3 pick a tab from anywhere in the window', async () => {
+  test('Cmd+1, Cmd+2 and Cmd+3 (app menu commands) pick a tab from anywhere in the window', async () => {
     await open(launch())
 
     act(() => pressCmd('3'))
@@ -188,8 +190,19 @@ describe('the detail tabs', () => {
     expect(selectedTab()).toBe('Notes')
     act(() => pressCmd('1'))
     expect(selectedTab()).toBe('Summary')
-    act(() => void fireEvent.keyDown(window, { key: '2' }))
+    // The menu has the keys: the page itself no longer listens for them, so nothing runs twice.
+    act(() => void fireEvent.keyDown(window, { key: '2', metaKey: true }))
     expect(selectedTab()).toBe('Summary')
+  })
+
+  test('Cmd+1…3 and Shift+Cmd+C do nothing while no Meeting is shown', async () => {
+    api.save(launch())
+    render(<HistoryWindow />)
+    await screen.findByRole('button', { name: /Lançamento/ })
+
+    expect(() => act(() => pressCmd('3'))).not.toThrow()
+    act(() => api.command('copy-meeting-as-context'))
+    expect(api.contextCopies).toEqual([])
   })
 
   test('Cmd+number while typing the notes moves the focus to the new tab, not into a hidden panel', async () => {

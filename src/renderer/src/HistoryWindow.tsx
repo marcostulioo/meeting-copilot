@@ -9,15 +9,20 @@ import type {
   SearchHit,
   TrashedMeeting
 } from '../../engine/types'
+import type { HistoryCommand } from '../../shared/ipc'
 import { AskPanel, type AskedQuestion } from './AskPanel'
+import { CommandBar } from './CommandBar'
+import type { BarCommand } from './command-bar'
 import { ContextCopyPanel } from './ContextCopyPanel'
 import { LinkMessage } from './LinkMessage'
 import { FolderList, useMeetingDrop } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, UNTITLED } from './format'
 import { AskIcon, RecentIcon, TrashIcon } from './icons'
+import { DETAIL_TABS, tabLabel, tabOfCommand, tabShortcut } from './detail-tabs'
+import { moveThroughList } from './list-keys'
 import { MeetingList, SearchResults } from './MeetingList'
-import { MeetingView, type Highlight } from './MeetingView'
+import { MeetingView, type Highlight, type MeetingViewHandle } from './MeetingView'
 import { PaneDivider, usePaneWidths } from './Panes'
 import { PANES } from './pane-widths'
 import { useNavigation } from './navigation'
@@ -55,6 +60,13 @@ export function HistoryWindow(): React.JSX.Element {
   const panes = usePaneWidths()
   const [exportFailure, setExportFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const searchField = useRef<HTMLInputElement>(null)
+  // Edit › Search Meetings (Cmd+F): focus the field once the list pane shows it.
+  const [findRequest, setFindRequest] = useState(0)
+  // The command bar (Cmd+K), over the whole window while open.
+  const [barOpen, setBarOpen] = useState(false)
+  // The Meeting shown, for the commands about it (its tabs, Copy as context, its link).
+  const meetingView = useRef<MeetingViewHandle>(null)
   // "Copy as context…": while on, ready Meetings in the list get a checkbox.
   const [selecting, setSelecting] = useState(false)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
@@ -241,18 +253,46 @@ export function HistoryWindow(): React.JSX.Element {
     setSelecting(true)
   }
 
-  // The app menu's File commands (Settings… opens its window from the main process).
-  const commands = useRef({ importAudio, startSelecting })
-  commands.current = { importAudio, startSelecting }
-  useEffect(
-    () =>
-      api.onHistoryCommand((command) => {
-        if (command === 'import-audio') void commands.current.importAudio()
-        else if (command === 'new-folder') setCreatingFolder(true)
-        else commands.current.startSelecting()
-      }),
-    [api]
-  )
+  function stopSelecting(): void {
+    setSelecting(false)
+    setTicked(new Set())
+  }
+
+  /** Edit › Search Meetings: back to the Meetings from the Trash, and into the search field. */
+  function find(): void {
+    setTrashOpen(false)
+    stopSelecting()
+    setFindRequest((request) => request + 1)
+  }
+
+  useEffect(() => {
+    if (findRequest === 0) return
+    searchField.current?.focus()
+    searchField.current?.select()
+  }, [findRequest])
+
+  /**
+   * Runs an app menu command (Settings… opens its window from the main process). Cmd+K opens or
+   * closes the command bar; any other command closes it first.
+   */
+  function runCommand(command: HistoryCommand): void {
+    if (command === 'command-bar') {
+      setBarOpen((open) => !open)
+      return
+    }
+    setBarOpen(false)
+    const tab = tabOfCommand(command)
+    if (tab) meetingView.current?.showTab(tab)
+    else if (command === 'import-audio') void importAudio()
+    else if (command === 'new-folder') setCreatingFolder(true)
+    else if (command === 'copy-as-context') startSelecting()
+    else if (command === 'copy-meeting-as-context') void meetingView.current?.copyAsContext()
+    else find()
+  }
+
+  const commands = useRef(runCommand)
+  commands.current = runCommand
+  useEffect(() => api.onHistoryCommand((command) => commands.current(command)), [api])
 
   /**
    * Shows a Meeting, at where a search hit matched (the top for a title or none) or at a moment
@@ -350,180 +390,179 @@ export function HistoryWindow(): React.JSX.Element {
     if (failure) setListNotice(failure)
   }
 
+  const showingMeeting = !trashOpen && !askOpen && detail !== undefined
+
+  /** What the command bar offers now, with the app menu's shortcut of each that has one. */
+  function barCommands(): BarCommand[] {
+    const meetingCommands: BarCommand[] = showingMeeting
+      ? [
+          ...DETAIL_TABS.map((tab, index) => ({
+            id: `show-${tab}`,
+            label: `Show ${tabLabel[tab]}`,
+            shortcut: tabShortcut(tab),
+            keys: `Meta+${index + 1}`,
+            run: () => meetingView.current?.showTab(tab)
+          })),
+          ...(detail.stage === 'ready'
+            ? [
+                {
+                  id: 'copy-meeting-as-context',
+                  label: 'Copy Meeting as Context',
+                  shortcut: '⇧⌘C',
+                  keys: 'Shift+Meta+C',
+                  run: () => void meetingView.current?.copyAsContext()
+                }
+              ]
+            : []),
+          {
+            id: 'copy-link',
+            label: 'Copy Link to Meeting',
+            run: () => void meetingView.current?.copyLink()
+          }
+        ]
+      : []
+    return [
+      ...meetingCommands,
+      { id: 'ask', label: 'Ask a Question', run: () => openAsk() },
+      {
+        id: 'new-folder',
+        label: 'New Folder',
+        shortcut: '⇧⌘N',
+        keys: 'Shift+Meta+N',
+        run: () => setCreatingFolder(true)
+      },
+      {
+        id: 'import-audio',
+        label: 'Import Audio…',
+        shortcut: '⌘O',
+        keys: 'Meta+O',
+        run: () => void importAudio()
+      },
+      { id: 'copy-as-context', label: 'Copy Meetings as Context…', run: startSelecting },
+      { id: 'recent', label: 'Show Recent', run: () => showMeetings(undefined) },
+      { id: 'trash', label: 'Show Trash', run: showTrash },
+      {
+        id: 'settings',
+        label: 'Settings…',
+        shortcut: '⌘,',
+        keys: 'Meta+,',
+        run: () => void api.openSettings()
+      }
+    ]
+  }
+
+  function openAsk(): void {
+    setAskOpen(true)
+    setTrashOpen(false)
+  }
+
   const inFolder = scope?.folderId != null
   const listTitle = trashOpen ? 'Trash' : inFolder ? folderNameIn(scope, folders) : 'Recent'
   const noFolderDrop = useMeetingDrop((meetingId) => void dropMeeting(meetingId, null))
   const { widths } = panes
 
   return (
-    <div
-      className="layout"
-      style={
-        {
-          '--sidebar-width': `${widths.sidebar}px`,
-          '--list-width': `${widths.list}px`
-        } as React.CSSProperties
-      }
-    >
-      <aside className="sidebar">
-        {/* The window buttons sit in this row of the hidden title bar; it moves the window. */}
-        <div className="toolbar" />
-        <nav className="sidebar-scroll" aria-label="Sidebar">
-          <ul className="sidebar-list">
-            <li>
-              <button
-                type="button"
-                className={
-                  !inFolder && !askOpen && !trashOpen ? 'sidebar-item selected' : 'sidebar-item'
-                }
-                aria-pressed={!inFolder && !trashOpen}
-                onClick={() => showMeetings(undefined)}
-              >
-                <RecentIcon />
-                <span className="sidebar-label">Recent</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={askOpen ? 'sidebar-item selected' : 'sidebar-item'}
-                aria-pressed={askOpen}
-                onClick={() => {
-                  setAskOpen(true)
-                  setTrashOpen(false)
-                }}
-              >
-                <AskIcon />
-                <span className="sidebar-label">Ask</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={trashOpen && !askOpen ? 'sidebar-item selected' : 'sidebar-item'}
-                aria-pressed={trashOpen}
-                onClick={showTrash}
-              >
-                <TrashIcon />
-                <span className="sidebar-label">Trash</span>
-                {trash.length > 0 && <span className="folder-count">{trash.length}</span>}
-              </button>
-            </li>
-          </ul>
-          <FolderList
-            folders={folders}
-            selectedId={inFolder && !askOpen && !trashOpen ? scope.folderId : null}
-            creating={creatingFolder}
-            onCreatingChange={setCreatingFolder}
-            onSelect={(folderId) => showMeetings({ folderId })}
-            onChanged={refreshSelected}
-            onDeleted={(folderId) => {
-              if (scope?.folderId === folderId) setScope(undefined)
-            }}
-            onMove={dropMeeting}
-          />
-        </nav>
-      </aside>
-      <PaneDivider
-        label="Resize the sidebar"
-        width={widths.sidebar}
-        min={PANES.sidebar.min}
-        max={panes.max.sidebar}
-        left={widths.sidebar}
-        onResize={(width) => panes.resize('sidebar', width)}
-        onCommit={panes.save}
-      />
-      <section className="list-pane" aria-label="Meeting list">
-        <header className="toolbar">
-          <h1>{listTitle}</h1>
-          <div className="toolbar-actions">
-            {trashOpen ? (
-              <button
-                type="button"
-                className="toolbar-button"
-                disabled={trash.length === 0}
-                onClick={() => void emptyTrash()}
-              >
-                Empty Trash
-              </button>
-            ) : (
-              !selecting && (
-                <button type="button" className="toolbar-button" onClick={startSelecting}>
-                  Copy as context…
+    <>
+      <div
+        className="layout"
+        // While the command bar is open, nothing behind it can be reached (focus, clicks, VoiceOver).
+        inert={barOpen}
+        style={
+          {
+            '--sidebar-width': `${widths.sidebar}px`,
+            '--list-width': `${widths.list}px`
+          } as React.CSSProperties
+        }
+      >
+        <aside className="sidebar">
+          {/* The window buttons sit in this row of the hidden title bar; it moves the window. */}
+          <div className="toolbar" />
+          <nav className="sidebar-scroll" aria-label="Sidebar">
+            <ul className="sidebar-list">
+              <li>
+                <button
+                  type="button"
+                  className={
+                    !inFolder && !askOpen && !trashOpen ? 'sidebar-item selected' : 'sidebar-item'
+                  }
+                  aria-pressed={!inFolder && !trashOpen}
+                  onClick={() => showMeetings(undefined)}
+                >
+                  <RecentIcon />
+                  <span className="sidebar-label">Recent</span>
                 </button>
-              )
-            )}
-          </div>
-        </header>
-        {trashOpen ? (
-          <div className="list-scroll">
-            {listNotice && (
-              <p
-                role={listNotice.failed ? 'alert' : 'status'}
-                className={listNotice.failed ? 'error' : 'notice'}
-              >
-                {listNotice.text}
-              </p>
-            )}
-            {trash.length === 0 ? (
-              <div className="empty-list">
-                <p className="empty">The Trash is empty.</p>
-              </div>
-            ) : (
-              <TrashList
-                meetings={trash}
-                selectedId={trashSelectedId}
-                onSelect={setTrashSelectedId}
-                notify={setListNotice}
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="list-filters">
-              <input
-                type="search"
-                aria-label="Search Meetings"
-                placeholder={searchPlaceholder(scope, folders)}
-                disabled={selecting}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              {!inFolder && (
-                <div className="chips">
-                  <button
-                    type="button"
-                    className={['chip', noFolderDrop.over && 'drop-target']
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-pressed={scope?.folderId === null}
-                    onClick={() => setScope(scope ? undefined : { folderId: null })}
-                    {...noFolderDrop.handlers}
-                  >
-                    No Folder
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={askOpen ? 'sidebar-item selected' : 'sidebar-item'}
+                  aria-pressed={askOpen}
+                  onClick={openAsk}
+                >
+                  <AskIcon />
+                  <span className="sidebar-label">Ask</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={trashOpen && !askOpen ? 'sidebar-item selected' : 'sidebar-item'}
+                  aria-pressed={trashOpen}
+                  onClick={showTrash}
+                >
+                  <TrashIcon />
+                  <span className="sidebar-label">Trash</span>
+                  {trash.length > 0 && <span className="folder-count">{trash.length}</span>}
+                </button>
+              </li>
+            </ul>
+            <FolderList
+              folders={folders}
+              selectedId={inFolder && !askOpen && !trashOpen ? scope.folderId : null}
+              creating={creatingFolder}
+              onCreatingChange={setCreatingFolder}
+              onSelect={(folderId) => showMeetings({ folderId })}
+              onChanged={refreshSelected}
+              onDeleted={(folderId) => {
+                if (scope?.folderId === folderId) setScope(undefined)
+              }}
+              onMove={dropMeeting}
+            />
+          </nav>
+        </aside>
+        <PaneDivider
+          label="Resize the sidebar"
+          width={widths.sidebar}
+          min={PANES.sidebar.min}
+          max={panes.max.sidebar}
+          left={widths.sidebar}
+          onResize={(width) => panes.resize('sidebar', width)}
+          onCommit={panes.save}
+        />
+        <section className="list-pane" aria-label="Meeting list" onKeyDown={moveThroughList}>
+          <header className="toolbar">
+            <h1>{listTitle}</h1>
+            <div className="toolbar-actions">
+              {trashOpen ? (
+                <button
+                  type="button"
+                  className="toolbar-button"
+                  disabled={trash.length === 0}
+                  onClick={() => void emptyTrash()}
+                >
+                  Empty Trash
+                </button>
+              ) : (
+                !selecting && (
+                  <button type="button" className="toolbar-button" onClick={startSelecting}>
+                    Copy as context…
                   </button>
-                </div>
+                )
               )}
             </div>
+          </header>
+          {trashOpen ? (
             <div className="list-scroll">
-              {selecting && (
-                <ContextCopyPanel
-                  meetings={readyMeetings}
-                  ticked={ticked}
-                  onTick={setTicked}
-                  onClose={() => {
-                    setSelecting(false)
-                    setTicked(new Set())
-                  }}
-                />
-              )}
-              {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
-              <InterruptedMeetings
-                meetings={allMeetings.filter((m) => m.stage === 'interrupted')}
-              />
-              {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
-              {importError && <p className="error">{importError}</p>}
-              {exportFailure && <p className="error">{exportFailure}</p>}
               {listNotice && (
                 <p
                   role={listNotice.failed ? 'alert' : 'status'}
@@ -532,101 +571,183 @@ export function HistoryWindow(): React.JSX.Element {
                   {listNotice.text}
                 </p>
               )}
-              {searching && searchError && <p className="error">Search failed: {searchError}</p>}
-              {searching ? (
-                hits && <SearchResults query={query} hits={hits} onOpen={open} />
-              ) : meetings.length === 0 ? (
+              {trash.length === 0 ? (
                 <div className="empty-list">
-                  <p className="empty">{emptyListText(scope, folders)}</p>
-                  {allMeetings.length === 0 && (
-                    <button type="button" onClick={importAudio}>
-                      Import audio…
-                    </button>
-                  )}
+                  <p className="empty">The Trash is empty.</p>
                 </div>
               ) : (
-                <MeetingList
-                  meetings={meetings}
-                  folders={folders}
-                  selectedId={selectedId}
-                  selecting={selecting}
-                  ticked={ticked}
-                  onToggle={toggle}
-                  onOpen={(meetingId) => open(meetingId, null)}
-                  actions={{
-                    move: dropMeeting,
-                    renamed: refreshSelected,
-                    notify: setListNotice
-                  }}
+                <TrashList
+                  meetings={trash}
+                  selectedId={trashSelectedId}
+                  onSelect={setTrashSelectedId}
+                  notify={setListNotice}
                 />
               )}
             </div>
-          </>
-        )}
-      </section>
-      <PaneDivider
-        label="Resize the Meeting list"
-        width={widths.list}
-        min={PANES.list.min}
-        max={panes.max.list}
-        left={widths.sidebar + widths.list}
-        onResize={(width) => panes.resize('list', width)}
-        onCommit={panes.save}
-      />
-      <div className="content">
-        {trashOpen && !askOpen ? (
-          <>
-            <header className="toolbar" />
-            <main className="detail">
-              {trashSelected ? (
-                <TrashDetail
-                  key={trashSelected.id}
-                  meeting={trashSelected}
-                  onRestored={restored}
-                  notify={setListNotice}
+          ) : (
+            <>
+              <div className="list-filters">
+                <input
+                  ref={searchField}
+                  type="search"
+                  aria-label="Search Meetings"
+                  placeholder={searchPlaceholder(scope, folders)}
+                  disabled={selecting}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
                 />
-              ) : (
-                <p className="empty trash-hint">
-                  Select a Meeting in the Trash to restore it or delete it now. Meetings in the
-                  Trash are deleted for good 30 days after they were moved there.
-                </p>
-              )}
-            </main>
-          </>
-        ) : !askOpen && detail ? (
-          // The Meeting fills the toolbar row with its actions.
-          <MeetingView
-            key={detail.id}
-            meeting={detail}
-            folders={folders}
-            onMove={(folderId) => moveMeeting(detail.id, folderId)}
-            highlight={highlight}
-            onChanged={refreshSelected}
-            onAsk={() => setAskOpen(true)}
-            onBack={fromCitation ? () => setAskOpen(true) : undefined}
-          />
-        ) : (
-          <>
-            <header className="toolbar" />
-            <main className="detail">
-              {askOpen ? (
-                <AskPanel
-                  asked={asked}
-                  onAsk={askQuestion}
-                  onRetry={retryQuestion}
-                  folderName={scopeName(scope, folders)}
-                  onOpenCitation={openCitation}
+                {!inFolder && (
+                  <div className="chips">
+                    <button
+                      type="button"
+                      className={['chip', noFolderDrop.over && 'drop-target']
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-pressed={scope?.folderId === null}
+                      onClick={() => setScope(scope ? undefined : { folderId: null })}
+                      {...noFolderDrop.handlers}
+                    >
+                      No Folder
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="list-scroll">
+                {selecting && (
+                  <ContextCopyPanel
+                    meetings={readyMeetings}
+                    ticked={ticked}
+                    onTick={setTicked}
+                    onClose={stopSelecting}
+                  />
+                )}
+                {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
+                <InterruptedMeetings
+                  meetings={allMeetings.filter((m) => m.stage === 'interrupted')}
                 />
-              ) : refusal || (selectedId && missing) ? (
-                <LinkMessage reason={refusal ?? 'unknown-meeting'} onShowTrash={showTrash} />
-              ) : (
-                <p className="empty">Select a Meeting to see its transcript.</p>
-              )}
-            </main>
-          </>
-        )}
+                {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
+                {importError && <p className="error">{importError}</p>}
+                {exportFailure && <p className="error">{exportFailure}</p>}
+                {listNotice && (
+                  <p
+                    role={listNotice.failed ? 'alert' : 'status'}
+                    className={listNotice.failed ? 'error' : 'notice'}
+                  >
+                    {listNotice.text}
+                  </p>
+                )}
+                {searching && searchError && <p className="error">Search failed: {searchError}</p>}
+                {searching ? (
+                  hits && <SearchResults query={query} hits={hits} onOpen={open} />
+                ) : meetings.length === 0 ? (
+                  <div className="empty-list">
+                    <p className="empty">{emptyListText(scope, folders)}</p>
+                    {allMeetings.length === 0 && (
+                      <button type="button" onClick={importAudio}>
+                        Import audio…
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <MeetingList
+                    meetings={meetings}
+                    folders={folders}
+                    selectedId={selectedId}
+                    selecting={selecting}
+                    ticked={ticked}
+                    onToggle={toggle}
+                    onOpen={(meetingId) => open(meetingId, null)}
+                    actions={{
+                      move: dropMeeting,
+                      renamed: refreshSelected,
+                      notify: setListNotice
+                    }}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </section>
+        <PaneDivider
+          label="Resize the Meeting list"
+          width={widths.list}
+          min={PANES.list.min}
+          max={panes.max.list}
+          left={widths.sidebar + widths.list}
+          onResize={(width) => panes.resize('list', width)}
+          onCommit={panes.save}
+        />
+        <div className="content">
+          {trashOpen && !askOpen ? (
+            <>
+              <header className="toolbar" />
+              <main className="detail">
+                {trashSelected ? (
+                  <TrashDetail
+                    key={trashSelected.id}
+                    meeting={trashSelected}
+                    onRestored={restored}
+                    notify={setListNotice}
+                  />
+                ) : (
+                  <p className="empty trash-hint">
+                    Select a Meeting in the Trash to restore it or delete it now. Meetings in the
+                    Trash are deleted for good 30 days after they were moved there.
+                  </p>
+                )}
+              </main>
+            </>
+          ) : !askOpen && detail ? (
+            // The Meeting fills the toolbar row with its actions.
+            <MeetingView
+              key={detail.id}
+              meeting={detail}
+              folders={folders}
+              onMove={(folderId) => moveMeeting(detail.id, folderId)}
+              highlight={highlight}
+              onChanged={refreshSelected}
+              onAsk={() => setAskOpen(true)}
+              onBack={fromCitation ? () => setAskOpen(true) : undefined}
+              ref={meetingView}
+            />
+          ) : (
+            <>
+              <header className="toolbar" />
+              <main className="detail">
+                {askOpen ? (
+                  <AskPanel
+                    asked={asked}
+                    onAsk={askQuestion}
+                    onRetry={retryQuestion}
+                    folderName={scopeName(scope, folders)}
+                    onOpenCitation={openCitation}
+                  />
+                ) : refusal || (selectedId && missing) ? (
+                  <LinkMessage reason={refusal ?? 'unknown-meeting'} onShowTrash={showTrash} />
+                ) : (
+                  <p className="empty">Select a Meeting to see its transcript.</p>
+                )}
+              </main>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+      {barOpen && (
+        <CommandBar
+          meetings={allMeetings}
+          folders={folders}
+          commands={barCommands()}
+          search={(text) => api.searchMeetings(text)}
+          onOpenMeeting={(meetingId, match) => open(meetingId, match)}
+          onShowFolder={(folderId) => showMeetings({ folderId })}
+          onAsk={(question) => {
+            openAsk()
+            askQuestion(question)
+          }}
+          onClose={() => setBarOpen(false)}
+        />
+      )}
+    </>
   )
 }
 

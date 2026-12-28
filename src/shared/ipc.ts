@@ -180,8 +180,21 @@ export interface Confirmation {
   confirm: string
 }
 
-/** What the app menu asks the history window to do (Settings… opens its window directly). */
-export type HistoryCommand = 'import-audio' | 'new-folder' | 'copy-as-context'
+/**
+ * What the app menu asks the history window to do (Settings… opens its window directly): File ›
+ * Import Audio…, New Folder, Copy Meeting as Context (the Meeting shown) and Copy Meetings as
+ * Context… (pick several); Edit › Search Meetings; View › Command Bar and the detail's tabs.
+ */
+export type HistoryCommand =
+  | 'import-audio'
+  | 'new-folder'
+  | 'copy-as-context'
+  | 'copy-meeting-as-context'
+  | 'find'
+  | 'command-bar'
+  | 'show-summary'
+  | 'show-notes'
+  | 'show-transcript'
 
 export interface ImportResult {
   imported: Meeting[]
@@ -347,8 +360,8 @@ export interface MeetingCopilotApi {
   /** Asks the User to confirm as a native sheet; resolves with whether they went ahead. */
   confirm(confirmation: Confirmation): Promise<boolean>
   /**
-   * The app menu's commands for the history window (Import Audio…, New Folder, Copy as
-   * Context…). Returns a function that unsubscribes.
+   * The app menu's commands for the history window (Import Audio…, New Folder, the command bar,
+   * Search Meetings, the detail's tabs…). Returns a function that unsubscribes.
    */
   onHistoryCommand(listener: (command: HistoryCommand) => void): () => void
   /**

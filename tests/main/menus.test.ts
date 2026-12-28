@@ -52,7 +52,8 @@ describe('context menus', () => {
 describe('the app menu', () => {
   const actions = (): AppMenuActions => ({
     openSettings: vi.fn(),
-    historyCommand: vi.fn()
+    historyCommand: vi.fn(),
+    frontHistoryCommand: vi.fn()
   })
   const find = (items: Item[], label: string): Item | undefined =>
     items.find((item) => item.label === label)
@@ -69,7 +70,7 @@ describe('the app menu', () => {
     expect(submenu(app).some((item) => item.role === 'quit')).toBe(true)
   })
 
-  it('sends Import Audio…, New Folder and Copy as Context… to the history window', () => {
+  it('sends Import Audio…, New Folder and Copy Meetings as Context… to the history window', () => {
     const run = actions()
     const file = find(appMenuTemplate('Meeting Copilot', run, { dev: false }), 'File')
 
@@ -78,11 +79,69 @@ describe('the app menu', () => {
     expect(find(items, 'New Folder')?.accelerator).toBe('Shift+CommandOrControl+N')
     click(find(items, 'Import Audio…'))
     click(find(items, 'New Folder'))
-    click(find(items, 'Copy as Context…'))
+    click(find(items, 'Copy Meetings as Context…'))
     expect(vi.mocked(run.historyCommand).mock.calls).toEqual([
       ['import-audio'],
       ['new-folder'],
       ['copy-as-context']
+    ])
+  })
+
+  it('copies the Meeting shown as context on ⇧⌘C, only in the history window in front', () => {
+    const run = actions()
+    const file = find(appMenuTemplate('Meeting Copilot', run, { dev: false }), 'File')
+
+    const copy = find(submenu(file), 'Copy Meeting as Context')
+    expect(copy?.accelerator).toBe('Shift+CommandOrControl+C')
+    click(copy)
+    expect(vi.mocked(run.frontHistoryCommand).mock.calls).toEqual([['copy-meeting-as-context']])
+    expect(run.historyCommand).not.toHaveBeenCalled()
+  })
+
+  it('has Search Meetings on ⌘F at the end of the standard Edit menu', () => {
+    const run = actions()
+    const edit = find(appMenuTemplate('Meeting Copilot', run, { dev: false }), 'Edit')
+
+    const items = submenu(edit)
+    expect(items.map((item) => item.role).filter(Boolean)).toEqual([
+      'undo',
+      'redo',
+      'cut',
+      'copy',
+      'paste',
+      'pasteAndMatchStyle',
+      'delete',
+      'selectAll'
+    ])
+    const search = items.at(-1)
+    expect(search?.label).toBe('Search Meetings')
+    expect(search?.accelerator).toBe('CommandOrControl+F')
+    click(search)
+    expect(vi.mocked(run.frontHistoryCommand).mock.calls).toEqual([['find']])
+  })
+
+  it('opens the command bar on ⌘K and lists the detail tabs on ⌘1, ⌘2 and ⌘3 in View', () => {
+    const run = actions()
+    const view = find(appMenuTemplate('Meeting Copilot', run, { dev: false }), 'View')
+
+    const items = submenu(view)
+    const bar = find(items, 'Command Bar…')
+    expect(bar?.accelerator).toBe('CommandOrControl+K')
+    click(bar)
+    // From any window: it brings the history window up with the bar open.
+    expect(vi.mocked(run.historyCommand).mock.calls).toEqual([['command-bar']])
+
+    const tabs = ['Summary', 'Notes', 'Transcript'].map((label) => find(items, label))
+    expect(tabs.map((tab) => tab?.accelerator)).toEqual([
+      'CommandOrControl+1',
+      'CommandOrControl+2',
+      'CommandOrControl+3'
+    ])
+    tabs.forEach(click)
+    expect(vi.mocked(run.frontHistoryCommand).mock.calls).toEqual([
+      ['show-summary'],
+      ['show-notes'],
+      ['show-transcript']
     ])
   })
 
@@ -93,7 +152,7 @@ describe('the app menu', () => {
         ...submenu(item).flatMap((sub) => (sub.role ? [sub.role] : []))
       ])
 
-    expect(roles(false)).toEqual(expect.arrayContaining(['editMenu', 'windowMenu']))
+    expect(roles(false)).toEqual(expect.arrayContaining(['copy', 'paste', 'windowMenu']))
     expect(roles(false)).not.toContain('toggleDevTools')
     expect(roles(true)).toEqual(expect.arrayContaining(['reload', 'toggleDevTools']))
   })

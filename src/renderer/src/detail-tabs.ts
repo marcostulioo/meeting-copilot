@@ -9,13 +9,23 @@ export const tabLabel: Record<DetailTab, string> = {
   transcript: 'Transcript'
 }
 
-/** The tab a key press picks: Cmd+1…3 with no other modifier; null for any other key. */
-export function tabOfShortcut(
-  event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
-): DetailTab | null {
-  if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null
-  return DETAIL_TABS[Number(event.key) - 1] ?? null
+/**
+ * The app menu's View › Summary, Notes and Transcript (Cmd+1…3): the window gets them as
+ * `show-<tab>` history commands, since the menu takes the keys before the page sees them.
+ */
+export const tabCommand = {
+  summary: 'show-summary',
+  notes: 'show-notes',
+  transcript: 'show-transcript'
+} as const satisfies Record<DetailTab, string>
+
+/** The tab a history command shows; null for any other command. */
+export function tabOfCommand(command: string): DetailTab | null {
+  return DETAIL_TABS.find((tab) => tabCommand[tab] === command) ?? null
 }
+
+/** Each tab's shortcut, as the app menu shows it: ⌘1, ⌘2, ⌘3. */
+export const tabShortcut = (tab: DetailTab): string => `⌘${DETAIL_TABS.indexOf(tab) + 1}`
 
 /**
  * The tab a key moves to from `current` in the tab list (WAI-ARIA tabs): arrows step and wrap,

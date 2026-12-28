@@ -240,7 +240,7 @@ function RenameForm({
 }
 
 /** Where a hit matched, as the result says it. */
-function hitPlace(match: SearchMatch): string {
+export function hitPlace(match: SearchMatch): string {
   switch (match.source) {
     case 'title':
       return 'in the title'

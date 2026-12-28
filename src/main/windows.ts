@@ -129,6 +129,16 @@ export function sendHistoryCommand(command: HistoryCommand): void {
   sendToPage(openHistoryWindow(), IpcChannel.historyCommand, command)
 }
 
+/**
+ * Has the history window run an app menu command about what it shows (its search field, the
+ * Meeting open in it), only when it is the window in front: in Settings, Cmd+F or Cmd+1 do
+ * nothing rather than bring the history window up.
+ */
+export function sendFrontHistoryCommand(command: HistoryCommand): void {
+  const history = openWindows.get('history')
+  if (history?.isFocused()) sendToPage(history, IpcChannel.historyCommand, command)
+}
+
 /** The floating window's layout now, and what turning back from the pill needs. */
 let floatingLayout: FloatingLayout = 'full'
 /** Where the pill is (its collapsed frame), set while in the pill. */
