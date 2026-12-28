@@ -32,6 +32,8 @@ export {
   renderMeetingMarkdown
 } from './markdown-export'
 export { markedMoments } from './marked-moments'
+export { groupTurns } from './turns'
+export type { Turn } from './turns'
 export type { MarkedMoment } from './marked-moments'
 // Read-only access for processes outside the app (the MCP server).
 export { openMeetingReader } from './meeting-reader'

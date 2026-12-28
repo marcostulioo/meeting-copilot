@@ -20,6 +20,7 @@ import type {
   SummaryTemplateId
 } from '../../engine/types'
 import { meetingLink } from '../../engine/deep-link'
+import { groupTurns } from '../../engine/turns'
 import type { ContextMenuItem } from '../../shared/ipc'
 import { reducedMotion } from './browser-support'
 import {
@@ -53,7 +54,6 @@ import {
   type SpeakerColours
 } from './speaker-colours'
 import { SummaryTemplatePicker, templateName, useTemplateChoices } from './SummaryTemplatePicker'
-import { groupTurns } from './transcript-turns'
 import { UserNotesField } from './UserNotesField'
 
 export type { JumpTarget } from './evidence-jump'

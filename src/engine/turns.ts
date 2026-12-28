@@ -1,6 +1,9 @@
-import type { Channel, Segment } from '../../engine/types'
+// Turns (GLOSSARY): consecutive Segments of one Speaker shown as one paragraph with one time,
+// cut about every minute. The one grouping rule for the Final Transcript, shared by the Markdown
+// export and the history window's Transcript tab.
+import type { Channel, Segment } from './types'
 
-/** A Turn is cut into paragraphs of about this long, each with its own time (as the export does). */
+/** A Turn is cut into paragraphs of about this long, each with its own time. */
 export const MAX_TURN_MS = 60_000
 
 /** Consecutive Segments of one Speaker, shown as one paragraph with one time in the margin. */

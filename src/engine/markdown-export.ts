@@ -4,6 +4,7 @@
 // Final Transcript. Timestamps are meetingcopilot:// links that open the app at that moment
 // (except in the text copied for a chat or an email). Pure functions of the Meetings, no I/O.
 import { meetingLink } from './deep-link'
+import { groupTurns } from './turns'
 import type {
   ActionItem,
   ContextExport,
@@ -23,9 +24,6 @@ export const UNTITLED_MEETING = 'Untitled Meeting'
  * stays under APFS's 255-byte limit (an accented letter takes 2 bytes, a CJK character 3).
  */
 const MAX_FILE_TITLE_BYTES = 200
-
-/** A turn of the transcript is cut into paragraphs of about this long, each with its timestamp. */
-const MAX_TURN_MS = 60_000
 
 /** The longest start of `text` that fits in `maxBytes` of UTF-8, never splitting a character. */
 function truncateUtf8(text: string, maxBytes: number): string {
@@ -198,8 +196,8 @@ function summaryLines(
   ]
 }
 
-/** A paragraph of the compact transcript: one Speaker, from `startMs`. */
-interface Turn {
+/** A paragraph of the compact transcript: a Turn written as one line of text. */
+interface TurnText {
   startMs: number
   speaker: string | null
   text: string
@@ -218,26 +216,25 @@ function citedSegments(summary: Summary | null): Set<number> {
  * evidence timestamp in the Summary appears in the transcript (plain, not a link: the Summary's
  * link already opens that moment, and the paragraph stays readable).
  */
-function turnsOf(transcript: Segment[], cited: Set<number>): Turn[] {
-  const turns: Turn[] = []
-  for (const segment of transcript) {
-    const text = oneLine(segment.text)
-    const last = turns.at(-1)
-    if (last && last.speaker === segment.speaker && segment.startMs - last.startMs < MAX_TURN_MS) {
-      const marker = cited.has(segment.id) ? `[${formatTimestamp(segment.startMs)}] ` : ''
-      last.text += ` ${marker}${text}`
-    } else {
-      turns.push({ startMs: segment.startMs, speaker: segment.speaker, text })
-    }
-  }
-  return turns
+function turnsOf(transcript: Segment[], cited: Set<number>): TurnText[] {
+  return groupTurns(transcript).map(({ startMs, speaker, segments }) => ({
+    startMs,
+    speaker,
+    text: segments
+      .map((segment, index) => {
+        const marker =
+          index > 0 && cited.has(segment.id) ? `[${formatTimestamp(segment.startMs)}] ` : ''
+        return `${marker}${oneLine(segment.text)}`
+      })
+      .join(' ')
+  }))
 }
 
 /** "[0:04] Speaker 1: text", or "[0:04] text" when the Speaker is not known. */
-const turnLine = (turn: Turn, stamp: Stamp): string =>
+const turnLine = (turn: TurnText, stamp: Stamp): string =>
   `${stamp(turn.startMs)} ${turn.speaker ? `${turn.speaker}: ` : ''}${turn.text}`
 
-const transcriptLines = (turns: Turn[], stamp: Stamp): string[] =>
+const transcriptLines = (turns: TurnText[], stamp: Stamp): string[] =>
   turns.flatMap((t) => [turnLine(t, stamp), ''])
 
 /**
@@ -261,7 +258,7 @@ interface Kept {
 /** A Meeting with the parts of its Markdown worked out once. */
 interface MeetingParts {
   meeting: MeetingDetail
-  turns: Turn[]
+  turns: TurnText[]
   notes: string
 }
 
@@ -284,7 +281,7 @@ const isTrimmed = ({ meeting, turns, notes }: MeetingParts, kept: Kept): boolean
   (!kept.summary && meeting.summary !== null)
 
 /** The Final Transcript's first `kept` turns, saying where it was cut or that it was left out. */
-function transcriptSection(turns: Turn[], kept: number, stamp: Stamp): string[] {
+function transcriptSection(turns: TurnText[], kept: number, stamp: Stamp): string[] {
   if (turns.length === 0) return []
   if (kept === 0) return ['## Final Transcript', '', LEFT_OUT, '']
   const lines = ['## Final Transcript', '', ...transcriptLines(turns.slice(0, kept), stamp)]
