@@ -110,6 +110,10 @@ _Avoid_: task, to-do
 A question raised in the Meeting that was left unanswered.
 _Avoid_: pending item, issue
 
+**Summary template**:
+How a Meeting is summarized: Default, 1:1, Stand-up, Client call, Interview, or Custom (the User's own instructions, written in Settings). It changes what the Summary looks for and how its items read, never its Decisions, Action Items and Open Questions, their evidence or where the text is sent. New Meetings get the default template from Settings; a Meeting keeps the template of its last Summary until the User picks another.
+_Avoid_: preset, style, mode, prompt
+
 ### Organizing and reusing Meetings
 
 **Folder**:
