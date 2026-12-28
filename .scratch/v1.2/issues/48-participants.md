@@ -4,11 +4,33 @@
 
 **Blocked by:** 38, 40
 
-**Status:** ready-for-agent
+**Status:** done
 
 Every ticket: follow the plan (`.scratch/v1.2/plan.md`) and the GLOSSARY vocabulary, keep the coverage thresholds and the Resource budget (AGENTS.md).
 
-- [ ] Participants stored per Meeting; suggestions computed from the transcript text only, with evidence Segments, never from voice
-- [ ] If suggestions use the LLM, they go through the Summary's adapter (privacy routing, fail closed) and only the needed text leaves the Mac; a local rule-based pass runs first
-- [ ] Accepting sets the Speaker name as a rename does today; rejecting hides the suggestion
-- [ ] Engine and renderer tests; coverage thresholds kept
+- [x] Participants stored per Meeting; suggestions computed from the transcript text only, with evidence Segments, never from voice
+- [x] If suggestions use the LLM, they go through the Summary's adapter (privacy routing, fail closed) and only the needed text leaves the Mac; a local rule-based pass runs first
+- [x] Accepting sets the Speaker name as a rename does today; rejecting hides the suggestion
+- [x] Engine and renderer tests; coverage thresholds kept
+
+## Answer
+
+**Done on `feat/48-participants`** (rebased on main after tickets 41 and 45; migration **15**).
+
+- **No LLM.** Suggestions come from a local, rule-based pass over the Final Transcript's text only (`src/engine/name-suggestions.ts`, pure): nothing leaves the Mac, nothing about voices is read or stored (ADR 0004), and it is cheap enough to run each time a Meeting is read. An LLM pass through the Summary adapter was left out on purpose: the rules cover the cases the ticket names, and an optional LLM pass would add a send of transcript text and a privacy-hint change for a modest gain (see risks).
+- **Rules (Portuguese and English):** an introduction names the Speaker who says it ("aqui é o Bruno", "meu nome é", "me chamo", "eu sou a", "I'm", "my name is", "this is", "Carla here"); thanks or agreement opening a turn names the Speaker of the turn before ("Obrigado, Ana", "Valeu Ana", "Thanks, Ana", "Boa, Ana" — agreement only with its comma); a question ending a turn with a name names who answers ("E você, Ana?"), and one opened by a name ("Ana, você consegue?") only for a participant. A name must be capitalized and not a common word (stop list), unless it matches a participant (case and accents ignored; a first name that matches exactly one participant gives that participant), whose spelling wins. Scores: introduction 3, addressed 1, +1 for a participant; greedy pick, one name per Speaker and one Speaker per name, ties to the earliest clue; evidence = the clue Segments in order, at most 6 (`MAX_SUGGESTION_EVIDENCE`). Only for a _ready_ Meeting, only Speakers still unnamed (name = label), never "Me", never a name another Speaker has or the User's name.
+- **Engine API:** `setParticipants(id, names): string[]` (trimmed, blanks and case/accent repeats dropped, one line, ≤ 60 characters each, ≤ 50; any stage), `acceptNameSuggestion(id, label, name)` (the same `renameSpeaker` function, then the name added to the participants if missing), `dismissNameSuggestion(id, label, name)` (refuses an unknown Meeting or label). `MeetingDetail.participants: string[]` and `MeetingDetail.nameSuggestions: NameSuggestion[]` (`{ label, name, reason: 'introduced' | 'addressed', evidenceSegmentIds }`), so the MCP reader's `getMeeting` has them too. Store: migration 15 adds `participants (meeting_id, position, name)` and `dismissed_name_suggestions (meeting_id, label, name_key)`, both `ON DELETE CASCADE` (Delete Now and the purge take them); re-transcription deletes the dismissals (labels then name other voices). The Markdown export (and so Copy as context and `get_meeting`) writes `participants: [...]` in the front matter when there are any.
+- **IPC/preload:** `meetings:set-participants`, `meetings:accept-name-suggestion`, `meetings:dismiss-name-suggestion` → `setParticipants`, `acceptNameSuggestion`, `dismissNameSuggestion` on `window.meetingCopilot`; fake API with `participantsSaves`, `dismissedSuggestions`, `participantsWillThrow`, `nameSuggestionsWillThrow`.
+- **UI:** `Participants.tsx`, under the Speaker chips in the detail header: **ParticipantChips** ("With", a chip per participant with ×, "+ Add participants" opening a field that takes several names separated by commas; Return adds and keeps the field open, Escape or blur leaves; a refusal keeps the text and says why) and **NameSuggestions** (one tinted line per suggestion: the Speaker's colour dot, "Speaker 2 may be Ana · introduced themselves / was called by name", the evidence time with the same popover and `jumpTo` as Summary evidence, **Use “Ana”**, **Dismiss**). Accepting marks the Summary stale like a rename. The evidence button/popover moved from `MeetingView.tsx` to `Evidence.tsx` (unchanged), shared by both. Styles in the new `participants.css` (tokens only, in the literal-colour test).
+- **Tests:** `tests/engine/name-suggestion-rules.test.ts` (44: each introduction and vocative form, false positives, turns, null Speakers, taken names, one-per-Speaker/name, weights and ties, evidence cap, dismissals, participants' spelling/first names/full names/weight), `tests/engine/participants.test.ts` (16, through the engine on an imported Meeting with fake diarization: suggestions with evidence IDs, accept = rename + participant, refusals, blank name, taken names and Your name, dismiss survives a restart, participants' spelling, participants tidy/persisted/refused, export front matter, upgrade from a version-14 database), one MCP test (`get_meeting` lists participants), `tests/renderer/participants.test.tsx` (12). The summary-templates upgrade test now also drops migration 15's tables. `npm run test:coverage`: 137 files, 1771 tests, all thresholds kept (engine 97.61 % statements / 93.07 % branches, renderer 99.28 / 96.73, MCP 100 / 97.11).
+- **Screenshots** (not committed; built renderer, fake preload, `capturePage`, sidebar on its opaque fallback): `/private/tmp/claude-502/s/933727454076/scratchpad/t48/participants-{light,dark}.png` (participants chips and three suggestions), `suggestion-evidence-{light,dark}.png` (a suggestion's evidence popover), `accepted-{light,dark}.png` (after Use “Bruno Lima”: chip, owners, stale notice), `adding-participant-{light,dark}.png`.
+- **Resource budget:** no process, timer or IPC beyond the three calls; suggestions are one regex pass over the Segments on each `getMeeting` (microseconds for an hour-long Meeting), nothing cached in memory.
+
+**Left for later / risks:**
+
+- Rules have false positives and misses: a capitalized non-name after "I'm"/"sou o" not in the stop list, a thank-you aimed at someone other than the previous Speaker, Whisper writing a name in lowercase (only participants match then). Every suggestion shows its evidence and needs a click, so a wrong one costs a Dismiss. Measuring precision needs an eval on the synthetic meetings (they don't contain introductions yet).
+- An optional LLM pass (through the Summary adapter, sending only the turns around name mentions) could catch "Ana, can you…" for non-participants and indirect mentions; it would need a Setting, a privacy-hint update and an eval.
+- Participants are not sent to the Summary prompt (they could help owner names) to keep "only the needed text"; adding them would change the privacy hint.
+- Dismissals are keyed by Speaker label; renaming a Speaker back to its label brings back suggestions not dismissed.
+- Ticket 50 (Meet connector) can call `setParticipants` with the Meet tiles and `acceptNameSuggestion` (or `renameSpeaker`) with matched names.
+

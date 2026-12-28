@@ -36,7 +36,15 @@ _Avoid_: crashed meeting, orphan, lost recording
 
 **Speaker**:
 Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting. "Me" is never renamed, but shows as the User's name when the "Your name" Setting has one; the label stays "Me". Each Speaker has a colour per Meeting: "Me" graphite, the others by order of first appearance.
-_Avoid_: participant, attendee, voice
+_Avoid_: participant (a Participant is a person the User lists, not a voice), attendee, voice
+
+**Participant**:
+A person the User lists as having taken part in a Meeting, by name. Only typed (or accepted from a Name suggestion), never recognized from a voice; a Participant is not tied to a Speaker.
+_Avoid_: attendee, guest, member, contact
+
+**Name suggestion**:
+A name the app proposes for a Speaker the User has not named, from what was said in the Final Transcript (an introduction, thanks or a question addressed by name) and never from voices, with the Segments that support it. Accepting it names the Speaker as a rename does and lists the name as a Participant; dismissing it hides it for good.
+_Avoid_: auto-naming, speaker recognition, identification
 
 **Others**:
 The fallback Speaker for system-audio speech whose voice could not be told apart. The User can rename it in a Meeting, like any Speaker but "Me".
