@@ -40,7 +40,7 @@ The Meetings in these images are the project's **synthetic eval meetings** (scri
 
 <p align="center"><img src="docs/images/provisional-transcript.gif" width="380" alt="The floating Provisional Transcript window filling in as the call goes, then User Notes being typed"></p>
 
-**A Meeting once it is ready.** It has a generated title, a Summary with owners, due dates and timestamps, Speakers renamed from "Speaker 1, 2, 3", your User Notes, and **Export…** / **Copy as context** buttons that produce Markdown made to paste into an assistant like Claude (and still fine in Obsidian). Meetings can be grouped into **Folders**: the sidebar filters the history (and search) by Folder, a Meeting moves through its **Folder** menu or by dragging it onto a Folder, and the export names its Folder.
+**A Meeting once it is ready.** It has a generated title, Speaker chips renamed from "Speaker 1, 2, 3", and three tabs (⌘1/⌘2/⌘3): the **Summary** (Decisions, Action Items with owners and due dates, Open Questions; hover a claim's time to read its evidence, click it to jump to that moment in the transcript), your **Notes** and the **Transcript** in Turns. The toolbar has **Export…** and **Copy as context**, which produce Markdown made to paste into an assistant like Claude (and still fine in Obsidian). Meetings can be grouped into **Folders**: the sidebar filters the history (and search) by Folder, a Meeting moves through its Folder chip or by dragging it onto a Folder, and the export names its Folder.
 
 ![History window: the "Engenharia" Folder selected in the sidebar, and one of its Meetings open with its Summary, Folder menu and renamed Speakers](docs/images/history-summary.png)
 
