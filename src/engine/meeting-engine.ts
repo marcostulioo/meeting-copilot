@@ -38,6 +38,7 @@ import {
 } from './questions'
 import { ProvisionalTranscription, type ProvisionalUpdate } from './provisional-transcript'
 import type { SpeakerTurn } from './diarization-protocol'
+import { summaryPreview } from './meeting-preview'
 import { labelSegments } from './speaker-labels'
 import { nameableSpeakers, readMeetingDetail, USER_SPEAKER } from './meeting-detail'
 import { DATABASE_FILE, Store } from './store'
@@ -66,6 +67,7 @@ import type {
   FolderScope,
   Meeting,
   MeetingDetail,
+  MeetingListItem,
   MeetingMarkdown,
   MeetingSource,
   MeetingStage,
@@ -263,6 +265,11 @@ export interface MeetingEngine {
    * a scope.
    */
   listMeetings(scope?: FolderScope): Meeting[]
+  /**
+   * The same Meetings as `listMeetings`, each with a one-line preview of its Summary and its
+   * Speakers, for the history's Meeting list.
+   */
+  listMeetingItems(scope?: FolderScope): MeetingListItem[]
   getMeeting(id: string): MeetingDetail | undefined
   /**
    * Full-text search over Meeting titles, User Notes and Final Transcript Segments, best
@@ -1586,6 +1593,13 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     },
 
     listMeetings: (scope) => store.listMeetings(scope),
+
+    listMeetingItems: (scope) =>
+      store.listMeetings(scope).map((meeting) => ({
+        ...meeting,
+        preview: summaryPreview(store.getSummary(meeting.id)),
+        speakers: store.getSpeakers(meeting.id)
+      })),
 
     listFolders() {
       assertOpen()

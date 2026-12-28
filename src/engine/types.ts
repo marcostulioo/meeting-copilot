@@ -273,6 +273,20 @@ export interface MeetingDetail extends Meeting {
   userNotes: string
 }
 
+/**
+ * A Meeting as the history's Meeting list shows it: enough to recall it at a glance without
+ * opening it.
+ */
+export interface MeetingListItem extends Meeting {
+  /**
+   * One line of its Summary: the first Decision, else the Summary's first item (Action Item,
+   * then Open Question), up to its first line break; null without one.
+   */
+  preview: string | null
+  /** Its Speakers in order of first appearance, "Me" and "Others" included, as the User named them. */
+  speakers: Speaker[]
+}
+
 /** A piece of a search excerpt; `matched` pieces are the words that matched the query. */
 export interface ExcerptPart {
   text: string
