@@ -387,7 +387,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     {
       title: 'List Action Items',
       description:
-        'Lists the Action Items of the User\'s Meeting Summaries, newest Meeting first, each with its owner, due date (as said in the Meeting, e.g. "friday" or "2026-12-31") and Meeting. Filters keep the items whose owner or due date contains the given text (accents and case ignored), whose Meeting was created between the dates, and whose Meeting is in the given Folder (or, with noFolder, in none).',
+        'Lists the Action Items of the User\'s Meeting Summaries, newest Meeting first, each with its owner, due date (as said in the Meeting, e.g. "friday" or "2026-12-31"), whether the User checked it off in Meeting Copilot (done) and Meeting. Filters keep the items whose owner or due date contains the given text (accents and case ignored), the open or the done ones (status), whose Meeting was created between the dates, and whose Meeting is in the given Folder (or, with noFolder, in none). The done state is only read here: the User checks items off in the app.',
       inputSchema: z.object({
         owner: z
           .string()
@@ -399,6 +399,12 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           .max(100)
           .optional()
           .describe('Text the due date contains, e.g. "friday" or "2026-12"'),
+        status: z
+          .enum(['open', 'done'])
+          .optional()
+          .describe(
+            '"open" keeps the items not checked off yet, "done" the checked ones (default both)'
+          ),
         since: localDate.optional(),
         until: localDate.optional(),
         ...folderArguments,
@@ -412,7 +418,16 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
       }),
       annotations: readOnly
     },
-    async ({ owner, due, since, until, folder, noFolder, limit = DEFAULT_ACTION_ITEMS }) => {
+    async ({
+      owner,
+      due,
+      status,
+      since,
+      until,
+      folder,
+      noFolder,
+      limit = DEFAULT_ACTION_ITEMS
+    }) => {
       const scope = scopeOf(reader, { since, until, folder, noFolder })
       const items = reader
         .listActionItems(scope.folder)
@@ -420,12 +435,14 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           (entry) =>
             inScope(scope, entry.meetingCreatedAt) &&
             contains(entry.actionItem.owner, owner) &&
-            contains(entry.actionItem.dueDate, due)
+            contains(entry.actionItem.dueDate, due) &&
+            (status === undefined || entry.actionItem.done === (status === 'done'))
         )
         .map((entry) => ({
           text: entry.actionItem.text,
           owner: entry.actionItem.owner,
           due: entry.actionItem.dueDate,
+          done: entry.actionItem.done,
           meeting: {
             id: entry.meetingId,
             title: entry.meetingTitle,

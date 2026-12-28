@@ -6,6 +6,7 @@
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { actionItemKey } from '../../src/engine/action-items'
 import { DATABASE_FILE, Store } from '../../src/engine/store'
 import type { MeetingStage } from '../../src/engine/types'
 
@@ -24,6 +25,8 @@ export interface FixtureItem {
 export interface FixtureActionItem extends FixtureItem {
   owner?: string | null
   dueDate?: string | null
+  /** Whether the User checked it off; open when omitted. */
+  done?: boolean
 }
 
 export interface FixtureMeeting {
@@ -120,6 +123,12 @@ export async function writeMeetings(
           meeting.title ?? '',
           'portuguese'
         )
+      }
+      for (const actionItem of meeting.summary?.actionItems ?? []) {
+        if (actionItem.done) {
+          const key = actionItemKey(actionItem.text)
+          store.setActionItemDone(meeting.id, key, true, meeting.createdAt.toISOString())
+        }
       }
       if (meeting.title !== null) store.setTitle(meeting.id, meeting.title)
       if (meeting.userNotes) store.setUserNotes(meeting.id, meeting.userNotes)

@@ -111,7 +111,7 @@ const retro: FixtureMeeting = {
   summary: {
     actionItems: [
       { text: 'Automatizar o deploy', owner: 'ana paula', dueDate: '2026-12-31', evidence: [0] },
-      { text: 'Escrever o postmortem', owner: null, dueDate: null, evidence: [0] }
+      { text: 'Escrever o postmortem', owner: null, dueDate: null, evidence: [0], done: true }
     ]
   }
 }
@@ -464,6 +464,7 @@ describe('the MCP server', () => {
           text: 'Automatizar o deploy',
           owner: 'ana paula',
           due: '2026-12-31',
+          done: false,
           meeting: {
             id: 'retro',
             title: 'Retrospectiva',
@@ -475,6 +476,7 @@ describe('the MCP server', () => {
           text: 'Escrever o postmortem',
           owner: null,
           due: null,
+          done: true,
           meeting: {
             id: 'retro',
             title: 'Retrospectiva',
@@ -486,6 +488,7 @@ describe('the MCP server', () => {
           text: 'Preparar a planilha',
           owner: 'Ana',
           due: 'sexta',
+          done: false,
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
@@ -497,6 +500,7 @@ describe('the MCP server', () => {
           text: 'Revisar contratos',
           owner: 'João',
           due: null,
+          done: false,
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
@@ -519,6 +523,34 @@ describe('the MCP server', () => {
       expect(await texts({ due: 'Sexta' })).toEqual(['Preparar a planilha'])
       expect(await texts({ due: '2026-12' })).toEqual(['Automatizar o deploy'])
       expect(await texts({ owner: 'ana', since: '2026-12-15' })).toEqual(['Automatizar o deploy'])
+    })
+
+    test('keeps the open Action Items, or the done ones, with status', async () => {
+      await connectWith([planning, retro])
+      const texts = async (args: Record<string, unknown>): Promise<string[]> =>
+        (
+          await callJson<{ actionItems: { text: string }[] }>('list_action_items', args)
+        ).actionItems.map((item) => item.text)
+
+      expect(await texts({ status: 'open' })).toEqual([
+        'Automatizar o deploy',
+        'Preparar a planilha',
+        'Revisar contratos'
+      ])
+      expect(await texts({ status: 'done' })).toEqual(['Escrever o postmortem'])
+      expect(await texts({ status: 'open', owner: 'ana', since: '2026-12-15' })).toEqual([
+        'Automatizar o deploy'
+      ])
+      expect((await call('list_action_items', { status: 'finished' })).isError).toBe(true)
+    })
+
+    test('get_meeting writes checked Action Items as [x] and open ones as [ ]', async () => {
+      await connectWith([retro])
+
+      const { text } = await call('get_meeting', { meetingId: 'retro', part: 'summary' })
+
+      expect(text).toContain('- [ ] Automatizar o deploy')
+      expect(text).toContain('- [x] Escrever o postmortem')
     })
 
     test('gives at most `limit` Action Items and says how many there are', async () => {
