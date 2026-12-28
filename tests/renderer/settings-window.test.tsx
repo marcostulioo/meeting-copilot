@@ -11,6 +11,13 @@ beforeEach(() => {
   window.meetingCopilot = api
 })
 
+/** The sidebar rows marked selected: always exactly the open pane. */
+const selectedTabs = (): string[] =>
+  screen
+    .getAllByRole('tab')
+    .filter((tab) => tab.getAttribute('aria-selected') === 'true')
+    .map((tab) => tab.textContent ?? '')
+
 describe('the Settings window', () => {
   test('has a sidebar with one pane per group of Settings, General first', async () => {
     render(<SettingsWindow />)
@@ -32,7 +39,7 @@ describe('the Settings window', () => {
 
     await user.click(await screen.findByRole('tab', { name: 'Summary' }))
 
-    expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
+    expect(selectedTabs()).toEqual(['Summary'])
     expect(screen.getByRole('tabpanel', { name: 'Summary' })).toBeInTheDocument()
     expect(screen.queryByRole('tabpanel', { name: 'General' })).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'OpenRouter' })).toBeInTheDocument()
@@ -46,6 +53,7 @@ describe('the Settings window', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('tab', { name: 'Transcription' })).toHaveFocus()
     expect(screen.getByRole('tabpanel', { name: 'Transcription' })).toBeInTheDocument()
+    expect(selectedTabs()).toEqual(['Transcription'])
 
     await user.keyboard('{ArrowUp}')
     expect(screen.getByRole('tabpanel', { name: 'Recording' })).toBeInTheDocument()
@@ -64,9 +72,11 @@ describe('the Settings window', () => {
     render(<SettingsWindow />)
 
     expect(await screen.findByRole('tabpanel', { name: 'Recording' })).toBeInTheDocument()
+    expect(selectedTabs()).toEqual(['Recording'])
 
     act(() => api.navigate({ type: 'settings-pane', pane: 'calls' }))
     expect(await screen.findByRole('tabpanel', { name: 'Calls' })).toBeInTheDocument()
+    expect(selectedTabs()).toEqual(['Calls'])
   })
 
   test('ignores a request to show a Meeting', async () => {
@@ -108,7 +118,12 @@ describe('the Summary pane', () => {
     expect(screen.getByRole('combobox', { name: 'Summary language' })).toHaveDisplayValue(
       "Meeting's main language"
     )
-    expect(screen.getByText(/zero-data-retention/)).toBeInTheDocument()
+    // What the hint says is sent is what the engine sends (README, Privacy).
+    expect(
+      screen.getByText(
+        'Only the transcript text, your User Notes and, for the Custom template, your custom instructions are sent, and only to zero-data-retention endpoints of providers that do not collect data. This cannot be turned off.'
+      )
+    ).toBeInTheDocument()
   })
 
   test('switching to Ollama applies at once and asks for its base URL and model', async () => {
