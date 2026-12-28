@@ -35,7 +35,7 @@ A Meeting that Meeting Copilot quit in the middle of (a crash, a shutdown) while
 _Avoid_: crashed meeting, orphan, lost recording
 
 **Speaker**:
-Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting.
+Who said a Segment: "Me" (the microphone Channel) or one of the other voices, labeled "Speaker 1", "Speaker 2"… until the User renames them for that Meeting. "Me" is never renamed, but shows as the User's name when the "Your name" Setting has one; the label stays "Me". Each Speaker has a colour per Meeting: "Me" graphite, the others by order of first appearance.
 _Avoid_: participant, attendee, voice
 
 **Others**:
