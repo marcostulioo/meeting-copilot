@@ -302,7 +302,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
           speakers: [],
           summary: null,
           userNotes: '',
-          summaryTemplate: null
+          summaryTemplate: null,
+          participants: [],
+          nameSuggestions: []
         })
       }
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
@@ -933,6 +935,65 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     })
   }
 
+  /** Every participants list the window saved, in order. */
+  readonly participantsSaves: { meetingId: string; names: string[] }[] = []
+  private participantsFailure: unknown
+  /** Every name suggestion the User dismissed, in order. */
+  readonly dismissedSuggestions: { meetingId: string; label: string; name: string }[] = []
+  private suggestionFailure: unknown
+
+  /** Makes the next participants saves fail, as the engine refuses them. */
+  participantsWillThrow(error: unknown): void {
+    this.participantsFailure = error
+  }
+
+  /** Makes accepting or dismissing name suggestions fail. */
+  nameSuggestionsWillThrow(error: unknown): void {
+    this.suggestionFailure = error
+  }
+
+  /** Like the engine: trimmed, blanks and repeats (ignoring case) dropped. */
+  async setParticipants(meetingId: string, names: string[]): Promise<string[]> {
+    if (this.participantsFailure !== undefined) throw this.participantsFailure
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+    const kept: string[] = []
+    for (const name of names.map((n) => n.trim())) {
+      if (name && !kept.some((k) => k.toLowerCase() === name.toLowerCase())) kept.push(name)
+    }
+    this.participantsSaves.push({ meetingId, names })
+    this.save({ ...meeting, participants: kept })
+    return kept
+  }
+
+  /** Like the engine: a rename, the name listed as a participant, its suggestion gone. */
+  async acceptNameSuggestion(meetingId: string, label: string, name: string): Promise<void> {
+    if (this.suggestionFailure !== undefined) throw this.suggestionFailure
+    await this.renameSpeaker(meetingId, label, name)
+    const meeting = this.meetings.get(meetingId)!
+    this.save({
+      ...meeting,
+      participants: meeting.participants.includes(name)
+        ? meeting.participants
+        : [...meeting.participants, name],
+      nameSuggestions: meeting.nameSuggestions.filter((s) => s.label !== label)
+    })
+  }
+
+  /** Like the engine: the suggestion is gone. */
+  async dismissNameSuggestion(meetingId: string, label: string, name: string): Promise<void> {
+    if (this.suggestionFailure !== undefined) throw this.suggestionFailure
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+    this.dismissedSuggestions.push({ meetingId, label, name })
+    this.save({
+      ...meeting,
+      nameSuggestions: meeting.nameSuggestions.filter(
+        (s) => !(s.label === label && s.name === name)
+      )
+    })
+  }
+
   /** Like the engine: the notes replace the Meeting's, as typed. */
   async setUserNotes(meetingId: string, notes: string): Promise<void> {
     const held = this.heldNotesSaves
@@ -1089,6 +1150,8 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     summary: null,
     userNotes: '',
     summaryTemplate: null,
+    participants: [],
+    nameSuggestions: [],
     ...overrides
   }
 }

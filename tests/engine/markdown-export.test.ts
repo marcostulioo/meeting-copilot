@@ -35,6 +35,8 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   summary: null,
   userNotes: '',
   summaryTemplate: null,
+  participants: [],
+  nameSuggestions: [],
   ...overrides
 })
 

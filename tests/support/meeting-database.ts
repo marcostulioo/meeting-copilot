@@ -44,6 +44,8 @@ export interface FixtureMeeting {
   userNotes?: string
   /** Names the User gave Speaker labels, e.g. { 'Speaker 1': 'Ana' }. */
   speakerNames?: Record<string, string>
+  /** Who took part, as the User listed them; none when omitted. */
+  participants?: string[]
   /** The name of the Folder the Meeting is in, created on first use; none when omitted. */
   folder?: string
   /** When the User moved it to the Trash; not in the Trash when omitted. */
@@ -135,6 +137,7 @@ export async function writeMeetings(
       for (const [label, name] of Object.entries(meeting.speakerNames ?? {})) {
         store.setSpeakerName(meeting.id, label, name)
       }
+      if (meeting.participants) store.setParticipants(meeting.id, meeting.participants)
       if (meeting.folder) store.setFolder(meeting.id, folderId(meeting.folder))
       if (meeting.trashedAt) store.trashMeeting(meeting.id, meeting.trashedAt.toISOString())
     }

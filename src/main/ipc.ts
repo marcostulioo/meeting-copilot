@@ -138,6 +138,19 @@ export function registerIpc(
     (_event, meetingId: string, label: string, name: string) =>
       engine.renameSpeaker(meetingId, label, name)
   )
+  ipcMain.handle(IpcChannel.setParticipants, (_event, meetingId: string, names: string[]) =>
+    engine.setParticipants(meetingId, names)
+  )
+  ipcMain.handle(
+    IpcChannel.acceptNameSuggestion,
+    (_event, meetingId: string, label: string, name: string) =>
+      engine.acceptNameSuggestion(meetingId, label, name)
+  )
+  ipcMain.handle(
+    IpcChannel.dismissNameSuggestion,
+    (_event, meetingId: string, label: string, name: string) =>
+      engine.dismissNameSuggestion(meetingId, label, name)
+  )
   ipcMain.handle(IpcChannel.setUserNotes, (_event, meetingId: string, notes: string) =>
     engine.setUserNotes(meetingId, notes)
   )

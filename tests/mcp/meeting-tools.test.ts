@@ -377,6 +377,22 @@ describe('the MCP server', () => {
       expect(`${whole}${transcript}`).not.toMatch(/\bMe\b/)
     })
 
+    test('lists the participants the User added, and suggests no names', async () => {
+      const call1on1: FixtureMeeting = {
+        id: 'call',
+        title: 'Conversa',
+        createdAt: at(15),
+        segments: [{ speaker: 'Speaker 1', startMs: 0, text: 'Aqui é o Bruno.' }],
+        participants: ['Ana', 'Bruno']
+      }
+      await connect(await writeMeetings([call1on1]))
+
+      const whole = (await call('get_meeting', { meetingId: 'call' })).text
+
+      expect(whole).toContain('participants: ["Ana", "Bruno"]')
+      expect(whole).not.toContain('suggest')
+    })
+
     test('says when the Meeting is not ready yet', async () => {
       await connectWith([oneOnOne])
 

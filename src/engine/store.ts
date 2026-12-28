@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { actionItemKey } from './action-items'
+import { nameKey, type LabeledText } from './name-suggestions'
 import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retranscription'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
 import { storedSummaryTemplateId } from './summary-templates'
@@ -245,6 +246,24 @@ const migrations: string[] = [
     item_key TEXT NOT NULL,
     done_at TEXT NOT NULL,
     PRIMARY KEY (meeting_id, item_key)
+  );
+  `,
+  // Participants and Speaker name suggestions (ticket 48): who took part in a Meeting, as the
+  // User listed them, and the suggestions the User dismissed (by Speaker label and the name's
+  // nameKey). Suggestions themselves are computed from the transcript's text when read; nothing
+  // about voices is stored (ADR 0004).
+  `
+  CREATE TABLE participants (
+    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, position)
+  );
+  CREATE TABLE dismissed_name_suggestions (
+    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, label, name_key)
   );
   `
 ]
@@ -756,6 +775,8 @@ export class Store {
       const newSegments = this.labeledFinalTranscript(id)
 
       this.db.prepare('DELETE FROM speaker_names WHERE meeting_id = ?').run(id)
+      // Labels now name other voices: what the User dismissed was about the old ones.
+      this.db.prepare('DELETE FROM dismissed_name_suggestions WHERE meeting_id = ?').run(id)
       for (const [label, name] of carrySpeakerNames(names, oldSegments, newSegments)) {
         this.setSpeakerName(id, label, name)
       }
@@ -927,6 +948,54 @@ export class Store {
         .prepare('INSERT OR REPLACE INTO speaker_names (meeting_id, label, name) VALUES (?, ?, ?)')
         .run(id, label, name)
     }
+  }
+
+  /** The Final Transcript's text with each Segment's Speaker label (not the name the User gave it). */
+  getLabeledText(id: string): LabeledText[] {
+    return this.db
+      .prepare(
+        `SELECT id, speaker AS label, text FROM segments
+         WHERE meeting_id = ? AND kind = 'final' ORDER BY start_ms, id`
+      )
+      .all(id) as unknown as LabeledText[]
+  }
+
+  /** Who took part in the Meeting, in the User's order; empty when none were listed. */
+  getParticipants(id: string): string[] {
+    return (
+      this.db
+        .prepare('SELECT name FROM participants WHERE meeting_id = ? ORDER BY position')
+        .all(id) as { name: string }[]
+    ).map((row) => row.name)
+  }
+
+  /** Replaces the Meeting's participants with these names, in this order. */
+  setParticipants(id: string, names: readonly string[]): void {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM participants WHERE meeting_id = ?').run(id)
+      const insert = this.db.prepare(
+        'INSERT INTO participants (meeting_id, position, name) VALUES (?, ?, ?)'
+      )
+      names.forEach((name, position) => insert.run(id, position, name))
+    })
+  }
+
+  /** The name suggestions the User dismissed in the Meeting, names as their nameKey. */
+  getDismissedNameSuggestions(id: string): { label: string; name: string }[] {
+    return this.db
+      .prepare(
+        'SELECT label, name_key AS name FROM dismissed_name_suggestions WHERE meeting_id = ?'
+      )
+      .all(id) as unknown as { label: string; name: string }[]
+  }
+
+  /** Remembers that the User does not want `name` suggested for this Speaker label again. */
+  dismissNameSuggestion(id: string, label: string, name: string): void {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO dismissed_name_suggestions (meeting_id, label, name_key) VALUES (?, ?, ?)'
+      )
+      .run(id, label, nameKey(name))
   }
 
   /** The Meeting's User Notes; empty when the User wrote none. */

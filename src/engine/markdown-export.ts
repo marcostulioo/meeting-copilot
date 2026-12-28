@@ -114,7 +114,7 @@ const yamlString = (text: string): string => JSON.stringify(text)
 /**
  * The Meeting's details as YAML lines, always in this order and only the ones that are known:
  * title, date (local, "2026-12-20T15:30"), duration (quoted, or YAML 1.1 would read "1:02:03"
- * as a number), Speakers, Folder, source, main language and ID.
+ * as a number), Speakers, participants, Folder, source, main language and ID.
  */
 function metadataLines(meeting: MeetingDetail): string[] {
   const { date, time } = localDateTime(meeting.createdAt)
@@ -126,6 +126,9 @@ function metadataLines(meeting: MeetingDetail): string[] {
       ? []
       : [`duration: ${yamlString(formatTimestamp(meeting.durationMs))}`]),
     ...(speakers.length > 0 ? [`speakers: [${speakers.map(yamlString).join(', ')}]`] : []),
+    ...(meeting.participants.length > 0
+      ? [`participants: [${meeting.participants.map(yamlString).join(', ')}]`]
+      : []),
     ...(meeting.folder ? [`folder: ${yamlString(oneLine(meeting.folder.name))}`] : []),
     `source: ${meeting.source}`,
     ...(meeting.mainLanguage ? [`language: ${meeting.mainLanguage}`] : []),

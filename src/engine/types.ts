@@ -337,6 +337,39 @@ export interface MeetingDetail extends Meeting {
    * its last Summary; null when it has neither (the default template in Settings applies).
    */
   summaryTemplate: SummaryTemplateId | null
+  /**
+   * Who took part, as the User listed them (in their order, no two alike ignoring case and
+   * accents); empty until the User adds someone or accepts a name suggestion.
+   */
+  participants: string[]
+  /**
+   * Names suggested for the Speakers the User has not named yet, guessed from what was said
+   * (never from their voices); only for a ready Meeting. Accepting one names the Speaker as a
+   * rename does; dismissing one hides it for good.
+   */
+  nameSuggestions: NameSuggestion[]
+}
+
+/**
+ * Why a name is suggested for a Speaker: they introduced themselves ("aqui é o Bruno", "I'm
+ * Carla"), or another Speaker addressed them right after or before their turn ("Obrigado, Ana",
+ * "E você, Ana?").
+ */
+export type NameSuggestionReason = 'introduced' | 'addressed'
+
+/**
+ * A name the Final Transcript suggests for one unnamed Speaker, with the Segments that support
+ * it, like a Summary item's evidence. Computed on the Mac from the transcript's text alone.
+ */
+export interface NameSuggestion {
+  /** The Speaker it would name, by label (e.g. "Speaker 2"). */
+  label: string
+  /** e.g. "Ana"; spelled as in the participants when it is one of them. */
+  name: string
+  /** The strongest kind of clue behind it. */
+  reason: NameSuggestionReason
+  /** IDs of the Final Transcript Segments that support it, in order. */
+  evidenceSegmentIds: number[]
 }
 
 /**

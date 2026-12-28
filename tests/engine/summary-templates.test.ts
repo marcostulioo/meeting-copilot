@@ -319,6 +319,8 @@ describe('Summary templates', () => {
     const db = new DatabaseSync(join(dataDir, 'meeting-copilot.sqlite'))
     db.exec(`
       DROP TABLE action_items_done;
+      DROP TABLE participants;
+      DROP TABLE dismissed_name_suggestions;
       ALTER TABLE meetings DROP COLUMN summary_template;
       ALTER TABLE summaries DROP COLUMN template;
       INSERT INTO meetings (id, source, stage, title, created_at) VALUES

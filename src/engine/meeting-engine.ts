@@ -42,6 +42,7 @@ import type { SpeakerTurn } from './diarization-protocol'
 import { summaryPreview } from './meeting-preview'
 import { labelSegments } from './speaker-labels'
 import { nameableSpeakers, readMeetingDetail, USER_SPEAKER } from './meeting-detail'
+import { parseParticipants, withParticipant } from './participants'
 import { DATABASE_FILE, Store } from './store'
 import { parseSummaryTemplateId, SUMMARY_TEMPLATES, templatePrompt } from './summary-templates'
 import {
@@ -345,6 +346,25 @@ export interface MeetingEngine {
    * a call); "Me" cannot. Throws for an unknown Meeting or a label it does not have.
    */
   renameSpeaker(meetingId: string, label: string, name: string): void
+  /**
+   * Replaces the Meeting's participants (who took part, as the User lists them), at any stage:
+   * each name trimmed, blanks dropped, a repeated name (ignoring case and accents) kept once.
+   * They are only names the User typed; name suggestions prefer them and take their spelling.
+   * Returns the list as kept. Throws for an unknown Meeting, a name over 60 characters or on
+   * more than one line, or more than 50 participants.
+   */
+  setParticipants(meetingId: string, names: string[]): string[]
+  /**
+   * Accepts a name suggestion: names the Speaker exactly as `renameSpeaker` does, and adds the
+   * name to the Meeting's participants when it is not there yet. Throws as `renameSpeaker` does.
+   */
+  acceptNameSuggestion(meetingId: string, label: string, name: string): void
+  /**
+   * Dismisses a name suggestion: that name is never suggested for that Speaker of the Meeting
+   * again (until the Meeting is transcribed again, which gives its voices new labels); the
+   * Speaker's next best name may be. Throws for an unknown Meeting or a label it does not have.
+   */
+  dismissNameSuggestion(meetingId: string, label: string, name: string): void
   /**
    * Replaces the Meeting's User Notes, kept as typed (blank forgets them), at any stage: while
    * it is recording, interrupted or ready. Saved at once, so they survive a crash; search finds
@@ -1610,6 +1630,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     return meeting
   }
 
+  /** `renameSpeaker`: also what accepting a name suggestion does. */
+  const renameSpeaker = (meetingId: string, label: string, name: string): void => {
+    assertOpen()
+    if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+    if (!speakersOf(meetingId).some((speaker) => speaker.label === label)) {
+      throw new Error(`This Meeting has no "${label}"`)
+    }
+    const trimmed = name.trim()
+    store.setSpeakerName(meetingId, label, trimmed === '' || trimmed === label ? null : trimmed)
+  }
+
   return {
     async importFile(filePath) {
       assertOpen()
@@ -1941,14 +1972,30 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       store.setActionItemDone(meetingId, key, done, now().toISOString())
     },
 
-    renameSpeaker(meetingId, label, name) {
+    renameSpeaker,
+
+    setParticipants(meetingId, names) {
+      assertOpen()
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      const participants = parseParticipants(names)
+      store.setParticipants(meetingId, participants)
+      return participants
+    },
+
+    acceptNameSuggestion(meetingId, label, name) {
+      renameSpeaker(meetingId, label, name)
+      const trimmed = name.trim()
+      if (trimmed === '' || trimmed === label) return
+      store.setParticipants(meetingId, withParticipant(store.getParticipants(meetingId), trimmed))
+    },
+
+    dismissNameSuggestion(meetingId, label, name) {
       assertOpen()
       if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
       if (!speakersOf(meetingId).some((speaker) => speaker.label === label)) {
         throw new Error(`This Meeting has no "${label}"`)
       }
-      const trimmed = name.trim()
-      store.setSpeakerName(meetingId, label, trimmed === '' || trimmed === label ? null : trimmed)
+      store.dismissNameSuggestion(meetingId, label, name)
     },
 
     setUserNotes(meetingId, notes) {

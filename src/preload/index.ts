@@ -82,6 +82,12 @@ const api: MeetingCopilotApi = {
     ipcRenderer.invoke(IpcChannel.setFloatingWindowExpanded, expanded),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
+  setParticipants: (meetingId, names) =>
+    ipcRenderer.invoke(IpcChannel.setParticipants, meetingId, names),
+  acceptNameSuggestion: (meetingId, label, name) =>
+    ipcRenderer.invoke(IpcChannel.acceptNameSuggestion, meetingId, label, name),
+  dismissNameSuggestion: (meetingId, label, name) =>
+    ipcRenderer.invoke(IpcChannel.dismissNameSuggestion, meetingId, label, name),
   setUserNotes: (meetingId, notes) => ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),
   setActionItemDone: (meetingId, text, done) =>
     ipcRenderer.invoke(IpcChannel.setActionItemDone, meetingId, text, done),

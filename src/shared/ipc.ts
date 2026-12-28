@@ -69,6 +69,9 @@ export const IpcChannel = {
   getAssistantConfig: 'settings:get-assistant-config',
   copyAssistantConfig: 'settings:copy-assistant-config',
   renameSpeaker: 'meetings:rename-speaker',
+  setParticipants: 'meetings:set-participants',
+  acceptNameSuggestion: 'meetings:accept-name-suggestion',
+  dismissNameSuggestion: 'meetings:dismiss-name-suggestion',
   setUserNotes: 'meetings:set-user-notes',
   setActionItemDone: 'meetings:set-action-item-done',
   stopMeeting: 'meetings:stop',
@@ -334,6 +337,15 @@ export interface MeetingCopilotApi {
   setFloatingWindowExpanded(expanded: boolean): Promise<void>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
+  /**
+   * Replaces the Meeting's participants; resolves with the list as kept (trimmed, without blanks
+   * or repeats). Rejects for a name the engine refuses.
+   */
+  setParticipants(meetingId: string, names: string[]): Promise<string[]>
+  /** Names the Speaker as suggested (as `renameSpeaker` does) and lists them as a participant. */
+  acceptNameSuggestion(meetingId: string, label: string, name: string): Promise<void>
+  /** Never suggests this name for this Speaker of the Meeting again. */
+  dismissNameSuggestion(meetingId: string, label: string, name: string): Promise<void>
   /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */
   setUserNotes(meetingId: string, notes: string): Promise<void>
   /**
