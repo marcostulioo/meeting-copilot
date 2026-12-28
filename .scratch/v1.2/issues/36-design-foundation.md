@@ -4,14 +4,34 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 Every ticket: follow the plan (`.scratch/v1.2/plan.md`) and the GLOSSARY vocabulary, keep the coverage thresholds and the Resource budget (AGENTS.md).
 
-- [ ] Design tokens (colour, type, space, radius, material) live in one place and every window uses them; no stray hex colours left in component styles
-- [ ] Purple accent tokens exactly as in the plan; contrast measured (accent text >= 4.5:1, accent UI >= 3:1) in light and dark, values adjusted and recorded in the plan if needed
-- [ ] Window options per window type (titleBarStyle, trafficLightPosition, vibrancy, visualEffectState, transparent background where vibrancy shows) set in one tested helper or the existing window module
-- [ ] Section headers in sentence case; buttons and controls at native sizes; keyboard focus ring in the accent
-- [ ] Reduced transparency, increased contrast and reduced motion honoured
-- [ ] Renderer tests still pass; screenshots of each window in light and dark taken from the running app and their paths reported (not committed until ticket 51)
-- [ ] Idle memory unchanged (`npm run benchmark:memory` idle phase, or a measured phys_footprint of the idle app)
+- [x] Design tokens (colour, type, space, radius, material) live in one place and every window uses them; no stray hex colours left in component styles
+- [x] Purple accent tokens exactly as in the plan; contrast measured (accent text >= 4.5:1, accent UI >= 3:1) in light and dark, values adjusted and recorded in the plan if needed
+- [x] Window options per window type (titleBarStyle, trafficLightPosition, vibrancy, visualEffectState, transparent background where vibrancy shows) set in one tested helper or the existing window module
+- [x] Section headers in sentence case; buttons and controls at native sizes; keyboard focus ring in the accent
+- [x] Reduced transparency, increased contrast and reduced motion honoured
+- [x] Renderer tests still pass; screenshots of each window in light and dark taken from the running app and their paths reported (not committed until ticket 51)
+- [x] Idle memory unchanged (`npm run benchmark:memory` idle phase, or a measured phys_footprint of the idle app)
+
+## Answer
+
+**Done on `feat/36-design-foundation`.** Every window keeps its features and now has native chrome and one token layer.
+
+- **Tokens:** `src/renderer/src/tokens.css`, imported before `styles.css` in `main.tsx`. Colour (accent, Speaker palette `--speaker-me` and `--speaker-1`…`--speaker-5`, surfaces, labels, status, find highlight), type (`--font-large-title` 26/32, `--font-title-3` 15/20, `--font-headline` and `--font-body` 13/18, `--font-callout` 12/15, `--font-caption` 10/13, `--font-code`), space (`--space-1`…`--space-8`, 4-pt), radii (`--radius-group` 10 → `--radius-row`/`--radius-control` 6, concentric), control sizes, toolbar heights, materials (`--sidebar-background`, `--hud-background` and their opaque fallbacks) and motion. Light first, every colour redefined in `@media (prefers-color-scheme: dark)`. `styles.css` was rewritten to use only tokens: no hex, `rgb()` or named colour is left (a test checks it). Later tickets should add tokens there rather than literal values.
+- **Window chrome:** `src/main/window-chrome.ts` (`windowChrome(kind, appearance)`), used by `openWindow` in `windows.ts`. All windows: `titleBarStyle: 'hidden'`, window buttons centred in the toolbar row (`{x: 19, y: 19}` for the 52 px unified row, `{x: 13, y: 13}` for the floating window's 40 px header). History: `vibrancy: 'sidebar'` and a transparent window background; the page keeps the sidebar transparent and paints the content pane opaque. Floating window: `vibrancy: 'hud'`, `visualEffectState: 'active'`, transparent. Settings and first-run: opaque `--window-background`. Under Reduce transparency or Increase contrast (from `nativeTheme` at open) no material and an opaque background; the CSS also turns opaque through `prefers-reduced-transparency` and `prefers-contrast: more`, which covers a setting changed while a window is open.
+- **Toolbar rows:** history: an empty drag row at the top of the sidebar (window buttons) and a content toolbar with the "Meetings" title, **Import audio…** and **Settings…** (moved there from the sidebar header). Settings and first-run: a toolbar row with the window title after the buttons, the form scrolling below. Floating window: its header, as before, now 40 px. Every row is `-webkit-app-region: drag`; buttons, fields and links inside are `no-drag`. Nothing sits under the window buttons (84 px left inset, 72 px in the floating window).
+- **Type and controls:** SF Pro through `system-ui`; Large Title for the Meeting title and the Ask heading, Title 3 section headers in sentence case (the CSS capitals on `h3` are gone), Callout for metadata, `tabular-nums` on times and counts, Transcript and Summary text capped at 75ch. Push buttons 24 px tall at 13 px, the primary button and Save in accent with `--on-accent`, selected rows and highlighted Segments in `--accent-tint`, focus ring a 2 px accent outline (3 px under increased contrast), checkboxes, radios and progress in the accent. Recording (the floating window's Stop) uses system red.
+- **Contrast (WCAG 2, tested in `tests/main/design-tokens.test.ts` against the opaque surfaces):** `--accent` on content / window / sidebar 7.21 / 6.10 / 5.73 light, 5.75 / 4.88 / 4.67 dark; `--accent-hover` higher; `--on-accent` on `--accent` 7.21 light, 6.73 dark. Accent values are exactly the plan's. Speaker colours on content / sidebar: light me 4.16/3.30, harbor 4.45/3.54, moss 4.18/3.32, amber 4.35/3.46, rose 5.10/4.05, brick 5.40/4.30; dark me 5.81/4.72, harbor 6.42/5.21, moss 7.50/6.10, amber 7.77/6.32, rose 6.21/5.05, brick 5.56/4.52. Two light Speaker values failed 3:1 on the sidebar and were darkened (graphite `#8A8A8E` → `#7C7C80`, amber `#B7791F` → `#A66D1C`), recorded in the plan. Secondary labels and status text keep 4.5:1 on every surface too.
+- **Tests:** a new `main` Vitest project (`tests/main/`): the chrome per window and per accessibility setting, and the token checks above. Renderer tests unchanged and passing.
+- **Screenshots** (not committed; taken from the built renderer in Electron with each window's real chrome options, the fake preload API and seeded Meetings, via `webContents.capturePage()`): `/private/tmp/claude-502/s/933727454076/scratchpad/t36/`. `capturePage` only sees the page, not the native material or the window buttons, and `screencapture -l` was refused (no Screen Recording permission), so the history and floating windows are shown with reduced transparency emulated (their opaque fallbacks).
+- **Memory** (`BENCHMARK_SOURCE=seeded npm run benchmark:memory`, same machine and day): main before the change idle 47 MB, history open 117 / 223 MB, history closed 82 MB; this branch, two runs: idle 47 / 47 MB, history open 117 / 222 and 114 / 214 MB, history closed 81 / 81 MB. Unchanged.
+
+**Left for later / risks:**
+- The real sidebar and HUD materials were not seen composited (no screen-capture permission). Text contrast over the live material depends on the wallpaper; the dark accent has the least margin on the sidebar (4.67:1 against the opaque fallback). Check on screen; if it reads low, lighten the dark `--accent`.
+- `prefers-contrast: more` is honoured in CSS, but whether Chromium on macOS maps Increase contrast to it was not checked on a real setting.
+- The floating window's text uses the label tokens of the current appearance; if the HUD material reads dark in light mode on screen, ticket 42 should force its appearance or its labels.
+- The `--speaker-*` tokens are defined but not used yet (ticket 40).
+

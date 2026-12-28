@@ -44,14 +44,16 @@ Hovering a tick shows the claim; clicking it jumps to that moment in the transcr
 
 Accent text must keep at least 4.5:1 against its background and accent UI at least 3:1, in both modes; adjust the dark values if a measurement says otherwise. Recording stays system red, never purple.
 
+Measured in ticket 36 (`tests/main/design-tokens.test.ts`, WCAG 2 against the opaque surfaces in `src/renderer/src/tokens.css`): `--accent` on the content pane / window / sidebar is 7.21 / 6.10 / 5.73 in light and 5.75 / 4.88 / 4.67 in dark; `--on-accent` on `--accent` is 7.21 (light) and 6.73 (dark). The accent values stay as above.
+
 The only other custom palette is the Speaker set. It is tuned to read on both the sidebar material and an opaque pane, and keeps at least 3:1 contrast against both backgrounds:
 
 | Name | Light | Dark | Use |
 |---|---|---|---|
-| Me (graphite) | `#8A8A8E` | `#98989D` | Always the User; neutral on purpose |
+| Me (graphite) | `#7C7C80` | `#98989D` | Always the User; neutral on purpose. Light darkened from `#8A8A8E` (2.7:1 on the sidebar) in ticket 36 |
 | Speaker 1 (harbor) | `#2F7FA8` | `#5AA9D6` | First other voice |
 | Speaker 2 (moss) | `#4E8A3E` | `#7DBE6A` | |
-| Speaker 3 (amber) | `#B7791F` | `#E0A748` | |
+| Speaker 3 (amber) | `#A66D1C` | `#E0A748` | Light darkened from `#B7791F` (2.9:1 on the sidebar) in ticket 36 |
 | Speaker 4 (rose) | `#B8456F` | `#E27FA6` | Rose, not plum, so no Speaker looks like the purple accent |
 | Speaker 5 (brick) | `#B04A3A` | `#DB7A69` | Not used for errors; recording uses system red |
 

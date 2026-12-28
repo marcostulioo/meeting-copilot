@@ -120,7 +120,8 @@ src/
   main/       Electron main process: app lifecycle, windows, tray, capture window, IPC bridge
   preload/    Sandboxed bridges: window.meetingCopilot, and the capture window's port relay
   renderer/   React windows (history, Settings, first-run), one bundle picked by URL hash; capture.html
-              and src/capture/ for the hidden capture window (capture session, 16 kHz framer)
+              and src/capture/ for the hidden capture window (capture session, 16 kHz framer);
+              tokens.css (design tokens) and styles.css (component styles that use only them)
   shared/     IPC and capture contracts, model list shared across layers
 native/       call-watcher: the call detection helper (Swift, compiled by scripts/build-call-watcher.sh)
 resources/    Menu bar icons (drawn by scripts/make-tray-icons.mts)
@@ -130,6 +131,8 @@ scripts/      setup-models.mts, start-macos.sh (LaunchServices launch), check-ca
 tests/        Engine integration tests, renderer component tests, eval scoring unit tests, fixtures
 evals/        On-demand evals: datasets, eval commands, scoring logic (lib/) and versioned results
 ```
+
+**Window chrome and design tokens.** Every window hides its title bar (`titleBarStyle: 'hidden'`) and draws a toolbar row at its top (52 px, 40 px in the floating window) that holds the window buttons (`trafficLightPosition`, centred in that row) and moves the window (`-webkit-app-region: drag`, with `no-drag` on its controls). The options per window come from one helper, `src/main/window-chrome.ts`: the history window shows the native `sidebar` material behind a transparent page (the sidebar stays transparent, the content pane is opaque), the floating Provisional Transcript window the `hud` material with `visualEffectState: 'active'` (it never takes focus), and Settings and first-run stay opaque. Under Reduce transparency or Increase contrast the helper uses no material, and the stylesheet paints every surface opaque (`prefers-reduced-transparency`, `prefers-contrast`), also when the setting changes while a window is open. Colour (the fixed purple accent, the Speaker palette, surfaces, labels, status), type (Apple's macOS text styles through `system-ui`), the 4-pt spacing, concentric radii, materials and motion are CSS variables in `src/renderer/src/tokens.css`, light first and redefined in `@media (prefers-color-scheme: dark)`; `styles.css` uses only those variables.
 
 The domain vocabulary (Meeting, Segment, Channel, Speaker, Final Transcript…) is defined in [`GLOSSARY.md`](../GLOSSARY.md); architectural decisions live in [`docs/adr/`](adr/).
 
@@ -154,6 +157,8 @@ The suite is split into seven [Vitest projects](https://vitest.dev/guide/project
 The Electron main process, preload and IPC wiring (`src/main`, `src/preload`, `src/shared`) and entry files (including the capture page's entry and its AudioWorklet glue over the tested framer, and the Speaker separation worker, which runs in its own process out of the coverage tool's reach) are excluded on purpose: they stay thin and hold no domain logic. The HTML report is written to `coverage/index.html`.
 
 The **setup** project (`tests/setup/`, Node) covers the first-run module in `src/setup/` against a local HTTP server standing in for Hugging Face (`tests/setup/model-server.ts`) and temp folders: which models the app needs (the Whisper model picked in Settings, else the default, or none when `MEETING_COPILOT_WHISPER_MODEL` points elsewhere), which count as installed (a file of the wrong size doesn't), whisper-server found at an absolute path or on the PATH (and not when it can't run), a download saved only when its size and SHA-256 match (a tampered, short or 404 download leaves nothing behind), an installed model skipped, a canceled download removing its partial file, and the progress over all missing models, which stops at the first failure. The window itself is a renderer test (`setup-window.test.tsx`): the brew command and **Check again**, the download button with the missing size, the progress bar, a failure and its retry. Same threshold as the recorder.
+
+The **main** project (`tests/main/`, Node) covers the main process's pure window helper and the design tokens: the chrome of each window (hidden title bar, window buttons centred in the toolbar row, the sidebar material on the history window, the active HUD material on the floating window, opaque Settings and first-run in the token's window colour, no material under Reduce transparency or Increase contrast), and, read from `tokens.css`, the accent values of the plan, the WCAG contrast of accent text (4.5:1), text on an accent fill, the Speaker palette (3:1) and labels and status text on every opaque surface in light and dark, every colour token redefined for dark mode, and no literal colour left in `styles.css`. `src/main/` stays out of coverage like the rest of the Electron wiring.
 
 The fourth, **evals** (`tests/evals/`, Node), unit-tests the eval harness's scoring logic in `evals/lib/` (WER alignment, pt-BR normalization, ground-truth validation, WAV and tar handling, the results tables, DER and the optimal Speaker mapping, Segment-label accuracy, Summary item matching and scoring, cost estimates, the winner rule) and runs the summary eval's orchestration end to end against the fake whisper-server and a fake OpenRouter. It runs with `npm test` and has its own coverage threshold (≥ 90% lines/statements/functions, ≥ 80% branches); the evals themselves do not.
 
