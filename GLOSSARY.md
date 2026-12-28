@@ -103,8 +103,8 @@ Something settled in the Meeting, linked to the Segments that serve as its evide
 _Avoid_: conclusion, agreement
 
 **Action Item**:
-A task someone took on in the Meeting, with owner and due date when they were stated, linked to its evidence Segments.
-_Avoid_: task, to-do
+A task someone took on in the Meeting, with owner and due date when they were stated, linked to its evidence Segments. The User checks it off once it is done ("done", or "open" until then); a regenerated Summary keeps that for an item with the same words.
+_Avoid_: task, to-do, completed
 
 **Open Question**:
 A question raised in the Meeting that was left unanswered.
