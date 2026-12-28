@@ -7,6 +7,7 @@ import type {
   CopyablePart,
   EngineEvent,
   ExportSettings,
+  FloatingWindowMode,
   Folder,
   FolderScope,
   Meeting,
@@ -17,6 +18,7 @@ import type {
   Settings,
   SettingsState
 } from '../engine/types'
+import type { MarkedMoment } from '../engine/marked-moments'
 import type { DownloadProgress, SetupStatus } from '../setup/types'
 
 /**
@@ -67,6 +69,12 @@ export const IpcChannel = {
   changeShortcut: 'settings:change-shortcut',
   pauseShortcut: 'settings:pause-shortcut',
   resumeShortcut: 'settings:resume-shortcut',
+  getMarkShortcut: 'settings:get-mark-shortcut',
+  changeMarkShortcut: 'settings:change-mark-shortcut',
+  markMoment: 'meetings:mark-moment',
+  getFloatingWindowMode: 'floating:get-mode',
+  setFloatingWindowMode: 'floating:set-mode',
+  setFloatingWindowExpanded: 'floating:set-expanded',
   getSetupStatus: 'setup:get-status',
   downloadModels: 'setup:download-models',
   setupProgress: 'setup:progress',
@@ -257,12 +265,30 @@ export interface MeetingCopilotApi {
    */
   changeShortcut(accelerator: string): Promise<ShortcutStatus>
   /**
-   * Lets go of the global shortcut while the window listens for a new one, so pressing the
-   * current one reaches the window instead of starting a Meeting. `resumeShortcut` (or closing
-   * the window) registers it again.
+   * Lets go of the global shortcuts (the recording one and the Mark moment one) while the window
+   * listens for a new one, so pressing a current one reaches the window instead of starting a
+   * Meeting or marking a moment. `resumeShortcut` (or closing the window) registers them again.
    */
   pauseShortcut(): Promise<void>
   resumeShortcut(): Promise<void>
+  /** The global shortcut that marks a moment of the recording Meeting, and whether it works. */
+  getMarkShortcut(): Promise<ShortcutStatus>
+  /**
+   * Makes `accelerator` the Mark moment shortcut once it is registered. Rejects with a reason the
+   * User can read (not a shortcut, held by another app, or the recording shortcut).
+   */
+  changeMarkShortcut(accelerator: string): Promise<ShortcutStatus>
+  /**
+   * Adds "★ Marked at <time>" to the recording Meeting's User Notes; a "moment-marked" event
+   * follows. Rejects when the Meeting is not being recorded.
+   */
+  markMoment(meetingId: string): Promise<MarkedMoment>
+  /** Whether the floating window shows in full or as the pill (remembered between Meetings). */
+  getFloatingWindowMode(): Promise<FloatingWindowMode>
+  /** Remembers the mode and turns the floating window into it. */
+  setFloatingWindowMode(mode: FloatingWindowMode): Promise<void>
+  /** Slides the pill's User Notes field out (pointer over it, or typing) or back in. */
+  setFloatingWindowExpanded(expanded: boolean): Promise<void>
   /** Names one of the Meeting's Speakers; a blank name gives it its label back. */
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
   /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */

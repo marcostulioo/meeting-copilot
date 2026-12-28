@@ -78,3 +78,85 @@ export function windowChrome(kind: WindowKind, appearance: Appearance): WindowCh
       }
   }
 }
+
+/** A window's frame on screen, in points (as Electron's `Rectangle`). */
+export interface Frame {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The floating window's layouts: full, the pill, and the pill while the pointer is over it. */
+export type FloatingLayout = 'full' | 'pill' | 'pill-expanded'
+
+/** Sizes of the floating window in each layout. The pill is one compact toolbar row tall. */
+export const FLOATING_SIZE = {
+  full: { width: 380, height: 420 },
+  fullMinimum: { width: 280, height: 260 },
+  pill: { width: 300, height: TOOLBAR_HEIGHT.compact },
+  /** The pill's row with the User Notes field slid out under it. */
+  pillExpanded: { height: 168 }
+} as const
+
+/** How far the docked pill stays from the screen's edges. */
+export const EDGE_MARGIN = 8
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), Math.max(min, max))
+
+/** The frame moved, not resized, so all of it is inside the screen's work area. */
+function inside(frame: Frame, workArea: Frame): Frame {
+  return {
+    ...frame,
+    x: clamp(frame.x, workArea.x, workArea.x + workArea.width - frame.width),
+    y: clamp(frame.y, workArea.y, workArea.y + workArea.height - frame.height)
+  }
+}
+
+/**
+ * The pill the floating window turns into: docked at the right edge of the screen it is on,
+ * at the height the window was (kept clear of the menu bar and the Dock).
+ */
+export function pillFrame(from: Frame, workArea: Frame): Frame {
+  const { width, height } = FLOATING_SIZE.pill
+  return {
+    x: workArea.x + workArea.width - width - EDGE_MARGIN,
+    y: clamp(from.y, workArea.y + EDGE_MARGIN, workArea.y + workArea.height - height - EDGE_MARGIN),
+    width,
+    height
+  }
+}
+
+/** The pill grown downwards to show the User Notes field, moved up if it would leave the screen. */
+export function expandedPillFrame(pill: Frame, workArea: Frame): Frame {
+  return inside({ ...pill, height: FLOATING_SIZE.pillExpanded.height }, workArea)
+}
+
+/**
+ * The full window the pill turns back into: `size` (the full window's last size, the default
+ * one at first) with its top right corner where the pill's is, so it stays by the edge.
+ */
+export function fullFrame(
+  pill: Frame,
+  workArea: Frame,
+  size: { width: number; height: number } = FLOATING_SIZE.full
+): Frame {
+  const frame = { x: pill.x + pill.width - size.width, y: pill.y, ...size }
+  return inside(frame, workArea)
+}
+
+/**
+ * What the floating window allows in each layout: the full window resizes and shows its window
+ * buttons; the pill has a fixed size and no window buttons (there is no room for them).
+ */
+export function floatingWindowRules(layout: FloatingLayout): {
+  resizable: boolean
+  windowButtonsVisible: boolean
+  minimumSize: { width: number; height: number }
+} {
+  if (layout === 'full') {
+    return { resizable: true, windowButtonsVisible: true, minimumSize: FLOATING_SIZE.fullMinimum }
+  }
+  return { resizable: false, windowButtonsVisible: false, minimumSize: FLOATING_SIZE.pill }
+}

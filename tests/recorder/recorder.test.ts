@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRecorder, type Recorder, type RecorderState } from '../../src/recorder/recorder'
 import type { TestEngine } from '../support/engine'
 import { startWithFakeWhisperServer, transcriptAnswer } from '../support/fake-whisper'
@@ -8,6 +8,7 @@ import { FakeCapture, ManualClock } from './fakes'
 let t: TestEngine | undefined
 let recorder: Recorder | undefined
 afterEach(async () => {
+  vi.restoreAllMocks()
   recorder?.dispose()
   recorder = undefined
   await t?.dispose()
@@ -362,6 +363,41 @@ describe('stopping a given Meeting (the Provisional Transcript window’s stop b
     await recorder.stopMeeting(meeting.id)
     expect(t.engine.getMeeting(meeting.id)?.stage).not.toBe('recording')
     expect(capture.isOpen).toBe(false)
+  })
+})
+
+describe('Mark moment (its global shortcut)', () => {
+  test('marks the moment of the Meeting it records, in its User Notes', async () => {
+    const { t, recorder } = await setUp()
+    await recorder.toggle()
+    const { meetingId } = recordingOf(recorder)
+    for (let i = 0; i < 10; i++) {
+      recorder.appendFrame('microphone', tone(100))
+      recorder.appendFrame('system', tone(100))
+    }
+
+    recorder.markMoment()
+
+    expect(t.engine.getMeeting(meetingId)?.userNotes).toBe('★ Marked at 0:01')
+  })
+
+  test('does nothing when no Meeting is recording', async () => {
+    const { t, recorder } = await setUp()
+
+    recorder.markMoment()
+
+    expect(t.engine.listMeetings()).toEqual([])
+  })
+
+  test('a mark the engine refuses (the Meeting just stopped) is dropped', async () => {
+    const { t, recorder } = await setUp()
+    await recorder.toggle()
+    vi.spyOn(t.engine, 'markMoment').mockImplementation(() => {
+      throw new Error('not being recorded')
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    expect(() => recorder.markMoment()).not.toThrow()
   })
 })
 

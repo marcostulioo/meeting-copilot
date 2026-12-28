@@ -96,7 +96,14 @@ void app.whenReady().then(() => {
   const menuBar = startMenuBar(engine)
   recorder = menuBar.recorder
   callDetection = menuBar.callDetection
-  registerIpc(engine, recorder, menuBar.shortcut, callDetection, menuBar.refreshRecentMeetings)
+  registerIpc(
+    engine,
+    recorder,
+    menuBar.shortcut,
+    callDetection,
+    menuBar.markShortcut,
+    menuBar.refreshRecentMeetings
+  )
   registerSetupIpc(engine, modelsDir)
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -110,9 +117,10 @@ void app.whenReady().then(() => {
   if (!setupStatus(engine, modelsDir).ready) openSetupWindow()
   else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.
-  engine.subscribe((event) => {
+  const started = engine
+  started.subscribe((event) => {
     if (event.type === 'meeting-stage-changed' && event.stage === 'recording') {
-      showProvisionalTranscriptWindow()
+      showProvisionalTranscriptWindow(started.getFloatingWindowMode())
     }
   })
 

@@ -38,7 +38,10 @@ export type RecorderState =
   | { status: 'stopping'; meetingId: string }
 
 export interface RecorderOptions {
-  engine: Pick<MeetingEngine, 'startMeeting' | 'appendAudio' | 'stopMeeting' | 'subscribe'>
+  engine: Pick<
+    MeetingEngine,
+    'startMeeting' | 'appendAudio' | 'stopMeeting' | 'markMoment' | 'subscribe'
+  >
   capture: Capture
   clock?: Clock
   /** Called once when a warning that is not soft is raised, e.g. to show a notification. */
@@ -63,6 +66,11 @@ export interface Recorder {
    * and its refusal is thrown. Never starts one.
    */
   stopMeeting(meetingId: string): Promise<void>
+  /**
+   * Marks the current moment of the Meeting being recorded (the Mark moment shortcut); nothing
+   * when none is. A mark the engine refuses (the Meeting just stopped) is dropped.
+   */
+  markMoment(): void
   /** A 16 kHz mono frame from the capture; dropped unless a Meeting is recording. */
   appendFrame(channel: Channel, samples: Int16Array): void
   /** What the capture renderer found while opening a Channel; ignored unless recording. */
@@ -216,6 +224,14 @@ export function createRecorder({
       if (ours && state.status === 'recording') await stop(meetingId)
       // Already stopping it (e.g. from the menu bar): that stop is enough.
       else if (!ours) await engine.stopMeeting(meetingId)
+    },
+    markMoment() {
+      if (state.status !== 'recording') return
+      try {
+        engine.markMoment(state.meetingId)
+      } catch (error) {
+        console.warn(`[recorder] the moment was not marked: ${errorMessage(error)}`)
+      }
     },
     appendFrame(channel, samples) {
       if (state.status !== 'recording') return

@@ -238,3 +238,66 @@ describe('the global shortcut', () => {
     expect(shortcut.status.accelerator).toBe('Alt+Command+R')
   })
 })
+
+describe('the Mark moment shortcut', () => {
+  async function setUpMark(options: { taken?: string[] } = {}) {
+    t = await startWithFakeWhisperServer({ inference: { body: {} } })
+    const registry = new FakeShortcutRegistry()
+    for (const accelerator of options.taken ?? []) registry.takenByOtherApps.add(accelerator)
+    let marks = 0
+    shortcut = createGlobalShortcut({
+      engine: t.engine,
+      registry,
+      onPress: () => marks++,
+      purpose: 'mark-moment'
+    })
+    return { t, registry, shortcut, marks: () => marks }
+  }
+
+  test('registers the saved one, ⌥⌘K by default, beside the recording one', async () => {
+    const { t, registry, shortcut, marks } = await setUpMark()
+    const recording = createGlobalShortcut({ engine: t.engine, registry, onPress: () => {} })
+
+    expect(shortcut.status).toEqual({
+      accelerator: 'Alt+Command+K',
+      label: '⌥⌘K',
+      registered: true
+    })
+    expect(registry.registered).toEqual(['Alt+Command+K', 'Alt+Command+R'])
+    registry.press('Alt+Command+K')
+    expect(marks()).toBe(1)
+    recording.dispose()
+  })
+
+  test('a change is saved as the Mark moment shortcut, leaving the recording one alone', async () => {
+    const { t, registry, shortcut } = await setUpMark()
+
+    shortcut.change('Shift+Command+M')
+
+    expect(t.engine.getMarkShortcut()).toBe('Shift+Command+M')
+    expect(t.engine.getGlobalShortcut()).toBe('Alt+Command+R')
+    expect(registry.registered).toEqual(['Shift+Command+M'])
+  })
+
+  test('the recording shortcut, which this app holds, is refused as such, and the other way round', async () => {
+    const { t, registry, shortcut } = await setUpMark()
+    const recording = createGlobalShortcut({ engine: t.engine, registry, onPress: () => {} })
+
+    expect(() => shortcut.change('Alt+Command+R')).toThrow(
+      '⌥⌘R already starts and stops a Meeting: choose another'
+    )
+    expect(() => recording.change('Alt+Command+K')).toThrow(
+      '⌥⌘K already marks a moment: choose another'
+    )
+    expect(registry.registered).toEqual(['Alt+Command+K', 'Alt+Command+R'])
+    recording.dispose()
+  })
+
+  test('when none works, says no shortcut marks a moment yet', async () => {
+    const { shortcut } = await setUpMark({ taken: ['Alt+Command+K', 'Control+Alt+M'] })
+
+    expect(() => shortcut.change('Control+Alt+M')).toThrow(
+      'No shortcut marks a moment until you choose a free one.'
+    )
+  })
+})

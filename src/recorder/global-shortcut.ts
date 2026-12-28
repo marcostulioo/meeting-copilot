@@ -32,23 +32,56 @@ export interface GlobalShortcut {
   dispose(): void
 }
 
+/**
+ * What a global shortcut does: start and stop a Meeting (the default), or mark a moment of the
+ * Meeting being recorded. Each is saved apart in the engine.
+ */
+export type ShortcutPurpose = 'toggle-recording' | 'mark-moment'
+
 export interface GlobalShortcutOptions {
-  engine: Pick<MeetingEngine, 'getGlobalShortcut' | 'setGlobalShortcut'>
+  engine: Pick<
+    MeetingEngine,
+    'getGlobalShortcut' | 'setGlobalShortcut' | 'getMarkShortcut' | 'setMarkShortcut'
+  >
   registry: ShortcutRegistry
-  /** What pressing it does: start or stop a Meeting. */
+  /** What pressing it does: start or stop a Meeting, or mark a moment. */
   onPress: () => void
+  purpose?: ShortcutPurpose
 }
 
+/** Where each purpose's shortcut is saved, and what the User is left with when none works. */
+const PURPOSES = {
+  'toggle-recording': {
+    load: (engine: GlobalShortcutOptions['engine']) => engine.getGlobalShortcut(),
+    save: (engine: GlobalShortcutOptions['engine'], accelerator: string) =>
+      engine.setGlobalShortcut(accelerator),
+    none: 'No shortcut starts a Meeting until you choose a free one.',
+    does: 'starts and stops a Meeting',
+    other: 'mark-moment'
+  },
+  'mark-moment': {
+    load: (engine: GlobalShortcutOptions['engine']) => engine.getMarkShortcut(),
+    save: (engine: GlobalShortcutOptions['engine'], accelerator: string) =>
+      engine.setMarkShortcut(accelerator),
+    none: 'No shortcut marks a moment until you choose a free one.',
+    does: 'marks a moment',
+    other: 'toggle-recording'
+  }
+} as const
+
 /**
- * The global shortcut that starts and stops a Meeting: the one saved in the engine, registered
- * when this is created, and changed only once the new one could be registered, so the User is
- * never left without the shortcut they had because they picked one another app holds.
+ * A global shortcut (the one that starts and stops a Meeting, or the Mark moment one): the one
+ * saved in the engine, registered when this is created, and changed only once the new one
+ * could be registered, so the User is never left without the shortcut they had because they
+ * picked one another app holds.
  */
 export function createGlobalShortcut({
   engine,
   registry,
-  onPress
+  onPress,
+  purpose = 'toggle-recording'
 }: GlobalShortcutOptions): GlobalShortcut {
+  const saving = PURPOSES[purpose]
   const listeners = new Set<(status: ShortcutStatus) => void>()
   const statusOf = (accelerator: string, registered: boolean): ShortcutStatus => ({
     accelerator,
@@ -67,7 +100,7 @@ export function createGlobalShortcut({
     for (const listener of listeners) listener(status)
   }
 
-  const saved = engine.getGlobalShortcut()
+  const saved = saving.load(engine)
   let status = statusOf(saved, tryRegister(saved))
   let paused = false
 
@@ -80,16 +113,19 @@ export function createGlobalShortcut({
       const next = normalizeShortcut(accelerator)
       const held = status.registered && !paused
       if (next === status.accelerator && held) return status
+      // This app holds the other shortcut, so registering it would fail as if another app did.
+      const other = PURPOSES[saving.other]
+      if (next === other.load(engine)) {
+        throw new Error(`${acceleratorSymbols(next)} already ${other.does}: choose another`)
+      }
       if (!tryRegister(next)) {
-        const fallback = status.registered
-          ? `${status.label} is still the shortcut.`
-          : 'No shortcut starts a Meeting until you choose a free one.'
+        const fallback = status.registered ? `${status.label} is still the shortcut.` : saving.none
         throw new Error(
           `${acceleratorSymbols(next)} is already used by another app or by macOS. ${fallback}`
         )
       }
       try {
-        engine.setGlobalShortcut(next)
+        saving.save(engine, next)
       } catch (error) {
         registry.unregister(next)
         throw error

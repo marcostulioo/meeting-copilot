@@ -5,6 +5,7 @@ import type {
   CopyablePart,
   EngineEvent,
   ExportSettings,
+  FloatingWindowMode,
   Folder,
   FolderRef,
   FolderScope,
@@ -215,6 +216,41 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       throw error
     }
   }
+
+  /** The Mark moment shortcut as the main process holds it; tests may set it before rendering. */
+  markShortcut: ShortcutStatus = { accelerator: 'Alt+Command+K', label: '⌥⌘K', registered: true }
+  /** Every Mark moment shortcut the window asked for, in order. */
+  readonly markShortcutChanges: string[] = []
+  private markShortcutAnswer: (accelerator: string) => ShortcutStatus = (accelerator) => ({
+    accelerator,
+    label: accelerator,
+    registered: true
+  })
+
+  /** Makes the next Mark moment shortcut changes fail, e.g. with the recording shortcut. */
+  markShortcutWillThrow(error: unknown): void {
+    this.markShortcutAnswer = () => {
+      throw error
+    }
+  }
+
+  /** IDs of the Meetings the User marked a moment of, in order. */
+  readonly marks: string[] = []
+  /** Where on the timeline the next mark lands, as the engine reads it from the audio. */
+  nextMarkAtMs = 42_000
+  private markFailure: unknown
+
+  /** Makes the next marks fail, as when the Meeting just stopped. */
+  markWillThrow(error: unknown): void {
+    this.markFailure = error
+  }
+
+  /** The floating window's mode as the engine remembers it; tests may set it before rendering. */
+  floatingMode: FloatingWindowMode = 'full'
+  /** Every mode the window asked for, in order. */
+  readonly floatingModeChanges: FloatingWindowMode[] = []
+  /** Every time the pill asked to slide its notes out (true) or back in (false), in order. */
+  readonly floatingExpansions: boolean[] = []
 
   /** Makes the next Settings changes fail, as the engine refuses invalid values. */
   updateSettingsWillThrow(error: unknown): void {
@@ -650,6 +686,47 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.shortcutChanges.push(accelerator)
     this.shortcut = this.shortcutAnswer(accelerator)
     return this.shortcut
+  }
+
+  async getMarkShortcut(): Promise<ShortcutStatus> {
+    return this.markShortcut
+  }
+
+  async changeMarkShortcut(accelerator: string): Promise<ShortcutStatus> {
+    this.markShortcutChanges.push(accelerator)
+    this.markShortcut = this.markShortcutAnswer(accelerator)
+    return this.markShortcut
+  }
+
+  /** Like the engine: the line goes at the end of the notes, and "moment-marked" says so. */
+  async markMoment(meetingId: string): Promise<{ atMs: number; line: string }> {
+    if (this.markFailure !== undefined) throw this.markFailure
+    this.marks.push(meetingId)
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`The Meeting ${meetingId} is not being recorded`)
+    const atMs = this.nextMarkAtMs
+    const seconds = Math.floor(atMs / 1000)
+    const line = `★ Marked at ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+    const notes = meeting.userNotes
+    this.save({
+      ...meeting,
+      userNotes: notes === '' || notes.endsWith('\n') ? notes + line : `${notes}\n${line}`
+    })
+    this.emit({ type: 'moment-marked', meetingId, atMs, line })
+    return { atMs, line }
+  }
+
+  async getFloatingWindowMode(): Promise<FloatingWindowMode> {
+    return this.floatingMode
+  }
+
+  async setFloatingWindowMode(mode: FloatingWindowMode): Promise<void> {
+    this.floatingModeChanges.push(mode)
+    this.floatingMode = mode
+  }
+
+  async setFloatingWindowExpanded(expanded: boolean): Promise<void> {
+    this.floatingExpansions.push(expanded)
   }
 
   async openSettings(): Promise<void> {

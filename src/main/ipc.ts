@@ -6,6 +6,7 @@ import {
   type ContextCopy,
   type CopyablePart,
   type ExportSettings,
+  type FloatingWindowMode,
   type FolderScope,
   type MeetingEngine,
   type Settings
@@ -23,7 +24,7 @@ import {
   type ImportResult
 } from '../shared/ipc'
 import { contextMenuTemplate } from './context-menu'
-import { openSettingsWindow } from './windows'
+import { openSettingsWindow, setFloatingWindowLayout } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
 export function registerIpc(
@@ -31,6 +32,7 @@ export function registerIpc(
   recorder: Recorder,
   shortcut: GlobalShortcut,
   callDetection: CallDetection,
+  markShortcut: GlobalShortcut,
   /** A Meeting's title changed: the menu bar lists the recent ones. */
   onMeetingRenamed: () => void = () => {}
 ): void {
@@ -81,10 +83,30 @@ export function registerIpc(
   )
   ipcMain.handle(IpcChannel.pauseShortcut, (event) => {
     shortcut.pause()
-    // A window closed (or crashed) while listening must not leave the shortcut off.
-    event.sender.once('destroyed', () => shortcut.resume())
+    markShortcut.pause()
+    // A window closed (or crashed) while listening must not leave the shortcuts off.
+    event.sender.once('destroyed', () => {
+      shortcut.resume()
+      markShortcut.resume()
+    })
   })
-  ipcMain.handle(IpcChannel.resumeShortcut, () => shortcut.resume())
+  ipcMain.handle(IpcChannel.resumeShortcut, () => {
+    shortcut.resume()
+    markShortcut.resume()
+  })
+  ipcMain.handle(IpcChannel.getMarkShortcut, () => markShortcut.status)
+  ipcMain.handle(IpcChannel.changeMarkShortcut, (_event, accelerator: string) =>
+    markShortcut.change(accelerator)
+  )
+  ipcMain.handle(IpcChannel.markMoment, (_event, meetingId: string) => engine.markMoment(meetingId))
+  ipcMain.handle(IpcChannel.getFloatingWindowMode, () => engine.getFloatingWindowMode())
+  ipcMain.handle(IpcChannel.setFloatingWindowMode, (_event, mode: FloatingWindowMode) => {
+    engine.setFloatingWindowMode(mode)
+    setFloatingWindowLayout(mode)
+  })
+  ipcMain.handle(IpcChannel.setFloatingWindowExpanded, (_event, expanded: boolean) =>
+    setFloatingWindowLayout(expanded ? 'pill-expanded' : 'pill')
+  )
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })

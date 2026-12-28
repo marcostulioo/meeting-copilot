@@ -1,7 +1,18 @@
-import { app, BrowserWindow, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
+import type { FloatingWindowMode } from '../engine'
 import { IpcChannel, type HistoryCommand, type Navigation, type SettingsPane } from '../shared/ipc'
-import { windowChrome, type WindowKind } from './window-chrome'
+import {
+  expandedPillFrame,
+  FLOATING_SIZE,
+  floatingWindowRules,
+  fullFrame,
+  pillFrame,
+  windowChrome,
+  type FloatingLayout,
+  type Frame,
+  type WindowKind
+} from './window-chrome'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
 type Page = WindowKind
@@ -110,33 +121,111 @@ export function sendHistoryCommand(command: HistoryCommand): void {
   sendToPage(openHistoryWindow(), IpcChannel.historyCommand, command)
 }
 
+/** The floating window's layout now, and what turning back from the pill needs. */
+let floatingLayout: FloatingLayout = 'full'
+/** Where the pill is (its collapsed frame), set while in the pill. */
+let pillAt: Frame | undefined
+/** The frame the expanded pill was given, to tell whether the User moved it meanwhile. */
+let expandedAt: Frame | undefined
+/** The full window's size when it last turned into the pill. */
+let fullSize: { width: number; height: number } | undefined
+
+/** The screen work area (no menu bar, no Dock) where the pointer is: where a window opens. */
+const workAreaUnderPointer = (): Frame =>
+  screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+
+/** Native resizing animates, unless the User asked macOS to reduce motion. */
+const animates = (): boolean => !systemPreferences.getAnimationSettings().prefersReducedMotion
+
+function applyRules(window: BrowserWindow, layout: FloatingLayout): void {
+  const rules = floatingWindowRules(layout)
+  window.setResizable(rules.resizable)
+  window.setWindowButtonVisibility(rules.windowButtonsVisible)
+  window.setMinimumSize(rules.minimumSize.width, rules.minimumSize.height)
+}
+
 /**
  * Opens the floating Provisional Transcript window of the Meeting being recorded, or brings it to the
  * front if it is already open. It floats above other apps (and full-screen ones) without taking
  * focus from the call, can be moved by its header, and is destroyed when closed: the Meeting
- * goes on recording. It closes itself when the Meeting stops. Opened when a live Meeting starts;
- * the menu bar's "Show Provisional Transcript" reopens it with this function.
+ * goes on recording. It closes itself when the Meeting stops. Opened when a live Meeting starts,
+ * in the mode the User left it in (full, or the pill docked at the screen edge); the menu
+ * bar's "Show Provisional Transcript" reopens it with this function.
  */
-export function showProvisionalTranscriptWindow(): BrowserWindow {
+export function showProvisionalTranscriptWindow(mode: FloatingWindowMode = 'full'): BrowserWindow {
+  const opening = !openWindows.has('live')
+  let frame: Partial<Frame> = FLOATING_SIZE.full
+  if (opening) {
+    floatingLayout = mode
+    expandedAt = undefined
+    fullSize = undefined
+    if (mode === 'pill') {
+      const workArea = workAreaUnderPointer()
+      pillAt = pillFrame({ ...workArea, height: 0 }, workArea)
+      frame = pillAt
+    }
+  }
+  const rules = floatingWindowRules(floatingLayout)
   return openWindow(
     'live',
     {
       title: 'Provisional Transcript',
-      width: 380,
-      // Room for the User Notes field under the transcript.
-      height: 420,
-      minWidth: 280,
-      minHeight: 260,
+      // Full: room for the User Notes field under the transcript.
+      ...frame,
+      minWidth: rules.minimumSize.width,
+      minHeight: rules.minimumSize.height,
+      resizable: rules.resizable,
       alwaysOnTop: true,
       fullscreenable: false,
       minimizable: false
     },
     (window) => {
+      window.setWindowButtonVisibility(floatingWindowRules(floatingLayout).windowButtonsVisible)
       window.setAlwaysOnTop(true, 'floating')
       window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
       window.showInactive()
     }
   )
+}
+
+/**
+ * Turns the open floating window into `layout`: the pill docks at the right edge of its screen;
+ * the expanded pill grows to show the User Notes field; the full window comes back with its
+ * top right corner where the pill was. Never focuses it. Does nothing without the window, and
+ * expanding does nothing outside the pill.
+ */
+export function setFloatingWindowLayout(layout: FloatingLayout): void {
+  const window = openWindows.get('live')
+  if (!window || layout === floatingLayout) return
+  if (floatingLayout === 'full' && layout === 'pill-expanded') return
+  const current = window.getBounds()
+  const workArea = screen.getDisplayMatching(current).workArea
+  // Where the collapsed pill is: where the User left it, even if they moved it while expanded.
+  const pill =
+    floatingLayout === 'pill-expanded' &&
+    expandedAt &&
+    (current.x !== expandedAt.x || current.y !== expandedAt.y)
+      ? { ...current, height: FLOATING_SIZE.pill.height }
+      : floatingLayout === 'pill-expanded'
+        ? pillAt!
+        : { ...current }
+  let next: Frame
+  if (layout === 'full') {
+    next = fullFrame(pill, workArea, fullSize)
+  } else if (floatingLayout === 'full') {
+    fullSize = { width: current.width, height: current.height }
+    next = pillAt = pillFrame(current, workArea)
+  } else if (layout === 'pill-expanded') {
+    pillAt = pill
+    next = expandedAt = expandedPillFrame(pill, workArea)
+  } else {
+    next = pillAt = pill
+  }
+  floatingLayout = layout
+  // The smaller minimum first, so neither the shrink nor the growth is held back by it.
+  window.setMinimumSize(FLOATING_SIZE.pill.width, FLOATING_SIZE.pill.height)
+  window.setBounds(next, animates())
+  applyRules(window, layout)
 }
 
 /** Closes every window, as the User clicking each close button would. */

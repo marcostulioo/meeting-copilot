@@ -66,6 +66,14 @@ const api: MeetingCopilotApi = {
   changeShortcut: (accelerator) => ipcRenderer.invoke(IpcChannel.changeShortcut, accelerator),
   pauseShortcut: () => ipcRenderer.invoke(IpcChannel.pauseShortcut),
   resumeShortcut: () => ipcRenderer.invoke(IpcChannel.resumeShortcut),
+  getMarkShortcut: () => ipcRenderer.invoke(IpcChannel.getMarkShortcut),
+  changeMarkShortcut: (accelerator) =>
+    ipcRenderer.invoke(IpcChannel.changeMarkShortcut, accelerator),
+  markMoment: (meetingId) => ipcRenderer.invoke(IpcChannel.markMoment, meetingId),
+  getFloatingWindowMode: () => ipcRenderer.invoke(IpcChannel.getFloatingWindowMode),
+  setFloatingWindowMode: (mode) => ipcRenderer.invoke(IpcChannel.setFloatingWindowMode, mode),
+  setFloatingWindowExpanded: (expanded) =>
+    ipcRenderer.invoke(IpcChannel.setFloatingWindowExpanded, expanded),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
   setUserNotes: (meetingId, notes) => ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),

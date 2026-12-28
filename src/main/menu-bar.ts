@@ -27,6 +27,7 @@ const shownNotifications = new Set<Notification>()
 export function startMenuBar(engine: MeetingEngine): {
   recorder: Recorder
   shortcut: GlobalShortcut
+  markShortcut: GlobalShortcut
   callDetection: CallDetection
   /** Lists the recent Meetings again, e.g. after one was renamed (no engine event says so). */
   refreshRecentMeetings(): void
@@ -66,7 +67,8 @@ export function startMenuBar(engine: MeetingEngine): {
   const toggle = (): void => void recorder.toggle()
   const actions: Record<Exclude<TrayAction, 'open-meeting'>, () => void> = {
     toggle,
-    'show-provisional-transcript': () => void showProvisionalTranscriptWindow(),
+    'show-provisional-transcript': () =>
+      void showProvisionalTranscriptWindow(engine.getFloatingWindowMode()),
     'open-history': () => void openHistoryWindow(),
     'open-settings': () => void openSettingsWindow(),
     'open-permissions': () => void openSettingsWindow('recording'),
@@ -81,6 +83,16 @@ export function startMenuBar(engine: MeetingEngine): {
   const shortcut = createGlobalShortcut({ engine, registry: globalShortcut, onPress: toggle })
   if (!shortcut.status.registered) {
     console.warn(`[menu bar] ${shortcut.status.accelerator} is in use by another app`)
+  }
+  // Marks a moment of the Meeting being recorded, from any app (the call's, usually).
+  const markShortcut = createGlobalShortcut({
+    engine,
+    registry: globalShortcut,
+    onPress: () => recorder.markMoment(),
+    purpose: 'mark-moment'
+  })
+  if (!markShortcut.status.registered) {
+    console.warn(`[menu bar] ${markShortcut.status.accelerator} is in use by another app`)
   }
 
   // The latest Meetings for the menu, read again only when the engine says they changed. One
@@ -151,5 +163,5 @@ export function startMenuBar(engine: MeetingEngine): {
   app.on('will-quit', () => globalShortcut.unregisterAll())
   // scripts/check-capture.sh waits for this line before sending SIGUSR2.
   console.info('[menu bar] ready')
-  return { recorder, shortcut, callDetection, refreshRecentMeetings }
+  return { recorder, shortcut, markShortcut, callDetection, refreshRecentMeetings }
 }
