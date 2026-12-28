@@ -102,7 +102,7 @@ Ana é a PM do app mobile.
 
 ![Ask pane: a Question about the login bug answered by two statements citing "Planejamento da sprint 42" at 0:32 and 0:41, and a Question about the Wi-Fi password answered "I didn't find that in your Meetings from the last 30 days. Nothing was sent to the Summary provider."](docs/images/ask-meetings.png)
 
-**Settings.** This window explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, echo removal, **call detection** (offer to record when a call app opens the microphone, stop when the call ends, and which apps count), the global shortcut, auto-export and the context token budget. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
+**Settings.** A System Settings-style window (sidebar panes General, Recording, Transcription, Summary, Calls and Assistant; every change applies as you make it, with an inline confirmation or the reason it was refused) explains the macOS permissions, lets you pick the summary provider (OpenRouter or Ollama, offline), stores the API key encrypted with the Keychain, and holds the Whisper model that transcribes (picked from the downloaded ones, with their measured size, memory, speed and WER), the Vocabulary of names Whisper should spell right, the audio retention, echo removal, **call detection** (offer to record when a call app opens the microphone, stop when the call ends, and which apps count), the global shortcut, auto-export and the context token budget. A recorded Meeting whose audio was kept can be **transcribed again** with the current model and Vocabulary.
 
 <p align="center"><img src="docs/images/settings-window.png" width="420" alt="Settings window"></p>
 
@@ -110,7 +110,7 @@ Ana é a PM do app mobile.
 
 <p align="center"><img src="docs/images/assistant-settings.png" width="420" alt="Settings: the assistant section with the Claude Desktop configuration, a copy button and the data policy warning"></p>
 
-**The menu bar** (not pictured: macOS menus can't be captured offscreen). While idle, the app is just a record-button icon, with no window and no dock icon. **Start Meeting** (or **⌥⌘R** from any app) turns the icon into a red dot with the elapsed time. Missing permissions and silent Channels show up as warnings in the menu and as notifications, which lead to the right System Settings pane. [User guide](docs/user-guide.md) covers every screen in detail.
+**The menu bar** (not pictured: macOS menus can't be captured offscreen). While idle, the app is just a record-button icon, with no window and no dock icon. **Start Meeting** (or **⌥⌘R** from any app) turns the icon into a red dot with the elapsed time. The menu, with SF Symbols, also lists the last three Meetings, each opening the history at it. Missing permissions and silent Channels show up as warnings in the menu and as notifications, which lead to the right System Settings pane. [User guide](docs/user-guide.md) covers every screen in detail.
 
 ## Results
 
