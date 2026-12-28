@@ -116,6 +116,10 @@ _Avoid_: pending item, issue
 A named group of Meetings chosen by the User. A Meeting is in at most one Folder, or in none; Folders don't nest.
 _Avoid_: tag, project, label
 
+**Trash**:
+Where a Meeting the User deletes waits for 30 days, restorable, before it is deleted for good. Nothing reads a Meeting in the Trash (list, search, Ask, Context export, the Assistant). "Delete Now" and "Empty Trash" delete for good at once.
+_Avoid_: bin, recycle bin, archive, soft delete (in the UI)
+
 **Context export**:
 One or more Meetings rendered as Markdown meant to be pasted into, or served to, an assistant app as context: Summary first, then a compact Final Transcript.
 _Avoid_: dump, bundle
