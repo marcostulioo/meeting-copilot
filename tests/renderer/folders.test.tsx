@@ -130,9 +130,9 @@ describe('Folders in the history', () => {
 
     await vi.waitFor(() => expect(api.contextMenus).toHaveLength(1))
     expect(api.contextMenus[0]).toEqual([
-      { id: 'rename', label: 'Rename…' },
+      { id: 'rename', label: 'Rename…', symbol: 'pencil' },
       { type: 'separator' },
-      { id: 'delete', label: 'Delete…' }
+      { id: 'delete', label: 'Delete…', symbol: 'trash' }
     ])
     // Dismissing the menu changes nothing.
     expect(folderButton(/Clients/)).toBeVisible()

@@ -173,6 +173,11 @@ export type ContextMenuItem =
       enabled?: boolean
       /** Shows a check mark, e.g. the Folder a Meeting is in. */
       checked?: boolean
+      /**
+       * The SF Symbol shown before the label, e.g. "trash" (`nativeImage.createMenuSymbol`); the
+       * item has no icon where macOS can't draw it.
+       */
+      symbol?: string
       submenu?: ContextMenuItem[]
     }
 

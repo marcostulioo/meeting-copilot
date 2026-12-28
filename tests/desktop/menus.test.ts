@@ -1,4 +1,4 @@
-import type { MenuItemConstructorOptions } from 'electron'
+import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { appMenuTemplate, type AppMenuActions } from '../../src/desktop/app-menu'
 import { contextMenuTemplate } from '../../src/desktop/context-menu'
@@ -7,6 +7,10 @@ type Item = MenuItemConstructorOptions
 const submenu = (item: Item | undefined): Item[] => (item?.submenu ?? []) as Item[]
 const click = (item: Item | undefined): void =>
   (item?.click as unknown as () => void | undefined)?.()
+
+/** Stands in for the NativeImage of an SF Symbol. */
+const everySymbol = (name: string): NativeImage => ({ symbol: name }) as unknown as NativeImage
+const noSymbols = (): undefined => undefined
 
 describe('context menus', () => {
   it('draws the items the renderer described and answers with the id of the one chosen', () => {
@@ -25,7 +29,7 @@ describe('context menus', () => {
         { type: 'separator' },
         { id: 'delete', label: 'Delete…' }
       ],
-      choose
+      { choose, symbol: everySymbol }
     )
 
     expect(template.map((item) => item.label ?? item.type)).toEqual([
@@ -46,6 +50,46 @@ describe('context menus', () => {
     click(folders[1])
     click(template[4])
     expect(choose.mock.calls).toEqual([['move:f1'], ['delete']])
+  })
+
+  it('shows the SF Symbol an item names, also in a submenu, and none for an item without one', () => {
+    const template = contextMenuTemplate(
+      [
+        { id: 'restore', label: 'Restore', symbol: 'arrow.uturn.backward' },
+        {
+          label: 'Move to Folder',
+          symbol: 'folder',
+          submenu: [{ id: 'move:f1', label: 'Clients', symbol: 'folder' }]
+        },
+        { type: 'separator' },
+        { id: 'plain', label: 'Plain' }
+      ],
+      { choose: vi.fn(), symbol: everySymbol }
+    )
+
+    expect(template.map((item) => item.icon)).toEqual([
+      { symbol: 'arrow.uturn.backward' },
+      { symbol: 'folder' },
+      undefined,
+      undefined
+    ])
+    expect(submenu(template[1])[0].icon).toEqual({ symbol: 'folder' })
+    expect(template[3]).not.toHaveProperty('icon')
+  })
+
+  it('leaves the icon out where the symbol cannot be drawn, and still answers the click', () => {
+    const choose = vi.fn()
+    const template = contextMenuTemplate(
+      [{ id: 'trash', label: 'Move to Trash', symbol: 'trash' }],
+      {
+        choose,
+        symbol: noSymbols
+      }
+    )
+
+    expect(template[0]).not.toHaveProperty('icon')
+    click(template[0])
+    expect(choose).toHaveBeenCalledWith('trash')
   })
 })
 

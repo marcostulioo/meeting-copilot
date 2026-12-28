@@ -61,7 +61,11 @@ describe('deleting a Meeting', () => {
 
     api.confirmWill(false)
     await deleteFromToolbar()
-    expect(api.contextMenus.at(-1)?.at(-1)).toEqual({ id: 'delete', label: 'Delete Now…' })
+    expect(api.contextMenus.at(-1)?.at(-1)).toEqual({
+      id: 'delete',
+      label: 'Delete Now…',
+      symbol: 'xmark.bin'
+    })
     expect(api.confirmations).toEqual([
       expect.objectContaining({ message: 'Delete “Live call” now?', confirm: 'Delete Now' })
     ])

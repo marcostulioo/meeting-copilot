@@ -115,9 +115,9 @@ describe('the Trash', () => {
     fireEvent.contextMenu(await trashRow(/Ancient retro/))
     await waitFor(() => expect(api.contextMenus).toHaveLength(1))
     expect(api.contextMenus[0]).toEqual([
-      { id: 'restore', label: 'Restore' },
+      { id: 'restore', label: 'Restore', symbol: 'arrow.uturn.backward' },
       { type: 'separator' },
-      { id: 'delete-now', label: 'Delete Now…' }
+      { id: 'delete-now', label: 'Delete Now…', symbol: 'xmark.bin' }
     ])
 
     api.chooseFromMenu('delete-now')

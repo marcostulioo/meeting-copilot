@@ -154,7 +154,12 @@ describe('re-transcribing a Meeting', () => {
     await open(keptMeeting({ stage: 'summarizing' }))
 
     const items = await moreMenu()
-    expect(items).toContainEqual({ id: 'retranscribe', label: 'Transcribe Again…', enabled: false })
+    expect(items).toContainEqual({
+      id: 'retranscribe',
+      label: 'Transcribe Again…',
+      enabled: false,
+      symbol: 'arrow.clockwise'
+    })
   })
 
   test('shows why the engine refused it', async () => {

@@ -148,9 +148,10 @@ describe('a Meeting’s context menu', () => {
 
     await waitFor(() => expect(api.contextMenus).toHaveLength(2))
     expect(api.contextMenus[0]).toEqual([
-      { id: 'rename', label: 'Rename…' },
+      { id: 'rename', label: 'Rename…', symbol: 'pencil' },
       {
         label: 'Move to Folder',
+        symbol: 'folder',
         submenu: [
           { id: 'move:', label: 'No Folder', checked: false },
           { type: 'separator' },
@@ -158,13 +159,17 @@ describe('a Meeting’s context menu', () => {
           { id: 'move:folder-2', label: 'Hiring', checked: false }
         ]
       },
-      { id: 'copy-as-context', label: 'Copy as Context', enabled: true },
+      { id: 'copy-as-context', label: 'Copy as Context', enabled: true, symbol: 'doc.on.doc' },
       { type: 'separator' },
-      { id: 'delete', label: 'Move to Trash' }
+      { id: 'delete', label: 'Move to Trash', symbol: 'trash' }
     ])
     // A Meeting still being processed has nothing to copy yet, and can only be deleted now.
     expect(api.contextMenus[1][2]).toMatchObject({ enabled: false })
-    expect(api.contextMenus[1][4]).toEqual({ id: 'delete', label: 'Delete Now…' })
+    expect(api.contextMenus[1][4]).toEqual({
+      id: 'delete',
+      label: 'Delete Now…',
+      symbol: 'xmark.bin'
+    })
     expect(api.contextMenus[1][1]).toMatchObject({
       submenu: [{ id: 'move:', label: 'No Folder', checked: true }, { type: 'separator' }, {}, {}]
     })

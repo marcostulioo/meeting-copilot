@@ -2,6 +2,7 @@ import type { TrashedMeeting } from '../../engine/types'
 import type { ContextMenuItem } from '../../shared/ipc'
 import { errorText, formatDate, formatDuration, UNTITLED } from './format'
 import { confirmAndDeleteNow, type DeleteOutcome } from './meeting-actions'
+import { MENU_SYMBOL } from './menu-symbols'
 import { daysLeftText, trashedOnText } from './trash-view'
 
 /** What the Trash says after an action: a failure, as the Meeting list shows its notices. */
@@ -61,9 +62,9 @@ export function TrashList({
 }): React.JSX.Element {
   async function showMenu(meeting: TrashedMeeting): Promise<void> {
     const items: ContextMenuItem[] = [
-      { id: 'restore', label: 'Restore' },
+      { id: 'restore', label: 'Restore', symbol: MENU_SYMBOL.restore },
       { type: 'separator' },
-      { id: 'delete-now', label: 'Delete Now…' }
+      { id: 'delete-now', label: 'Delete Now…', symbol: MENU_SYMBOL.deleteNow }
     ]
     const choice = await window.meetingCopilot.showContextMenu(items)
     let outcome: DeleteOutcome = null

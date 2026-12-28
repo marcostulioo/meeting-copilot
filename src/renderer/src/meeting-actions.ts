@@ -2,6 +2,7 @@ import { canTrash } from '../../engine/trash'
 import type { Folder, Meeting, MeetingStage } from '../../engine/types'
 import type { ContextMenuItem } from '../../shared/ipc'
 import { errorText, UNTITLED } from './format'
+import { MENU_SYMBOL } from './menu-symbols'
 
 /** Ids of the Folder menu's items: the Folder's id after it ("move:" alone is no Folder). */
 const MOVE = 'move:'
@@ -32,10 +33,10 @@ export type DeleteOutcome = { text: string; failed: boolean } | null
  * The Delete item of a Meeting's menus: Move to Trash, or Delete Now… for a Meeting being
  * recorded or processed, which cannot go to the Trash.
  */
-export const deleteMenuItem = (stage: MeetingStage): ContextMenuItem => ({
-  id: 'delete',
-  label: canTrash(stage) ? 'Move to Trash' : 'Delete Now…'
-})
+export const deleteMenuItem = (stage: MeetingStage): ContextMenuItem =>
+  canTrash(stage)
+    ? { id: 'delete', label: 'Move to Trash', symbol: MENU_SYMBOL.moveToTrash }
+    : { id: 'delete', label: 'Delete Now…', symbol: MENU_SYMBOL.deleteNow }
 
 /**
  * Delete from the row menu or the detail's More menu: moves the Meeting to the Trash at once (it

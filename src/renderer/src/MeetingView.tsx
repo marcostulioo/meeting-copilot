@@ -45,6 +45,7 @@ import {
 import { AskIcon, ChevronDownIcon, CopyIcon, ExportIcon, FolderIcon, MoreIcon } from './icons'
 import { deleteMeeting, deleteMenuItem, folderChoice, folderMenu } from './meeting-actions'
 import { MeetingRibbon } from './MeetingRibbon'
+import { MENU_SYMBOL } from './menu-symbols'
 import { NameSuggestions, ParticipantChips } from './Participants'
 import {
   coloursOfTranscript,
@@ -336,17 +337,30 @@ export function MeetingView({
 
   async function showMoreMenu(): Promise<void> {
     const items: ContextMenuItem[] = [
-      { id: 'copy-summary', label: 'Copy Summary', enabled: ready && meeting.summary !== null },
+      {
+        id: 'copy-summary',
+        label: 'Copy Summary',
+        enabled: ready && meeting.summary !== null,
+        symbol: MENU_SYMBOL.copy
+      },
       {
         id: 'copy-transcript',
         label: 'Copy Final Transcript',
-        enabled: ready && meeting.finalTranscript.length > 0
+        enabled: ready && meeting.finalTranscript.length > 0,
+        symbol: MENU_SYMBOL.copy
       },
       { type: 'separator' },
-      { id: 'rename', label: 'Rename…' },
+      { id: 'rename', label: 'Rename…', symbol: MENU_SYMBOL.rename },
       // Only a recorded Meeting's audio is ever kept.
       ...(meeting.audioKeptAt
-        ? [{ id: 'retranscribe', label: 'Transcribe Again…', enabled: ready }]
+        ? [
+            {
+              id: 'retranscribe',
+              label: 'Transcribe Again…',
+              enabled: ready,
+              symbol: MENU_SYMBOL.transcribeAgain
+            }
+          ]
         : []),
       { type: 'separator' },
       deleteMenuItem(meeting.stage)

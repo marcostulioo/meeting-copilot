@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Folder } from '../../engine/types'
 import { errorText } from './format'
 import { FolderIcon, PlusIcon } from './icons'
+import { MENU_SYMBOL } from './menu-symbols'
 
 /** The drag data type that carries a Meeting's ID from the list to a Folder. */
 export const MEETING_DRAG_TYPE = 'application/x-meeting-copilot-meeting'
@@ -68,9 +69,9 @@ export function FolderList({
   async function showMenu(folder: Folder): Promise<void> {
     setError(null)
     const choice = await api.showContextMenu([
-      { id: 'rename', label: 'Rename…' },
+      { id: 'rename', label: 'Rename…', symbol: MENU_SYMBOL.rename },
       { type: 'separator' },
-      { id: 'delete', label: 'Delete…' }
+      { id: 'delete', label: 'Delete…', symbol: MENU_SYMBOL.moveToTrash }
     ])
     if (choice === 'rename') setRenamingId(folder.id)
     else if (choice === 'delete') await remove(folder)

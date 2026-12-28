@@ -536,12 +536,17 @@ describe('the toolbar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
 
     expect(api.contextMenus.at(-1)).toEqual([
-      { id: 'copy-summary', label: 'Copy Summary', enabled: true },
-      { id: 'copy-transcript', label: 'Copy Final Transcript', enabled: true },
+      { id: 'copy-summary', label: 'Copy Summary', enabled: true, symbol: 'doc.on.doc' },
+      {
+        id: 'copy-transcript',
+        label: 'Copy Final Transcript',
+        enabled: true,
+        symbol: 'doc.on.doc'
+      },
       { type: 'separator' },
-      { id: 'rename', label: 'Rename…' },
+      { id: 'rename', label: 'Rename…', symbol: 'pencil' },
       { type: 'separator' },
-      { id: 'delete', label: 'Move to Trash' }
+      { id: 'delete', label: 'Move to Trash', symbol: 'trash' }
     ])
   })
 

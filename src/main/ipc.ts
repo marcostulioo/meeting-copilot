@@ -24,6 +24,7 @@ import {
   type ImportResult
 } from '../shared/ipc'
 import { contextMenuTemplate } from '../desktop/context-menu'
+import { menuSymbol } from './menu-symbols'
 import { openSettingsWindow, setFloatingWindowLayout } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
@@ -235,7 +236,9 @@ export function registerIpc(
     IpcChannel.showContextMenu,
     (event, items: ContextMenuItem[]) =>
       new Promise<string | null>((resolve) => {
-        const menu = Menu.buildFromTemplate(contextMenuTemplate(items, resolve))
+        const menu = Menu.buildFromTemplate(
+          contextMenuTemplate(items, { choose: resolve, symbol: menuSymbol })
+        )
         const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
         // The menu closes before the chosen item's click runs: answer null only after it, so a
         // choice wins (a settled promise ignores the later null).

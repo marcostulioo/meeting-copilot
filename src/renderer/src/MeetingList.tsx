@@ -12,6 +12,7 @@ import {
   UNTITLED
 } from './format'
 import { deleteMeeting, deleteMenuItem, folderChoice, folderMenu } from './meeting-actions'
+import { MENU_SYMBOL } from './menu-symbols'
 import { coloursOfSpeakers } from './speaker-colours'
 import { StageBadge } from './StageBadge'
 
@@ -174,10 +175,19 @@ async function showMeetingMenu(
   const api = window.meetingCopilot
   const current = meeting.folder?.id ?? null
   const items: ContextMenuItem[] = [
-    { id: 'rename', label: 'Rename…' },
-    { label: 'Move to Folder', submenu: folderMenu(folders, current) },
+    { id: 'rename', label: 'Rename…', symbol: MENU_SYMBOL.rename },
+    {
+      label: 'Move to Folder',
+      symbol: MENU_SYMBOL.moveToFolder,
+      submenu: folderMenu(folders, current)
+    },
     // Only a ready Meeting has a Final Transcript to copy.
-    { id: 'copy-as-context', label: 'Copy as Context', enabled: meeting.stage === 'ready' },
+    {
+      id: 'copy-as-context',
+      label: 'Copy as Context',
+      enabled: meeting.stage === 'ready',
+      symbol: MENU_SYMBOL.copy
+    },
     { type: 'separator' },
     deleteMenuItem(meeting.stage)
   ]
