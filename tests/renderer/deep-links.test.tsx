@@ -81,6 +81,29 @@ describe('a deep link', () => {
     expect(screen.queryByText('Select a Meeting to see its transcript.')).not.toBeInTheDocument()
   })
 
+  test('to a Meeting in the Trash offers the Trash, where it can be restored', async () => {
+    const meeting = planning()
+    await api.trashMeeting(meeting.id)
+    api.navigate({ type: 'link-refused', reason: 'trashed-meeting' })
+    render(<HistoryWindow />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show Trash' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trash' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Meeting in the Trash' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Planning/ })).toBeInTheDocument()
+  })
+
+  test('message goes away when the User goes back to Recent', async () => {
+    api.navigate({ type: 'link-refused', reason: 'unknown-meeting' })
+    render(<HistoryWindow />)
+    await screen.findByRole('heading', { name: 'Meeting not found' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Recent' }))
+
+    expect(screen.queryByRole('heading', { name: 'Meeting not found' })).not.toBeInTheDocument()
+  })
+
   test('to a Meeting gone by the time the window asks for it says it is not found', async () => {
     api.navigate({ type: 'meeting', meetingId: 'deleted-meanwhile', atMs: 3_000 })
 

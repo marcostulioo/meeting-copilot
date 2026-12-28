@@ -277,6 +277,7 @@ export function HistoryWindow(): React.JSX.Element {
       setSelectedId(null)
       setHighlight(null)
       setAskOpen(false)
+      setTrashOpen(false)
       setRefusal(navigation.reason)
     }
   })
@@ -328,12 +329,14 @@ export function HistoryWindow(): React.JSX.Element {
     setScope(next)
     setAskOpen(false)
     setTrashOpen(false)
+    setRefusal(null)
   }
 
   function showTrash(): void {
     setTrashOpen(true)
     setAskOpen(false)
     setListNotice(null)
+    setRefusal(null)
   }
 
   /** A Meeting restored from the Trash's detail: shown where it is back, in Recent. */
@@ -615,7 +618,7 @@ export function HistoryWindow(): React.JSX.Element {
                   onOpenCitation={openCitation}
                 />
               ) : refusal || (selectedId && missing) ? (
-                <LinkMessage reason={refusal ?? 'unknown-meeting'} />
+                <LinkMessage reason={refusal ?? 'unknown-meeting'} onShowTrash={showTrash} />
               ) : (
                 <p className="empty">Select a Meeting to see its transcript.</p>
               )}

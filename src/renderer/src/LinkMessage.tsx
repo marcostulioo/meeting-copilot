@@ -16,13 +16,27 @@ const MESSAGES: Record<DeepLinkRefusal, { title: string; text: string }> = {
   }
 }
 
-/** Shown in place of a Meeting's detail: why the link the User followed opened none. */
-export function LinkMessage({ reason }: { reason: DeepLinkRefusal }): React.JSX.Element {
+/**
+ * Shown in place of a Meeting's detail: why the link the User followed opened none. For a
+ * Meeting in the Trash it offers the Trash, where it can be restored.
+ */
+export function LinkMessage({
+  reason,
+  onShowTrash
+}: {
+  reason: DeepLinkRefusal
+  onShowTrash(): void
+}): React.JSX.Element {
   const { title, text } = MESSAGES[reason]
   return (
     <div className="link-message" role="status">
       <h2>{title}</h2>
       <p>{text}</p>
+      {reason === 'trashed-meeting' && (
+        <button type="button" onClick={onShowTrash}>
+          Show Trash
+        </button>
+      )}
     </div>
   )
 }
