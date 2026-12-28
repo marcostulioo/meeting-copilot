@@ -35,11 +35,11 @@ const ribbonOf = (over: Partial<Parameters<typeof meetingRibbon>[0]> = {}) =>
   meetingRibbon({ transcript, summary: null, userNotes: '', durationMs: 60_000, ...over })
 
 describe('the Meeting ribbon', () => {
-  test('lays the Speaker turns on the whole Meeting, consecutive Segments of a Speaker as one band', () => {
+  test('lays the Speaker runs on the whole Meeting, consecutive Segments of a Speaker as one band', () => {
     const ribbon = ribbonOf()
 
     expect(ribbon?.lengthMs).toBe(60_000)
-    expect(ribbon?.turns).toEqual([
+    expect(ribbon?.runs).toEqual([
       { speaker: 'Ana', startMs: 0, endMs: 8_000 },
       { speaker: 'Bruno', startMs: 9_000, endMs: 13_000 },
       { speaker: 'Ana', startMs: 14_000, endMs: 18_000 },
@@ -142,7 +142,7 @@ describe('the Meeting ribbon', () => {
       summary: summary({ decisions: [{ text: 'Lançar', evidenceSegmentIds: [1] }] })
     })
 
-    expect(ribbon?.turns).toEqual([])
+    expect(ribbon?.runs).toEqual([])
     expect(ribbon?.ticks).toHaveLength(1)
   })
 

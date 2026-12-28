@@ -1,5 +1,5 @@
 /*
- * The Meeting ribbon (ticket 39): the whole Meeting as a thin track with a band per Speaker turn
+ * The Meeting ribbon (ticket 39): the whole Meeting as a thin track with a band per Speaker run
  * (colours from speakers.css) and a tick wherever a claim takes its evidence or the User marked
  * a moment. It sits in the detail's sticky bar, above the tabs (detail.css); hovering a tick
  * shows the evidence popover of detail.css. Tokens only, never a literal colour (a test checks it).

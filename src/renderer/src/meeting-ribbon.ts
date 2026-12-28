@@ -2,10 +2,10 @@ import { markedMoments } from '../../engine/marked-moments'
 import type { Segment, Summary, SummaryItem } from '../../engine/types'
 import { citedSegments, type JumpTarget } from './evidence-jump'
 import { formatTimestamp } from './format'
-import { speakerTurns, type SpeakerTurn } from './speaker-turns'
+import { speakerRuns, type SpeakerRun } from './speaker-runs'
 
 // The Meeting ribbon (ticket 39): a thin timeline of the whole Meeting at the top of its detail,
-// one band per Speaker turn and a tick wherever a claim of the Summary takes its evidence (and
+// one band per Speaker run and a tick wherever a claim of the Summary takes its evidence (and
 // wherever the User marked a moment). Pure functions of the Meeting; MeetingRibbon.tsx draws it.
 
 /** What a tick stands for: a claim of the Summary, or a moment the User marked. */
@@ -24,7 +24,7 @@ export interface RibbonTick {
 export interface MeetingRibbon {
   /** How long the timeline is: the Meeting's duration, or its transcript's end if later. */
   lengthMs: number
-  turns: SpeakerTurn[]
+  runs: SpeakerRun[]
   /** In time order; claims said at the same moment keep the Summary's order. */
   ticks: RibbonTick[]
 }
@@ -46,7 +46,7 @@ export function meetingRibbon({
   durationMs: number | null
 }): MeetingRibbon | null {
   if (transcript.length === 0) return null
-  const turns = speakerTurns(transcript)
+  const runs = speakerRuns(transcript)
 
   const claim = (kind: TickKind, item: SummaryItem): RibbonTick[] => {
     const cited = citedSegments(transcript, item.evidenceSegmentIds)
@@ -66,9 +66,9 @@ export function meetingRibbon({
     }))
   ].sort((a, b) => a.atMs - b.atMs)
 
-  if (turns.length === 0 && ticks.length === 0) return null
+  if (runs.length === 0 && ticks.length === 0) return null
   const lengthMs = Math.max(durationMs ?? 0, ...transcript.map((s) => s.endMs))
-  return { lengthMs, turns, ticks }
+  return { lengthMs, runs, ticks }
 }
 
 /** Where a moment sits on a ribbon `lengthMs` long, as a percentage of its width. */

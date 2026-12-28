@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Segment } from '../../src/engine/types'
-import { bandOf, speakerTurns } from '../../src/renderer/src/speaker-turns'
+import { bandOf, speakerRuns } from '../../src/renderer/src/speaker-runs'
 
 const segment = (id: number, speaker: string | null, startMs: number, endMs: number): Segment => ({
   id,
@@ -11,10 +11,10 @@ const segment = (id: number, speaker: string | null, startMs: number, endMs: num
   text: `segment ${id}`
 })
 
-describe('Speaker turns', () => {
-  test('joins a Speaker’s Segments with short pauses into one turn, in time order', () => {
+describe('Speaker runs', () => {
+  test('joins a Speaker’s Segments with short pauses into one run, in time order', () => {
     expect(
-      speakerTurns([
+      speakerRuns([
         segment(3, 'Ana', 9_000, 12_000),
         segment(1, 'Me', 0, 3_000),
         segment(2, 'Me', 4_000, 8_000)
@@ -25,17 +25,17 @@ describe('Speaker turns', () => {
     ])
   })
 
-  test('a long pause starts another turn of the same Speaker', () => {
+  test('a long pause starts another run of the same Speaker', () => {
     expect(
-      speakerTurns([segment(1, 'Me', 0, 1_000), segment(2, 'Me', 10_000, 11_000)])
+      speakerRuns([segment(1, 'Me', 0, 1_000), segment(2, 'Me', 10_000, 11_000)])
     ).toHaveLength(2)
   })
 
   test('leaves out Segments with no Speaker', () => {
-    expect(speakerTurns([segment(1, null, 0, 1_000)])).toEqual([])
+    expect(speakerRuns([segment(1, null, 0, 1_000)])).toEqual([])
   })
 
-  test('places a turn on the ribbon as percentages of its length', () => {
+  test('places a run on the ribbon as percentages of its length', () => {
     expect(bandOf({ speaker: 'Me', startMs: 2_500, endMs: 5_000 }, 10_000)).toEqual({
       left: 25,
       width: 25

@@ -68,7 +68,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The live ribbon: a band per Speaker turn on the Meeting's timeline so far. */
+/* The live ribbon: a band per Speaker run on the Meeting's timeline so far. */
 .live-ribbon {
   position: relative;
   flex: 1;

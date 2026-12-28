@@ -50,7 +50,7 @@ const WindowIcon = (): React.JSX.Element => (
 
 /**
  * The small floating window shown while a Meeting is recorded. Full: a header with the recording
- * dot, the time, the live ribbon of Speaker turns, Mark and Stop; the Provisional Transcript as
+ * dot, the time, the live ribbon of Speaker runs, Mark and Stop; the Provisional Transcript as
  * it is produced; the User Notes field. As the pill (the mode is remembered): only the header,
  * docked at the screen edge, sliding the notes out while the pointer is over it. It closes
  * itself once the Meeting stops (from here or anywhere else); closing it does not stop the

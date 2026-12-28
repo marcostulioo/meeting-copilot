@@ -85,7 +85,7 @@ Consecutive Segments of one Speaker shown as one paragraph with one timestamp: h
 _Avoid_: utterance, block
 
 **Meeting ribbon**:
-A thin timeline of a whole Meeting at the top of its detail: one band per Speaker turn in the Speaker's colour, and a tick wherever a Decision, Action Item or Open Question takes its evidence (and wherever the User marked a moment); a tick jumps to its moment in the Final Transcript. The floating window shows the same bands growing live (the live ribbon).
+A thin timeline of a whole Meeting at the top of its detail: one band each time a Speaker talks (Segments of that Speaker less than 2 s apart; shorter than a Turn) in the Speaker's colour, and a tick wherever a Decision, Action Item or Open Question takes its evidence (and wherever the User marked a moment); a tick jumps to its moment in the Final Transcript. The floating window shows the same bands growing live (the live ribbon).
 _Avoid_: timeline, scrubber, waveform
 
 **Transcription model**:

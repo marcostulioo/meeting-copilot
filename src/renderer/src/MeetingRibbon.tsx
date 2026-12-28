@@ -5,13 +5,13 @@ import type { JumpTarget } from './evidence-jump'
 import { formatTimestamp } from './format'
 import { meetingRibbon, tickKindLabel, tickName, tickPosition } from './meeting-ribbon'
 import type { SpeakerColours } from './speaker-colours'
-import { bandOf } from './speaker-turns'
+import { bandOf } from './speaker-runs'
 
 /** A position on the ribbon as a CSS length, without floating-point noise. */
 const percent = (value: number): string => `${Number(value.toFixed(4))}%`
 
 /**
- * The Meeting ribbon: the whole Meeting as a thin timeline, one band per Speaker turn in the
+ * The Meeting ribbon: the whole Meeting as a thin timeline, one band per Speaker run in the
  * Speaker's colour, and a tick wherever a Decision, Action Item or Open Question takes its
  * evidence (and wherever the User marked a moment). Hovering or focusing a tick shows its claim;
  * clicking it jumps there in the Transcript, selects it and pulses it once (not with Reduce
@@ -53,7 +53,7 @@ export function MeetingRibbon({
 
   const ribbon = meetingRibbon({ transcript, summary, userNotes, durationMs })
   if (!ribbon) return null
-  const { lengthMs, turns, ticks } = ribbon
+  const { lengthMs, runs, ticks } = ribbon
   const shown = open === null ? undefined : ticks[open]
   // The ticks change when the User Notes do (marked moments); the Tab stop stays on one of them.
   const stop = Math.min(tabStop, ticks.length - 1)
@@ -90,18 +90,18 @@ export function MeetingRibbon({
     <section className="meeting-ribbon" aria-label="Meeting ribbon">
       <div
         className="ribbon-track"
-        role={turns.length > 0 ? 'img' : undefined}
-        aria-label={turns.length > 0 ? `Speaker turns: ${turns.length}` : undefined}
-        aria-hidden={turns.length > 0 ? undefined : true}
+        role={runs.length > 0 ? 'img' : undefined}
+        aria-label={runs.length > 0 ? `Speaker turns: ${runs.length}` : undefined}
+        aria-hidden={runs.length > 0 ? undefined : true}
       >
-        {turns.map((turn) => {
-          const { left, width } = bandOf(turn, lengthMs)
+        {runs.map((run) => {
+          const { left, width } = bandOf(run, lengthMs)
           return (
             <span
-              key={`${turn.speaker}-${turn.startMs}`}
+              key={`${run.speaker}-${run.startMs}`}
               className="ribbon-band"
-              data-speaker-colour={colours.get(turn.speaker)}
-              title={`${turn.speaker} · ${formatTimestamp(turn.startMs)}–${formatTimestamp(turn.endMs)}`}
+              data-speaker-colour={colours.get(run.speaker)}
+              title={`${run.speaker} · ${formatTimestamp(run.startMs)}–${formatTimestamp(run.endMs)}`}
               style={{ left: percent(left), width: percent(width) }}
             />
           )
