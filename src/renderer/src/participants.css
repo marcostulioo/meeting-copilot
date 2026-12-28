@@ -1,0 +1,120 @@
+/*
+ * Participants and name suggestions (ticket 48), in the Meeting detail header under the Speaker
+ * chips. Base .chip is in history.css, .speaker-dot in speakers.css, the evidence button and
+ * popover in detail.css. Tokens only.
+ */
+
+.participants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.participants-label {
+  color: var(--secondary-label);
+  font: var(--font-callout);
+}
+
+.participants > .error {
+  flex-basis: 100%;
+}
+
+.participant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+  color: var(--label);
+}
+
+button.participant-remove {
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  line-height: 1;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+button.participant-remove:hover,
+button.participant-remove:active:not(:disabled) {
+  color: var(--label);
+  background: var(--hover-fill);
+}
+
+.chip.add-participant {
+  border-style: dashed;
+}
+
+.chip.add-participant:hover {
+  color: var(--label);
+  background: var(--hover-fill);
+}
+
+input.participant-input {
+  width: 200px;
+  min-height: var(--control-height-small);
+  font: var(--font-callout);
+}
+
+/* Suggestions: one quiet line each, the Speaker's dot first, actions at the end. */
+.name-suggestions ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.name-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font: var(--font-callout);
+  background: var(--accent-tint);
+  border-radius: var(--radius-control);
+}
+
+.name-suggestion-text {
+  margin: 0;
+  color: var(--label);
+}
+
+.name-suggestion-text strong {
+  font-weight: 600;
+}
+
+.name-suggestion-reason {
+  color: var(--secondary-label);
+}
+
+/* The evidence button sits in the line here, not in a Summary item's grid. */
+.name-suggestion .evidence {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+button.name-suggestion-accept {
+  min-height: var(--control-height-small);
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  font: var(--font-callout);
+}
