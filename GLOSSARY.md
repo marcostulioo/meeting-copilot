@@ -136,6 +136,10 @@ _Avoid_: URL scheme (in the UI), permalink
 An app outside Meeting Copilot that the User chats with (e.g. Claude Desktop) and that reads the User's Meetings through Meeting Copilot's read-only MCP server, which the assistant starts and stops itself. What it reads follows the assistant's data policy.
 _Avoid_: client, agent, bot
 
+**Command bar**:
+The ⌘K panel of the history window that finds Meetings (by their words and meaning, like search), Folders and commands, and runs the one picked with Return.
+_Avoid_: command palette, launcher, spotlight
+
 **Search by meaning**:
 Search that also finds Segments of recent Meetings saying what the User typed in other words, from vectors computed on the Mac and fused with word search. It reaches back as far as the vector retention Setting (7, 14 or 30 days); older Meetings are found by their words only.
 _Avoid_: semantic search (in the UI), AI search, vector search
