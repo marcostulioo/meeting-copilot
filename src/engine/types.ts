@@ -273,11 +273,20 @@ export interface SummaryItem {
   evidenceSegmentIds: number[]
 }
 
-export interface ActionItem extends SummaryItem {
+/** An Action Item as the Summary provider extracts it, before the User can check it off. */
+export interface GeneratedActionItem extends SummaryItem {
   /** Who took it on, when it was said. */
   owner: string | null
   /** When it is due, as said in the Meeting (e.g. "next Friday"), when it was said. */
   dueDate: string | null
+}
+
+export interface ActionItem extends GeneratedActionItem {
+  /**
+   * Whether the User checked it off. Stored per Meeting by the item's text (see
+   * `actionItemKey`), so a regenerated Summary keeps it for an item with the same text.
+   */
+  done: boolean
 }
 
 export interface Summary {

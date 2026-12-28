@@ -86,7 +86,7 @@ describe('the Meeting list', () => {
         title: 'Planning',
         summary: summary({
           actionItems: [
-            { text: 'Ana corrige', evidenceSegmentIds: [], owner: null, dueDate: null }
+            { text: 'Ana corrige', evidenceSegmentIds: [], owner: null, dueDate: null, done: false }
           ],
           decisions: [{ text: 'O bug do login é a prioridade', evidenceSegmentIds: [] }]
         })

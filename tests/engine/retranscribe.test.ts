@@ -222,6 +222,7 @@ describe('re-transcribing a Meeting', () => {
     const t = await start()
     const meeting = await keptMeeting(t)
     expect(meeting.summary?.stale).toBe(false)
+    t.engine.setActionItemDone(meeting.id, 'Preparar a pauta.', true)
     t.engine.updateSettings({ transcriptionModel: SMALL })
 
     const again = await retranscribe(t, meeting.id)
@@ -232,9 +233,9 @@ describe('re-transcribing a Meeting', () => {
     expect(again.summary!.decisions).toEqual([
       { text: 'Começar já.', evidenceSegmentIds: [idOf('Tudo otimo.')] }
     ])
-    // "Vamos começar." is no longer heard: its evidence is gone, the item stays.
+    // "Vamos começar." is no longer heard: its evidence is gone, the item stays, still checked.
     expect(again.summary!.actionItems).toEqual([
-      { text: 'Preparar a pauta.', owner: null, dueDate: null, evidenceSegmentIds: [] }
+      { text: 'Preparar a pauta.', owner: null, dueDate: null, evidenceSegmentIds: [], done: true }
     ])
     expect(again.summary!.openQuestions).toEqual([
       { text: 'Quem abre?', evidenceSegmentIds: [idOf('Bom dia!')] }

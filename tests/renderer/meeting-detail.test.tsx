@@ -43,7 +43,8 @@ const summary: Summary = {
       text: 'Preparar o release notes',
       owner: 'Bruno',
       dueDate: 'quinta',
-      evidenceSegmentIds: [13]
+      evidenceSegmentIds: [13],
+      done: false
     }
   ],
   openQuestions: [{ text: 'O suporte estará pronto?', evidenceSegmentIds: [15, 99] }],

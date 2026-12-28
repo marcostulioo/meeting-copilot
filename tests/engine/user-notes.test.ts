@@ -191,7 +191,8 @@ describe('User Notes in the Summary', () => {
         text: 'Ana cuida do release',
         owner: 'Ana',
         dueDate: null,
-        evidenceSegmentIds: [after.finalTranscript[1].id]
+        evidenceSegmentIds: [after.finalTranscript[1].id],
+        done: false
       }
     ])
   })

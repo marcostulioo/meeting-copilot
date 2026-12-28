@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { actionItemKey } from './action-items'
 import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retranscription'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
 import { storedSummaryTemplateId } from './summary-templates'
@@ -10,6 +11,7 @@ import type {
   Folder,
   FolderRef,
   FolderScope,
+  GeneratedActionItem,
   Meeting,
   MeetingSource,
   MeetingStage,
@@ -233,6 +235,17 @@ const migrations: string[] = [
   ALTER TABLE meetings ADD COLUMN summary_template TEXT;
   ALTER TABLE summaries ADD COLUMN template TEXT NOT NULL DEFAULT 'default';
   UPDATE meetings SET summary_template = 'default' WHERE id IN (SELECT meeting_id FROM summaries);
+  `,
+  // Action Item checkboxes (ticket 45): the Action Items the User checked off in one Meeting, by
+  // the key of their text (see action-items.ts), so a regenerated Summary keeps the state of an
+  // item with the same text. Saving a Summary deletes the keys it no longer has.
+  `
+  CREATE TABLE action_items_done (
+    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    item_key TEXT NOT NULL,
+    done_at TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, item_key)
+  );
   `
 ]
 
@@ -298,10 +311,45 @@ interface SummaryRow {
   items: string
   stale: 0 | 1
   template: string
+  /** JSON list of the keys of its Action Items the User checked off (see DONE_KEYS). */
+  done_keys: string
 }
 
-/** The part of a Summary stored as JSON. */
-type SummaryItems = Pick<Summary, 'decisions' | 'actionItems' | 'openQuestions'>
+/**
+ * The part of a Summary stored as JSON: its items as generated, without the done state, which
+ * lives in action_items_done.
+ */
+interface SummaryItems {
+  decisions: SummaryItem[]
+  actionItems: GeneratedActionItem[]
+  openQuestions: SummaryItem[]
+}
+
+/** The keys of the Action Items checked off in the Meeting "m", as a JSON list. */
+const DONE_KEYS = `(SELECT json_group_array(d.item_key) FROM action_items_done d
+  WHERE d.meeting_id = m.id) AS done_keys`
+
+/** A Summary's items as stored: Action Items without their done state. */
+const toStoredItems = (summary: {
+  decisions: SummaryItem[]
+  actionItems: GeneratedActionItem[]
+  openQuestions: SummaryItem[]
+}): SummaryItems => ({
+  decisions: summary.decisions,
+  actionItems: summary.actionItems.map(({ text, evidenceSegmentIds, owner, dueDate }) => ({
+    text,
+    evidenceSegmentIds,
+    owner,
+    dueDate
+  })),
+  openQuestions: summary.openQuestions
+})
+
+/** The Action Items stored as JSON, each with whether its key is among the done keys. */
+function withDoneState(actionItems: GeneratedActionItem[], doneKeys: string): ActionItem[] {
+  const done = new Set(JSON.parse(doneKeys) as string[])
+  return actionItems.map((item) => ({ ...item, done: done.has(actionItemKey(item.text)) }))
+}
 
 interface SegmentRow {
   id: number
@@ -625,15 +673,12 @@ export class Store {
    */
   saveSummary(
     id: string,
-    summary: Omit<Summary, 'stale'>,
+    summary: Omit<Summary, 'stale' | 'actionItems'> & { actionItems: GeneratedActionItem[] },
     title: string,
     mainLanguage: string
   ): void {
-    const items: SummaryItems = {
-      decisions: summary.decisions,
-      actionItems: summary.actionItems,
-      openQuestions: summary.openQuestions
-    }
+    const items = toStoredItems(summary)
+    const keys = summary.actionItems.map((item) => actionItemKey(item.text))
     this.transaction(() => {
       this.db
         .prepare(
@@ -655,7 +700,33 @@ export class Store {
            WHERE id = ?`
         )
         .run(mainLanguage, title, summary.template, id)
+      // The done state of items the new Summary dropped is forgotten (see action-items.ts).
+      this.db
+        .prepare(
+          `DELETE FROM action_items_done
+           WHERE meeting_id = ? AND item_key NOT IN (SELECT value FROM json_each(?))`
+        )
+        .run(id, JSON.stringify(keys))
     })
+  }
+
+  /**
+   * Checks the Action Item whose text has this key off in the Meeting, `at` being when (ISO
+   * 8601), or opens it again.
+   */
+  setActionItemDone(id: string, key: string, done: boolean, at: string): void {
+    if (done) {
+      this.db
+        .prepare(
+          `INSERT INTO action_items_done (meeting_id, item_key, done_at) VALUES (?, ?, ?)
+           ON CONFLICT (meeting_id, item_key) DO NOTHING`
+        )
+        .run(id, key, at)
+    } else {
+      this.db
+        .prepare('DELETE FROM action_items_done WHERE meeting_id = ? AND item_key = ?')
+        .run(id, key)
+    }
   }
 
   /**
@@ -699,11 +770,11 @@ export class Store {
         ...item,
         evidenceSegmentIds: move(item.evidenceSegmentIds)
       })
-      const items: SummaryItems = {
+      const items = toStoredItems({
         decisions: summary.decisions.map(withMovedEvidence),
         actionItems: summary.actionItems.map(withMovedEvidence),
         openQuestions: summary.openQuestions.map(withMovedEvidence)
-      }
+      })
       this.db
         .prepare('UPDATE summaries SET items = ?, stale = 1 WHERE meeting_id = ?')
         .run(JSON.stringify(items), id)
@@ -733,13 +804,15 @@ export class Store {
   getSummary(id: string): Summary | null {
     const row = this.db
       .prepare(
-        'SELECT provider, model, created_at, items, stale, template FROM summaries WHERE meeting_id = ?'
+        `SELECT s.provider, s.model, s.created_at, s.items, s.stale, s.template, ${DONE_KEYS}
+         FROM summaries s JOIN meetings m ON m.id = s.meeting_id WHERE s.meeting_id = ?`
       )
       .get(id) as unknown as SummaryRow | undefined
     if (!row) return null
     const items = JSON.parse(row.items) as SummaryItems
     return {
       ...items,
+      actionItems: withDoneState(items.actionItems, row.done_keys),
       provider: row.provider,
       model: row.model,
       createdAt: row.created_at,
@@ -774,7 +847,8 @@ export class Store {
     const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
-        `SELECT m.id, m.title, m.created_at, m.folder_id, f.name AS folder_name, s.items, s.stale
+        `SELECT m.id, m.title, m.created_at, m.folder_id, f.name AS folder_name, s.items, s.stale,
+           ${DONE_KEYS}
          FROM summaries s
          JOIN meetings m ON m.id = s.meeting_id
          LEFT JOIN folders f ON f.id = m.folder_id
@@ -785,16 +859,18 @@ export class Store {
       MeetingRow,
       'id' | 'title' | 'created_at' | 'folder_id' | 'folder_name'
     > &
-      Pick<SummaryRow, 'items' | 'stale'>)[]
+      Pick<SummaryRow, 'items' | 'stale' | 'done_keys'>)[]
     return rows.flatMap((row) =>
-      (JSON.parse(row.items) as SummaryItems).actionItems.map((actionItem) => ({
-        meetingId: row.id,
-        meetingTitle: row.title,
-        meetingCreatedAt: row.created_at,
-        meetingFolder: row.folder_id ? { id: row.folder_id, name: row.folder_name! } : null,
-        summaryStale: row.stale === 1,
-        actionItem
-      }))
+      withDoneState((JSON.parse(row.items) as SummaryItems).actionItems, row.done_keys).map(
+        (actionItem) => ({
+          meetingId: row.id,
+          meetingTitle: row.title,
+          meetingCreatedAt: row.created_at,
+          meetingFolder: row.folder_id ? { id: row.folder_id, name: row.folder_name! } : null,
+          summaryStale: row.stale === 1,
+          actionItem
+        })
+      )
     )
   }
 

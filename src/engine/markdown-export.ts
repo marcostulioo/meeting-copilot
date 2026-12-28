@@ -182,7 +182,8 @@ function summaryLines(
     ...section(
       heading('Action Items'),
       summary.actionItems.map(
-        (a) => `- [ ] ${oneLine(a.text)}${actionItemDetails(a)}${evidenceTimes(a, startOf, stamp)}`
+        (a) =>
+          `- [${a.done ? 'x' : ' '}] ${oneLine(a.text)}${actionItemDetails(a)}${evidenceTimes(a, startOf, stamp)}`
       ),
       'No Action Items were taken on.'
     ),

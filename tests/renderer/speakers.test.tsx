@@ -30,7 +30,13 @@ const transcript: Segment[] = [
 const summary: Summary = {
   decisions: [],
   actionItems: [
-    { text: 'Terminar a integração', owner: 'Speaker 2', dueDate: 'sexta', evidenceSegmentIds: [2] }
+    {
+      text: 'Terminar a integração',
+      owner: 'Speaker 2',
+      dueDate: 'sexta',
+      evidenceSegmentIds: [2],
+      done: false
+    }
   ],
   openQuestions: [],
   provider: 'openrouter',

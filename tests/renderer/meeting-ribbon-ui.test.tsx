@@ -32,7 +32,13 @@ const transcript: Segment[] = [
 const summary: Summary = {
   decisions: [{ text: 'Lançar na sexta', evidenceSegmentIds: [14, 12] }],
   actionItems: [
-    { text: 'Preparar o release notes', owner: 'Bruno', dueDate: null, evidenceSegmentIds: [13] }
+    {
+      text: 'Preparar o release notes',
+      owner: 'Bruno',
+      dueDate: null,
+      evidenceSegmentIds: [13],
+      done: false
+    }
   ],
   openQuestions: [{ text: 'O suporte estará pronto?', evidenceSegmentIds: [15] }],
   provider: 'openrouter',

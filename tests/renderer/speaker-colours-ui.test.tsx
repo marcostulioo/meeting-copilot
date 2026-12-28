@@ -35,10 +35,28 @@ const transcript: Segment[] = [
 const summary: Summary = {
   decisions: [],
   actionItems: [
-    { text: 'Mandar o relatório', owner: 'Marcos', dueDate: null, evidenceSegmentIds: [2] },
-    { text: 'Revisar o texto', owner: 'Me', dueDate: null, evidenceSegmentIds: [2] },
-    { text: 'Terminar a integração', owner: 'speaker 2', dueDate: null, evidenceSegmentIds: [3] },
-    { text: 'Ligar para o fornecedor', owner: 'João', dueDate: null, evidenceSegmentIds: [1] }
+    {
+      text: 'Mandar o relatório',
+      owner: 'Marcos',
+      dueDate: null,
+      evidenceSegmentIds: [2],
+      done: false
+    },
+    { text: 'Revisar o texto', owner: 'Me', dueDate: null, evidenceSegmentIds: [2], done: false },
+    {
+      text: 'Terminar a integração',
+      owner: 'speaker 2',
+      dueDate: null,
+      evidenceSegmentIds: [3],
+      done: false
+    },
+    {
+      text: 'Ligar para o fornecedor',
+      owner: 'João',
+      dueDate: null,
+      evidenceSegmentIds: [1],
+      done: false
+    }
   ],
   openQuestions: [],
   provider: 'openrouter',

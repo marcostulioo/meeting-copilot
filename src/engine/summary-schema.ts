@@ -1,11 +1,11 @@
-import type { ActionItem, SummaryItem } from './types'
+import type { GeneratedActionItem, SummaryItem } from './types'
 
 /** What the model returns for a Meeting, once validated: the Summary plus a title and the main language. */
 export interface GeneratedSummary {
   title: string
   mainLanguage: string
   decisions: SummaryItem[]
-  actionItems: ActionItem[]
+  actionItems: GeneratedActionItem[]
   openQuestions: SummaryItem[]
 }
 

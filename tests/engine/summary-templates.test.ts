@@ -309,17 +309,16 @@ describe('Summary templates', () => {
 
   test('Summaries made before templates read as made with the Default template', async () => {
     // A deliberate exception to "only the public interface": an upgrade can only be tested from
-    // a database an older version left behind, so this takes the template columns out of a new
-    // database, sets the schema version back one and adds a Meeting with a Summary by hand.
+    // a database an older version left behind, so this takes the template columns (migration 13)
+    // and what later migrations added out of a new database, sets the schema version back to 12
+    // and adds a Meeting with a Summary by hand.
     const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-test-'))
     dataDirs.push(dataDir)
     const first = await startEngine(dataDir)
     await first.engine.close()
     const db = new DatabaseSync(join(dataDir, 'meeting-copilot.sqlite'))
-    const { user_version: version } = db.prepare('PRAGMA user_version').get() as {
-      user_version: number
-    }
     db.exec(`
+      DROP TABLE action_items_done;
       ALTER TABLE meetings DROP COLUMN summary_template;
       ALTER TABLE summaries DROP COLUMN template;
       INSERT INTO meetings (id, source, stage, title, created_at) VALUES
@@ -328,7 +327,7 @@ describe('Summary templates', () => {
       INSERT INTO summaries (meeting_id, provider, model, created_at, items) VALUES
         ('old', 'openrouter', 'x/y', '2026-01-01T11:00:00.000Z',
          '{"decisions":[],"actionItems":[],"openQuestions":[]}');
-      PRAGMA user_version = ${version - 1};
+      PRAGMA user_version = 12;
     `)
     db.close()
 

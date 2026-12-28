@@ -47,9 +47,10 @@ const summary = (overrides: Partial<Summary> = {}): Summary => ({
       text: 'Preparar o release notes',
       owner: 'Ana',
       dueDate: 'quinta',
-      evidenceSegmentIds: [13]
+      evidenceSegmentIds: [13],
+      done: false
     },
-    { text: 'Avisar o suporte', owner: null, dueDate: null, evidenceSegmentIds: [15] }
+    { text: 'Avisar o suporte', owner: null, dueDate: null, evidenceSegmentIds: [15], done: false }
   ],
   openQuestions: [{ text: 'O suporte estará pronto?', evidenceSegmentIds: [15] }],
   provider: 'openrouter',

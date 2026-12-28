@@ -144,8 +144,20 @@ describe('the Markdown of a Meeting', () => {
         summary: aSummary({
           decisions: [{ text: 'Ship on Friday', evidenceSegmentIds: [1] }],
           actionItems: [
-            { text: 'Write the notes', owner: 'Ana', dueDate: 'Thursday', evidenceSegmentIds: [2] },
-            { text: 'Tell support', owner: null, dueDate: null, evidenceSegmentIds: [3, 1, 3] }
+            {
+              text: 'Write the notes',
+              owner: 'Ana',
+              dueDate: 'Thursday',
+              evidenceSegmentIds: [2],
+              done: true
+            },
+            {
+              text: 'Tell support',
+              owner: null,
+              dueDate: null,
+              evidenceSegmentIds: [3, 1, 3],
+              done: false
+            }
           ],
           openQuestions: [{ text: 'Is support\nready?', evidenceSegmentIds: [3] }]
         })
@@ -166,7 +178,7 @@ describe('the Markdown of a Meeting', () => {
         '',
         '### Action Items',
         '',
-        `- [ ] Write the notes (owner: Ana; due: Thursday) ${at('0:04', 4)}`,
+        `- [x] Write the notes (owner: Ana; due: Thursday) ${at('0:04', 4)}`,
         `- [ ] Tell support ${at('0:00', 0)} ${at('0:09', 9)}`,
         '',
         '### Open Questions',
@@ -276,7 +288,13 @@ describe('the Markdown of a Meeting', () => {
         summary: aSummary({
           decisions: [{ text: 'Ship it', evidenceSegmentIds: [99] }],
           actionItems: [
-            { text: 'Write the notes', owner: null, dueDate: 'Friday', evidenceSegmentIds: [1] }
+            {
+              text: 'Write the notes',
+              owner: null,
+              dueDate: 'Friday',
+              evidenceSegmentIds: [1],
+              done: false
+            }
           ]
         })
       })

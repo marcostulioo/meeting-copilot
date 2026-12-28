@@ -2,7 +2,7 @@
 // Decisions, Action Items and Open Questions it found (evals/lib/item-matching.ts), whether
 // the found Action Items name the right owner and due date, and whether each found item's
 // evidence Segments are where the meeting actually said it. Documented in evals/README.md.
-import type { ActionItem, Segment, SummaryItem } from '../../src/engine/types'
+import type { GeneratedActionItem, Segment, SummaryItem } from '../../src/engine/types'
 import type { ExpectedItem, MeetingGroundTruth } from './ground-truth'
 import { dice, itemTokens, matchItems } from './item-matching'
 import { normalizeForWer } from './normalize'
@@ -10,7 +10,7 @@ import { normalizeForWer } from './normalize'
 /** The items of a generated Summary. */
 export interface GeneratedItems {
   decisions: SummaryItem[]
-  actionItems: ActionItem[]
+  actionItems: GeneratedActionItem[]
   openQuestions: SummaryItem[]
 }
 

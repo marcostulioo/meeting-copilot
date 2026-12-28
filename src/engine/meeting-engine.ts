@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
+import { actionItemKey } from './action-items'
 import { AfconvertDecoder, type AudioDecoder } from './audio-decoder'
 import { renderContext, renderCopyableText, renderMeetingMarkdown } from './markdown-export'
 import {
@@ -351,6 +352,15 @@ export interface MeetingEngine {
    * Summary to apply them to an existing one). Throws for an unknown Meeting.
    */
   setUserNotes(meetingId: string, notes: string): void
+  /**
+   * Checks an Action Item of the Meeting's Summary off (`done` true) or opens it again, the item
+   * named by its text. Stored in the Meeting, shown by the export (`- [x]`), Copy as context and
+   * the MCP server. A regenerated Summary keeps the state of an item with the same text, ignoring
+   * case, accents, punctuation and spacing (see action-items.ts); items it drops are forgotten.
+   * Throws for an unknown Meeting (or one in the Trash), one with no Summary, or text its Summary
+   * has no Action Item for (e.g. regenerated meanwhile).
+   */
+  setActionItemDone(meetingId: string, text: string, done: boolean): void
   /**
    * Mark moment: adds "★ Marked at <time>" on a line of its own at the end of the recording
    * Meeting's User Notes, the time being how far its audio has got (the clock of its
@@ -1917,6 +1927,18 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const trimmed = title.trim()
       if (trimmed === '') throw new Error('A Meeting title cannot be blank')
       if (!store.setTitle(id, trimmed)) throw new Error(`Meeting not found: ${id}`)
+    },
+
+    setActionItemDone(meetingId, text, done) {
+      assertOpen()
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      const summary = store.getSummary(meetingId)
+      if (!summary) throw new Error('This Meeting has no Summary')
+      const key = actionItemKey(text)
+      if (!summary.actionItems.some((item) => actionItemKey(item.text) === key)) {
+        throw new Error('This Action Item is no longer in the Summary: regenerated meanwhile?')
+      }
+      store.setActionItemDone(meetingId, key, done, now().toISOString())
     },
 
     renameSpeaker(meetingId, label, name) {

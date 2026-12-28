@@ -63,7 +63,13 @@ describe('the Meeting ribbon', () => {
       summary: summary({
         decisions: [{ text: 'Lançar na sexta', evidenceSegmentIds: [4, 2] }],
         actionItems: [
-          { text: 'Preparar as notas', owner: 'Bruno', dueDate: null, evidenceSegmentIds: [3] }
+          {
+            text: 'Preparar as notas',
+            owner: 'Bruno',
+            dueDate: null,
+            evidenceSegmentIds: [3],
+            done: false
+          }
         ],
         openQuestions: [{ text: 'O suporte estará pronto?', evidenceSegmentIds: [5] }]
       })
@@ -112,7 +118,9 @@ describe('the Meeting ribbon', () => {
       summary: summary({
         decisions: [{ text: 'A decision', evidenceSegmentIds: [3] }],
         openQuestions: [{ text: 'A question', evidenceSegmentIds: [3] }],
-        actionItems: [{ text: 'An action', owner: null, dueDate: null, evidenceSegmentIds: [3] }]
+        actionItems: [
+          { text: 'An action', owner: null, dueDate: null, evidenceSegmentIds: [3], done: false }
+        ]
       })
     })
 
