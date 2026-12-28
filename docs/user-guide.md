@@ -176,6 +176,6 @@ Claude gets the same links next to every time it reads, and is asked to keep the
 
 ### Deep links
 
-A link `meetingcopilot://meeting/<id>?t=<seconds>` opens the history window at that Meeting, on its Transcript, at that moment (`?t=` is optional). It works when Meeting Copilot is closed too: the link starts it. If the Meeting was deleted (or recorded on another Mac), the window says **Meeting not found**; if it is in the Trash, **Meeting in the Trash**; a `meetingcopilot://` link that isn't to a Meeting opens nothing and says so. A link can only open a Meeting: it never changes anything.
+A link `meetingcopilot://meeting/<id>?t=<seconds>` opens the history window at that Meeting, on its Transcript, at that moment (`?t=` is optional). It works when Meeting Copilot is closed too: the link starts it. If the Meeting was deleted (or recorded on another Mac), the window says **Meeting not found**; if it is in the Trash, **Meeting in the Trash**, with **Show Trash** to restore it; a `meetingcopilot://` link that isn't to a Meeting opens nothing and says so. A link can only open a Meeting: it never changes anything.
 
 What Claude reads is sent to Claude and follows its data policy, not the zero-data-retention routing Meeting Copilot uses for Summaries. Audio is never reachable from the server.
