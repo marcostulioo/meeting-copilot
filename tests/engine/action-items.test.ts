@@ -247,6 +247,22 @@ describe('a regenerated Summary', () => {
       ['Avisar o Suporte!', true]
     ])
   })
+
+  test('an item with no letter or digit is matched by its text as written', async () => {
+    let meeting: MeetingDetail
+    ;({ t, meeting } = await readyMeeting())
+    const odd = (s: Segment[]): SummaryContent =>
+      summaryWith([item('???', s[1]), item('!!!', s[2])])
+
+    await regenerateAs(t, meeting.id, odd)
+    t.engine.setActionItemDone(meeting.id, '???', true)
+    const again = await regenerateAs(t, meeting.id, odd)
+
+    expect(doneOf(again)).toEqual([
+      ['???', true],
+      ['!!!', false]
+    ])
+  })
 })
 
 describe('the done state in exports', () => {
