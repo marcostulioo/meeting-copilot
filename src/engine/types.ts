@@ -442,6 +442,12 @@ export type EngineEvent =
    */
   | { type: 'provisional-segments'; meetingId: string; segments: Segment[] }
   /**
+   * The User marked a moment of the recording Meeting (Mark moment): `line` ("★ Marked at 0:42")
+   * was added to its User Notes, on a line of its own at the end. A window editing those notes
+   * adds the same line to what it shows, so its next save keeps the mark.
+   */
+  | { type: 'moment-marked'; meetingId: string; atMs: number; line: string }
+  /**
    * The Segments of a ready Meeting can now be found by meaning (search by meaning indexed them).
    */
   | { type: 'meeting-indexed'; meetingId: string }
@@ -449,5 +455,11 @@ export type EngineEvent =
   | { type: 'embedder-stopped'; reason: EmbedderStopReason }
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
+
+/**
+ * How the floating Provisional Transcript window shows itself during a call: the full window,
+ * or the compact pill docked at the screen edge. Remembered between Meetings.
+ */
+export type FloatingWindowMode = 'full' | 'pill'
 
 export type EngineEventListener = (event: EngineEvent) => void

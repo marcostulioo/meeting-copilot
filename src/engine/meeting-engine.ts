@@ -64,6 +64,7 @@ import type {
   EngineEventListener,
   ExportSettings,
   Folder,
+  FloatingWindowMode,
   FolderScope,
   Meeting,
   MeetingDetail,
@@ -79,7 +80,13 @@ import type {
   Speaker,
   UnavailableReason
 } from './types'
-import { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
+import {
+  DEFAULT_GLOBAL_SHORTCUT,
+  DEFAULT_MARK_SHORTCUT,
+  normalizeShortcut,
+  shortcutSymbols
+} from './shortcut'
+import { markedMomentLine, withLineAdded, type MarkedMoment } from './marked-moments'
 import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
 import { ServerRegistry } from './server-registry'
@@ -339,6 +346,13 @@ export interface MeetingEngine {
    */
   setUserNotes(meetingId: string, notes: string): void
   /**
+   * Mark moment: adds "★ Marked at <time>" on a line of its own at the end of the recording
+   * Meeting's User Notes, the time being how far its audio has got (the clock of its
+   * transcripts), and emits "moment-marked". The next Summary is told to weigh what was said
+   * around each mark. Throws for a Meeting that is not being recorded.
+   */
+  markMoment(meetingId: string): MarkedMoment
+  /**
    * Deletes the Meeting and everything produced from it: Final Transcript, Summary, search
    * entries and audio files. A Meeting still being transcribed or summarized is dropped when
    * its job ends.
@@ -391,6 +405,21 @@ export interface MeetingEngine {
    * reason the User can read for one that is not a valid shortcut, keeping the one it had.
    */
   setGlobalShortcut(accelerator: string): string
+  /**
+   * The global shortcut that marks a moment of the recording Meeting ("Alt+Command+K" until the
+   * User changes it). Like the recording shortcut, the engine only stores it.
+   */
+  getMarkShortcut(): string
+  /**
+   * Stores a new Mark moment shortcut and returns it as stored. Throws a reason the User can
+   * read for an invalid one or the one that starts and stops a Meeting (and `setGlobalShortcut`
+   * refuses this one), keeping the one it had.
+   */
+  setMarkShortcut(accelerator: string): string
+  /** Whether the floating window shows in full or as the pill: "full" until the User picks. */
+  getFloatingWindowMode(): FloatingWindowMode
+  /** Remembers the floating window's mode for the next Meetings. Throws for an unknown mode. */
+  setFloatingWindowMode(mode: FloatingWindowMode): void
   /** The User's Settings, with where the OpenRouter API key comes from (never the key itself). */
   getSettings(): SettingsState
   /**
@@ -446,6 +475,9 @@ const WORKING_STAGES: MeetingStage[] = ['transcribing', 'separating-speakers', '
 const BUSY_STAGES: MeetingStage[] = ['recording', ...WORKING_STAGES]
 const EXPORT_SETTINGS_KEY = 'export'
 const GLOBAL_SHORTCUT_KEY = 'globalShortcut'
+const MARK_SHORTCUT_KEY = 'markShortcut'
+const FLOATING_WINDOW_MODE_KEY = 'floatingWindowMode'
+const FLOATING_WINDOW_MODES: readonly FloatingWindowMode[] = ['full', 'pill']
 const DEFAULT_EXPORT_SETTINGS: ExportSettings = { autoExport: false, folder: null }
 
 /** A live Meeting's transcription: the Segments of all its Channels, merged in time order. */
@@ -1145,6 +1177,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     if (segments.length > 0) emit({ type: 'provisional-segments', meetingId, segments })
   }
 
+  /** A stored global shortcut, checked again as Settings are: one only a hand-edited database could hold falls back to the default. */
+  const storedShortcut = (key: string, fallback: string): string => {
+    const stored = store.getSetting<unknown>(key)
+    try {
+      return typeof stored === 'string' ? normalizeShortcut(stored) : fallback
+    } catch {
+      return fallback
+    }
+  }
+
   const recordingOf = (meetingId: string): LiveRecording => {
     const recording = recordings.get(meetingId)
     if (!recording) throw new Error(`No Meeting is recording with id ${meetingId}`)
@@ -1664,20 +1706,48 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     getGlobalShortcut() {
       assertOpen()
-      const stored = store.getSetting<unknown>(GLOBAL_SHORTCUT_KEY)
-      // Checked again, as Settings are: a value only a hand-edited database could hold is dropped.
-      try {
-        return typeof stored === 'string' ? normalizeShortcut(stored) : DEFAULT_GLOBAL_SHORTCUT
-      } catch {
-        return DEFAULT_GLOBAL_SHORTCUT
-      }
+      return storedShortcut(GLOBAL_SHORTCUT_KEY, DEFAULT_GLOBAL_SHORTCUT)
     },
 
     setGlobalShortcut(accelerator) {
       assertOpen()
       const shortcut = normalizeShortcut(accelerator)
+      if (shortcut === storedShortcut(MARK_SHORTCUT_KEY, DEFAULT_MARK_SHORTCUT)) {
+        throw new Error(`${shortcutSymbols(shortcut)} already marks a moment: choose another`)
+      }
       store.setSetting(GLOBAL_SHORTCUT_KEY, shortcut)
       return shortcut
+    },
+
+    getMarkShortcut() {
+      assertOpen()
+      return storedShortcut(MARK_SHORTCUT_KEY, DEFAULT_MARK_SHORTCUT)
+    },
+
+    setMarkShortcut(accelerator) {
+      assertOpen()
+      const shortcut = normalizeShortcut(accelerator)
+      if (shortcut === storedShortcut(GLOBAL_SHORTCUT_KEY, DEFAULT_GLOBAL_SHORTCUT)) {
+        throw new Error(
+          `${shortcutSymbols(shortcut)} already starts and stops a Meeting: choose another`
+        )
+      }
+      store.setSetting(MARK_SHORTCUT_KEY, shortcut)
+      return shortcut
+    },
+
+    getFloatingWindowMode() {
+      assertOpen()
+      const stored = store.getSetting<unknown>(FLOATING_WINDOW_MODE_KEY)
+      return FLOATING_WINDOW_MODES.find((mode) => mode === stored) ?? 'full'
+    },
+
+    setFloatingWindowMode(mode) {
+      assertOpen()
+      if (!FLOATING_WINDOW_MODES.includes(mode)) {
+        throw new Error(`"${String(mode)}" is not a floating window mode`)
+      }
+      store.setSetting(FLOATING_WINDOW_MODE_KEY, mode)
     },
 
     async regenerateSummary(id) {
@@ -1770,6 +1840,17 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       assertOpen()
       if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
       store.setUserNotes(meetingId, notes.trim() === '' ? '' : notes)
+    },
+
+    markMoment(meetingId) {
+      assertOpen()
+      const recording = recordings.get(meetingId)
+      if (!recording) throw new Error(`The Meeting ${meetingId} is not being recorded`)
+      const atMs = recording.durationMs
+      const line = markedMomentLine(atMs)
+      store.setUserNotes(meetingId, withLineAdded(store.getUserNotes(meetingId), line))
+      emit({ type: 'moment-marked', meetingId, atMs, line })
+      return { atMs, line }
     },
 
     async deleteMeeting(id) {

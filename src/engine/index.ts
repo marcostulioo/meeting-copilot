@@ -28,7 +28,13 @@ export { openMeetingReader } from './meeting-reader'
 export type { MeetingReader, StoredActionItem } from './meeting-reader'
 export { DATABASE_FILE } from './store'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
-export { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
+export {
+  DEFAULT_GLOBAL_SHORTCUT,
+  DEFAULT_MARK_SHORTCUT,
+  normalizeShortcut,
+  shortcutSymbols
+} from './shortcut'
+export type { MarkedMoment } from './marked-moments'
 // Which known Whisper models are downloaded, e.g. for a first-run check.
 export { downloadCommand, listTranscriptionModels } from './transcription-models'
 export { defaultWhisperServerPath } from './whisper-server-path'

@@ -200,6 +200,11 @@ export class LiveRecording {
     this.warnSilentChannels()
   }
 
+  /** How far the Meeting's timeline has got: the audio of the Channel furthest ahead, in ms. */
+  get durationMs(): number {
+    return Math.round((this.furthestSamples() / LIVE_SAMPLE_RATE) * 1000)
+  }
+
   /** Closes the files, which stay on disk, and describes what each Channel recorded. */
   finish(): RecordedChannel[] {
     return [...this.channels].flatMap(([channel, { file, hasSound }]) => {

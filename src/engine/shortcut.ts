@@ -1,6 +1,9 @@
 /** The global shortcut until the User changes it: ⌥⌘R. */
 export const DEFAULT_GLOBAL_SHORTCUT = 'Alt+Command+R'
 
+/** The Mark moment shortcut until the User changes it: ⌥⌘K. */
+export const DEFAULT_MARK_SHORTCUT = 'Alt+Command+K'
+
 /** Modifiers as Electron accepts them, by lowercase name, and how they are stored. */
 const MODIFIERS: Record<string, string> = {
   control: 'Control',
@@ -75,3 +78,12 @@ export function normalizeShortcut(accelerator: string): string {
   if (!stored) throw new Error(`"${written}" is not a shortcut: "${key}" is not a key it can use`)
   return [...MODIFIER_ORDER.filter((m) => modifiers.has(m)), stored].join('+')
 }
+
+const SYMBOLS: Record<string, string> = { Control: '⌃', Alt: '⌥', Shift: '⇧', Command: '⌘' }
+
+/** A stored shortcut as macOS menus show it: "Alt+Command+R" → "⌥⌘R". */
+export const shortcutSymbols = (stored: string): string =>
+  stored
+    .split('+')
+    .map((part, index, parts) => (index < parts.length - 1 ? SYMBOLS[part] : part))
+    .join('')
