@@ -539,10 +539,12 @@ export function MeetingView({
             {summaryError && <p className="error">{summaryError}</p>}
             {meeting.summary ? (
               <SummaryView
+                meetingId={meeting.id}
                 summary={meeting.summary}
                 transcript={meeting.finalTranscript}
                 colours={colours}
                 onJump={jumpTo}
+                onChanged={onChanged}
               />
             ) : (
               !meeting.summaryFailureReason &&
@@ -852,19 +854,48 @@ function SpeakerForm({
   )
 }
 
-/** The Summary as a typeset list: Decisions, Action Items and Open Questions. */
+/**
+ * The Summary as a typeset list: Decisions, Action Items (each with a checkbox the User checks
+ * off) and Open Questions.
+ */
 function SummaryView({
+  meetingId,
   summary,
   transcript,
   colours,
-  onJump
+  onJump,
+  onChanged
 }: {
+  meetingId: string
   summary: Summary
   transcript: Segment[]
   /** The colours of the Meeting's Speakers, for the owner chips and the evidence. */
   colours: SpeakerColours
   onJump(target: JumpTarget): void
+  /** Reloads the Meeting once an Action Item was checked off or opened again. */
+  onChanged: () => Promise<void>
 }): React.JSX.Element {
+  // What the User just clicked, by item text, shown at once until the Meeting reloads with it.
+  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [checkError, setCheckError] = useState<string | null>(null)
+
+  async function setDone(text: string, done: boolean): Promise<void> {
+    setCheckError(null)
+    setPending((current) => new Map(current).set(text, done))
+    try {
+      await window.meetingCopilot.setActionItemDone(meetingId, text, done)
+      await onChanged()
+    } catch (failure) {
+      setCheckError(errorText(failure))
+    } finally {
+      setPending((current) => {
+        const next = new Map(current)
+        next.delete(text)
+        return next
+      })
+    }
+  }
+
   const evidence = (item: SummaryItem): React.JSX.Element => (
     <Evidence
       cited={citedSegments(transcript, item.evidenceSegmentIds)}
@@ -880,11 +911,24 @@ function SummaryView({
           <SummaryEntry key={index} text={item.text} evidence={evidence(item)} />
         ))}
       </SummaryList>
-      <SummaryList title="Action Items" name="actionItems" empty="No Action Items were taken on.">
+      <SummaryList
+        title="Action Items"
+        name="actionItems"
+        empty="No Action Items were taken on."
+        notice={
+          checkError && (
+            <p role="alert" className="error">
+              {checkError}
+            </p>
+          )
+        }
+      >
         {summary.actionItems.map((item, index) => (
           <SummaryEntry
             key={index}
             text={item.text}
+            done={pending.get(item.text) ?? item.done}
+            onDoneChange={(done) => void setDone(item.text, done)}
             evidence={evidence(item)}
             details={
               (item.owner || item.dueDate) && (
@@ -921,34 +965,62 @@ function SummaryList({
   title,
   name,
   empty,
+  notice,
   children
 }: {
   title: string
   name: string
   empty: string
+  /** Said under the heading, e.g. why checking an item off failed. */
+  notice?: React.ReactNode
   children: React.JSX.Element[]
 }): React.JSX.Element {
   const headingId = `summary-${name}`
   return (
     <section aria-labelledby={headingId} className="summary-list">
       <h3 id={headingId}>{title}</h3>
+      {notice}
       {children.length === 0 ? <p className="empty">{empty}</p> : <ul>{children}</ul>}
     </section>
   )
 }
 
+/**
+ * One claim of the Summary. An Action Item (given `done`) has a checkbox before its text, named
+ * by it, that checks it off or opens it again.
+ */
 function SummaryEntry({
   text,
   details,
-  evidence
+  evidence,
+  done,
+  onDoneChange
 }: {
   text: string
   details?: React.ReactNode
   evidence: React.ReactNode
+  done?: boolean
+  onDoneChange?(done: boolean): void
 }): React.JSX.Element {
+  const textId = useId()
+  const checkable = done !== undefined
   return (
-    <li className="summary-item">
-      <p className="summary-item-text">{text}</p>
+    <li
+      className={checkable ? 'summary-item action-item' : 'summary-item'}
+      data-done={checkable ? String(done) : undefined}
+    >
+      {checkable && (
+        <input
+          type="checkbox"
+          className="action-item-check"
+          aria-labelledby={textId}
+          checked={done}
+          onChange={(event) => onDoneChange?.(event.target.checked)}
+        />
+      )}
+      <p id={textId} className="summary-item-text">
+        {text}
+      </p>
       {evidence}
       {details && <p className="summary-item-meta">{details}</p>}
     </li>

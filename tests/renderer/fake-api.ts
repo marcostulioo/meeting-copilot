@@ -87,6 +87,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   readonly finishRequests: string[] = []
   private renameFailure: unknown
   private speakerRenameFailure: unknown
+  private actionItemFailure: unknown
+  /** Each Action Item checked off or opened again, in order. */
+  readonly actionItemChanges: { meetingId: string; text: string; done: boolean }[] = []
   /** IDs of the Meetings the User asked to summarize again, in order. */
   readonly regenerateRequests: string[] = []
   /** When set, getMeeting waits for the test to release each answer. */
@@ -403,6 +406,11 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Makes the next Speaker renames fail, as the engine refuses them. */
   renameSpeakerWillThrow(error: unknown): void {
     this.speakerRenameFailure = error
+  }
+
+  /** Makes checking Action Items off (or opening them again) fail, as the engine refuses it. */
+  actionItemDoneWillThrow(error: unknown): void {
+    this.actionItemFailure = error
   }
 
   /** Delivers an engine event to the window, as the main process forwards it. */
@@ -905,6 +913,23 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       finalTranscript: meeting.finalTranscript.map((segment) =>
         segment.speaker === speaker.name ? { ...segment, speaker: newName } : segment
       )
+    })
+  }
+
+  /** Like the engine: the Action Items with that text are checked off, or opened again. */
+  async setActionItemDone(meetingId: string, text: string, done: boolean): Promise<void> {
+    if (this.actionItemFailure !== undefined) throw this.actionItemFailure
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting?.summary) throw new Error('This Meeting has no Summary')
+    this.actionItemChanges.push({ meetingId, text, done })
+    this.save({
+      ...meeting,
+      summary: {
+        ...meeting.summary,
+        actionItems: meeting.summary.actionItems.map((item) =>
+          item.text === text ? { ...item, done } : item
+        )
+      }
     })
   }
 

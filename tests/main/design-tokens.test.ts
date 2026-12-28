@@ -138,6 +138,7 @@ describe('design tokens', () => {
     'speakers.css',
     'history.css',
     'detail.css',
+    'action-items.css',
     'ribbon.css',
     'deep-links.css',
     'summary-templates.css',

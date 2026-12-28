@@ -1,0 +1,45 @@
+/* Action Item checkboxes (ticket 45): the checkbox takes the bullet's place, the text, its
+   owner chip and due date line up after it, and a checked item reads as done (struck through,
+   quieter) while staying legible. */
+
+.summary-item.action-item {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  list-style: none;
+  /* The checkbox sits where the bullet was, so the text lines up with the other lists. */
+  margin-left: calc(-1 * var(--space-4) - 2px);
+}
+
+.action-item-check {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.action-item-check:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+.action-item .summary-item-text,
+.action-item .summary-item-meta {
+  grid-column: 2;
+}
+
+.action-item .evidence {
+  grid-column: 3;
+}
+
+.action-item[data-done='true'] .summary-item-text {
+  color: var(--secondary-label);
+  text-decoration: line-through;
+  text-decoration-color: var(--tertiary-label);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-item-text {
+    transition: color 120ms ease-out;
+  }
+}

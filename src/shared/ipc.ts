@@ -70,6 +70,7 @@ export const IpcChannel = {
   copyAssistantConfig: 'settings:copy-assistant-config',
   renameSpeaker: 'meetings:rename-speaker',
   setUserNotes: 'meetings:set-user-notes',
+  setActionItemDone: 'meetings:set-action-item-done',
   stopMeeting: 'meetings:stop',
   getProvisionalTranscript: 'meetings:get-provisional-transcript',
   getCallDetectionStatus: 'settings:get-call-detection-status',
@@ -335,6 +336,11 @@ export interface MeetingCopilotApi {
   renameSpeaker(meetingId: string, label: string, name: string): Promise<void>
   /** Replaces the Meeting's User Notes, at any stage; blank forgets them. */
   setUserNotes(meetingId: string, notes: string): Promise<void>
+  /**
+   * Checks the Action Item with this text off (`done` true) or opens it again. Rejects when the
+   * Summary no longer has it (regenerated meanwhile).
+   */
+  setActionItemDone(meetingId: string, text: string, done: boolean): Promise<void>
   /**
    * Stops recording the live Meeting; its Final Transcript and Summary follow in the background,
    * announced as engine events.
