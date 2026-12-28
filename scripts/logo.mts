@@ -109,18 +109,17 @@ export function rasterize(
 
 type Rgb = readonly [number, number, number]
 /**
- * The three purples of the bars, around the app's accent (`--accent` in tokens.css is #820AD1 in
- * light and #B57BFF in dark): the turn that was, the turn that follows, and the cited moment as
- * the brightest. The first is a step lighter than the light accent, to read on the dark tile.
+ * The tile is the app's accent (`--accent` in tokens.css), lighter at the top and deeper at the
+ * bottom; the mark on it is white.
  */
-export const PURPLES = {
-  turn: [0x8f, 0x1f, 0xe0],
-  nextTurn: [0x9c, 0x43, 0xe8],
-  moment: [0xb5, 0x7b, 0xff]
-} as const satisfies Record<keyof typeof mark, Rgb>
-/** The dark tile behind them, top and bottom of its gradient. */
-const TILE_TOP: Rgb = [0x1e, 0x24, 0x33]
-const TILE_BOTTOM: Rgb = [0x13, 0x17, 0x22]
+export const ACCENT: Rgb = [0x82, 0x0a, 0xd1]
+const ACCENT_LIGHT: Rgb = [0xa2, 0x3c, 0xf0]
+const ACCENT_DEEP: Rgb = [0x5f, 0x06, 0x9e]
+const mix = (from: Rgb, to: Rgb, t: number): [number, number, number] => [
+  from[0] + (to[0] - from[0]) * t,
+  from[1] + (to[1] - from[1]) * t,
+  from[2] + (to[2] - from[2]) * t
+]
 /** macOS icon grid on a 1024 canvas: the tile is 824 wide, centered. */
 const ICON_CANVAS = 1024
 const TILE_HALF = 412
@@ -143,35 +142,27 @@ const smoothstep = (edge0: number, edge1: number, value: number): number => {
 
 /** The app icon's layers in 1024-canvas coordinates. */
 export function appIconLayers(): Layer[] {
-  const bar =
-    (name: keyof typeof mark): Layer =>
-    (x, y) =>
-      capsuleDistance(mark[name], (x - MARK_ORIGIN) / MARK_SCALE, (y - MARK_ORIGIN) / MARK_SCALE) <=
-      0
-        ? [...PURPLES[name], 1]
-        : null
   return [
     // A soft shadow under the tile, inside the canvas like every macOS icon.
-    (x, y) => [0, 0, 0, 0.35 * (1 - smoothstep(-22, 26, tileDistance(x, y, 512, 524)))],
-    // The tile, a little lighter at the top.
+    (x, y) => [0, 0, 0, 0.3 * (1 - smoothstep(-22, 26, tileDistance(x, y, 512, 524)))],
+    // The tile: the accent in the middle of a top-to-bottom gradient.
     (x, y) => {
       if (tileDistance(x, y) > 0) return null
       const t = (y - 100) / 824
-      return [
-        TILE_TOP[0] + (TILE_BOTTOM[0] - TILE_TOP[0]) * t,
-        TILE_TOP[1] + (TILE_BOTTOM[1] - TILE_TOP[1]) * t,
-        TILE_TOP[2] + (TILE_BOTTOM[2] - TILE_TOP[2]) * t,
-        1
-      ]
+      const colour =
+        t < 0.5 ? mix(ACCENT_LIGHT, ACCENT, t * 2) : mix(ACCENT, ACCENT_DEEP, (t - 0.5) * 2)
+      return [...colour, 1]
     },
-    // A thin purple edge, so the tile doesn't vanish on a dark Dock.
+    // A thin light edge along the top, as if lit from above.
     (x, y) => {
       const d = tileDistance(x, y)
-      return d <= 0 && d >= -6 ? [...PURPLES.moment, 0.45] : null
+      return d <= 0 && d >= -5 ? [255, 255, 255, 0.38 * (1 - smoothstep(100, 480, y))] : null
     },
-    bar('turn'),
-    bar('nextTurn'),
-    bar('moment')
+    // The mark, in white.
+    (x, y) =>
+      inMark((x - MARK_ORIGIN) / MARK_SCALE, (y - MARK_ORIGIN) / MARK_SCALE)
+        ? [255, 255, 255, 1]
+        : null
   ]
 }
 

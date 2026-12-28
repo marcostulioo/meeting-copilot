@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  ACCENT,
   capsuleDistance,
   drawAppIcon,
   drawTrayIcon,
@@ -10,7 +11,6 @@ import {
   logoSvg,
   mark,
   MARK_GRID,
-  PURPLES,
   RECORDING_GRAY,
   RECORDING_RED
 } from '../../scripts/logo.mts'
@@ -105,11 +105,14 @@ describe('the app icon', () => {
     expect(at(size - 1, 0)[3]).toBe(0)
   })
 
-  it('draws the cited moment in the brightest purple on an opaque dark tile', () => {
-    expect(at(64, 64)).toEqual([...PURPLES.moment, 255])
-    const [r, g, b, alpha] = at(30, 100)
+  it('draws the mark in white on an opaque tile in the purple accent', () => {
+    expect(at(64, 64)).toEqual([255, 255, 255, 255])
+    // The middle row of the tile is where the gradient passes through the accent itself.
+    const [r, g, b, alpha] = at(30, 64)
     expect(alpha).toBe(255)
-    expect(Math.max(r, g, b)).toBeLessThan(60)
+    expect(Math.abs(r - ACCENT[0])).toBeLessThanOrEqual(2)
+    expect(Math.abs(g - ACCENT[1])).toBeLessThanOrEqual(2)
+    expect(Math.abs(b - ACCENT[2])).toBeLessThanOrEqual(2)
   })
 })
 
