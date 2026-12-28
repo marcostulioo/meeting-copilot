@@ -139,6 +139,7 @@ describe('design tokens', () => {
     'history.css',
     'detail.css',
     'ribbon.css',
+    'deep-links.css',
     'settings.css',
     'floating.css',
     'trash.css'

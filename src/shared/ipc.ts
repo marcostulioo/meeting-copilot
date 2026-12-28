@@ -20,6 +20,7 @@ import type {
   TrashedMeeting,
   SettingsState
 } from '../engine/types'
+import type { DeepLinkRefusal } from '../engine/deep-link'
 import type { DownloadProgress, SetupStatus } from '../setup/types'
 
 /**
@@ -103,10 +104,14 @@ export type SettingsPane = (typeof SETTINGS_PANES)[number]
 
 /**
  * Where the main process asks a window to go: the history window to a Meeting (from the menu
- * bar's recent Meetings), the Settings window to a pane (a missing permission opens Recording).
+ * bar's recent Meetings, or a meetingcopilot:// link with the moment `atMs` of its Transcript),
+ * or to say why a link opened none; the Settings window to a pane (a missing permission opens
+ * Recording).
  */
 export type Navigation =
-  { type: 'meeting'; meetingId: string } | { type: 'settings-pane'; pane: SettingsPane }
+  | { type: 'meeting'; meetingId: string; atMs?: number }
+  | { type: 'link-refused'; reason: DeepLinkRefusal }
+  | { type: 'settings-pane'; pane: SettingsPane }
 
 /** The global shortcut that starts and stops a Meeting, and whether it works. */
 export interface ShortcutStatus {

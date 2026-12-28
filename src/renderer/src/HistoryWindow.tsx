@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { DeepLinkRefusal } from '../../engine/deep-link'
 import type {
   Citation,
   Folder,
@@ -10,6 +11,7 @@ import type {
 } from '../../engine/types'
 import { AskPanel, type AskedQuestion } from './AskPanel'
 import { ContextCopyPanel } from './ContextCopyPanel'
+import { LinkMessage } from './LinkMessage'
 import { FolderList, useMeetingDrop } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, UNTITLED } from './format'
@@ -40,6 +42,10 @@ export function HistoryWindow(): React.JSX.Element {
   const [moveError, setMoveError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
+  // The selected Meeting is not in the app (a link or the menu bar named one deleted meanwhile).
+  const [missing, setMissing] = useState(false)
+  // Why the last meetingcopilot:// link opened no Meeting, until another Meeting opens.
+  const [refusal, setRefusal] = useState<DeepLinkRefusal | null>(null)
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   // What a Meeting's context menu last did (or why it failed), shown above the list.
@@ -121,12 +127,17 @@ export function HistoryWindow(): React.JSX.Element {
   }, [query, runSearch])
 
   useEffect(() => {
+    setMissing(false)
     if (!selectedId) {
       setDetail(undefined)
       return
     }
     let current = true
-    void api.getMeeting(selectedId).then((meeting) => current && setDetail(meeting))
+    void api.getMeeting(selectedId).then((meeting) => {
+      if (!current) return
+      setDetail(meeting)
+      setMissing(meeting === undefined)
+    })
     return () => {
       current = false
     }
@@ -253,11 +264,21 @@ export function HistoryWindow(): React.JSX.Element {
     setHighlight(match && { ...match })
     setAskOpen(false)
     setFromCitation(false)
+    setRefusal(null)
   }
 
-  // The menu bar's recent Meetings open the window at one of them.
+  // The menu bar's recent Meetings open the window at one of them; a meetingcopilot:// link at
+  // a moment of one (or with why it can't).
   useNavigation((navigation) => {
-    if (navigation.type === 'meeting') open(navigation.meetingId, null)
+    if (navigation.type === 'meeting') {
+      const { meetingId, atMs } = navigation
+      open(meetingId, atMs === undefined ? null : { source: 'time', startMs: atMs })
+    } else if (navigation.type === 'link-refused') {
+      setSelectedId(null)
+      setHighlight(null)
+      setAskOpen(false)
+      setRefusal(navigation.reason)
+    }
   })
 
   /** Shows the Meeting a Citation points at, scrolled to its Segment. */
@@ -593,6 +614,8 @@ export function HistoryWindow(): React.JSX.Element {
                   folderName={scopeName(scope, folders)}
                   onOpenCitation={openCitation}
                 />
+              ) : refusal || (selectedId && missing) ? (
+                <LinkMessage reason={refusal ?? 'unknown-meeting'} />
               ) : (
                 <p className="empty">Select a Meeting to see its transcript.</p>
               )}

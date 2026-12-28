@@ -5,6 +5,7 @@ import './history.css'
 import './detail.css'
 import './ribbon.css'
 import './trash.css'
+import './deep-links.css'
 import './settings.css'
 
 import { StrictMode } from 'react'
