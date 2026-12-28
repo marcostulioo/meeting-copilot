@@ -34,7 +34,6 @@ export {
   normalizeShortcut,
   shortcutSymbols
 } from './shortcut'
-export type { MarkedMoment } from './marked-moments'
 // Which known Whisper models are downloaded, e.g. for a first-run check.
 export { downloadCommand, listTranscriptionModels } from './transcription-models'
 export { defaultWhisperServerPath } from './whisper-server-path'

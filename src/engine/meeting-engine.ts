@@ -65,6 +65,7 @@ import type {
   ExportSettings,
   Folder,
   FloatingWindowMode,
+  MarkedMoment,
   FolderScope,
   Meeting,
   MeetingDetail,
@@ -86,7 +87,7 @@ import {
   normalizeShortcut,
   shortcutSymbols
 } from './shortcut'
-import { markedMomentLine, withLineAdded, type MarkedMoment } from './marked-moments'
+import { markedMomentLine, withLineAdded } from './marked-moments'
 import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
 import { ServerRegistry } from './server-registry'

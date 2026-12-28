@@ -8,6 +8,7 @@ import type {
   EngineEvent,
   ExportSettings,
   FloatingWindowMode,
+  MarkedMoment,
   Folder,
   FolderScope,
   Meeting,
@@ -18,7 +19,6 @@ import type {
   Settings,
   SettingsState
 } from '../engine/types'
-import type { MarkedMoment } from '../engine/marked-moments'
 import type { DownloadProgress, SetupStatus } from '../setup/types'
 
 /**

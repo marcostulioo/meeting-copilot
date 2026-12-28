@@ -1,13 +1,5 @@
 import { formatTimestamp } from './markdown-export'
 
-/** A moment the User marked during a live Meeting, as a line added to its User Notes. */
-export interface MarkedMoment {
-  /** Where on the Meeting's timeline (the transcripts' clock), in ms from its start. */
-  atMs: number
-  /** The line added to the User Notes, e.g. "★ Marked at 12:34". */
-  line: string
-}
-
 /** 754_000 → "★ Marked at 12:34": how a marked moment is written in the User Notes. */
 export const markedMomentLine = (atMs: number): string => `★ Marked at ${formatTimestamp(atMs)}`
 

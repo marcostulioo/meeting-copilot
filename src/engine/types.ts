@@ -456,6 +456,14 @@ export type EngineEvent =
   | { type: 'transcriber-started'; url: string }
   | { type: 'transcriber-stopped'; reason: TranscriberStopReason }
 
+/** A moment the User marked during a live Meeting (Mark moment), as a line added to its User Notes. */
+export interface MarkedMoment {
+  /** Where on the Meeting's timeline (the transcripts' clock), in ms from its start. */
+  atMs: number
+  /** The line added to the User Notes, e.g. "★ Marked at 12:34". */
+  line: string
+}
+
 /**
  * How the floating Provisional Transcript window shows itself during a call: the full window,
  * or the compact pill docked at the screen edge. Remembered between Meetings.
