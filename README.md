@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="88" alt="The Meeting Copilot logo: a turn of the conversation, the moment that gets cited, and the next turn">
+
 # Meeting Copilot
 
 [![CI](https://github.com/marcostulioo/meeting-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/marcostulioo/meeting-copilot/actions/workflows/ci.yml)
@@ -114,7 +116,7 @@ Ana é a PM do app mobile.
 
 <p align="center"><img src="docs/images/assistant-settings.png" width="420" alt="Settings: the assistant section with the Claude Desktop configuration, a copy button and the data policy warning"></p>
 
-**The menu bar** (not pictured: macOS menus can't be captured offscreen). While idle, the app is just a record-button icon, with no window and no dock icon. **Start Meeting** (or **⌥⌘R** from any app) turns the icon into a red dot with the elapsed time. The menu, with SF Symbols, also lists the last three Meetings, each opening the history at it. Missing permissions and silent Channels show up as warnings in the menu and as notifications, which lead to the right System Settings pane. [User guide](docs/user-guide.md) covers every screen in detail.
+**The menu bar** (not pictured: macOS menus can't be captured offscreen). While idle, the app is just its mark in the menu bar, with no window and no dock icon. **Start Meeting** (or **⌥⌘R** from any app) adds a small red dot to the icon and shows the elapsed time. The menu, with SF Symbols, also lists the last three Meetings, each opening the history at it. Missing permissions and silent Channels show up as warnings in the menu and as notifications, which lead to the right System Settings pane. [User guide](docs/user-guide.md) covers every screen in detail.
 
 ## Results
 
@@ -525,6 +527,7 @@ What building it taught:
 - **Whisper's initial prompt only reaches the first 30 s windows** unless `carry_initial_prompt` is on. The Vocabulary eval caught this: without it, a long Meeting gained nothing late in the call.
 - **An ad-hoc signature is a different app after every build.** `codesign -d -r-` shows its designated requirement is just `cdhash H"…"`. Signed with any certificate, even an untrusted self-signed one, it becomes `identifier "…" and certificate leaf = H"…"`, which is stable.
 - **whisper-server ends segments mid-word.** Joining the fragment back, without merging segments, which would blur Speaker boundaries, was worth 1.7 WER points.
+- **A logo drawn by code.** The mark is three bars: a turn of the conversation, the moment that gets cited, and the next turn, which is the Meeting ribbon cut down to its idea. One geometry in [`scripts/logo.mts`](scripts/logo.mts) draws the app icon, the menu bar icons and the SVG above with a small rasterizer and no image dependency; `npm run make:logo` writes them all. While recording, the menu bar icon is the same mark in gray with a small red dot: an image with a red dot can't be a template that macOS tints, and gray reads on light and dark menu bars.
 
 ## What's next
 

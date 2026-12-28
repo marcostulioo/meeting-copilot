@@ -135,8 +135,8 @@ src/
               only them); speaker-colours.ts (which colour each Speaker gets)
   shared/     IPC and capture contracts, model list shared across layers
 native/       call-watcher: the call detection helper (Swift, compiled by scripts/build-call-watcher.sh)
-resources/    Menu bar icons (drawn by scripts/make-tray-icons.mts)
-build/        App icon for packaging (drawn by scripts/make-app-icon.mts)
+resources/    Menu bar icons (drawn by scripts/logo.mts, written by `npm run make:logo`)
+build/        App icon for packaging (same script, same geometry, as is docs/images/logo.svg)
 scripts/      setup-models.mts, start-macos.sh (LaunchServices launch), check-capture.sh,
               after-sign.cjs and make-signing-identity.sh (packaging, see electron-builder.yml)
 tests/        Engine integration tests, renderer component tests, eval scoring unit tests, fixtures
