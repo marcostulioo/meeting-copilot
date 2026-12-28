@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { FakeMeetingCopilotApi } from './fake-api'
+import { findSaved, renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -11,8 +12,93 @@ beforeEach(() => {
 })
 
 describe('the Settings window', () => {
-  test('shows the summary provider, model and language the engine holds', async () => {
+  test('has a sidebar with one pane per group of Settings, General first', async () => {
     render(<SettingsWindow />)
+
+    const sidebar = await screen.findByRole('tablist', { name: 'Settings' })
+    expect(
+      within(sidebar)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent)
+    ).toEqual(['General', 'Recording', 'Transcription', 'Summary', 'Calls', 'Assistant'])
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'General' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
+  })
+
+  test('shows the pane picked in the sidebar', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Summary' }))
+
+    expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Summary' })).toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'General' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'OpenRouter' })).toBeInTheDocument()
+  })
+
+  test('the arrow keys move between panes, as in a sidebar', async () => {
+    const user = userEvent.setup()
+    render(<SettingsWindow />)
+    await user.click(await screen.findByRole('tab', { name: 'General' }))
+
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getByRole('tab', { name: 'Transcription' })).toHaveFocus()
+    expect(screen.getByRole('tabpanel', { name: 'Transcription' })).toBeInTheDocument()
+
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByRole('tabpanel', { name: 'Recording' })).toBeInTheDocument()
+    await user.keyboard('{End}')
+    expect(screen.getByRole('tabpanel', { name: 'Assistant' })).toBeInTheDocument()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('tabpanel', { name: 'General' })).toBeInTheDocument()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByRole('tabpanel', { name: 'Assistant' })).toBeInTheDocument()
+    await user.keyboard('{Home}')
+    expect(screen.getByRole('tabpanel', { name: 'General' })).toBeInTheDocument()
+  })
+
+  test('opens at the pane the main process asks for, and moves to the next one asked', async () => {
+    api.navigate({ type: 'settings-pane', pane: 'recording' })
+    render(<SettingsWindow />)
+
+    expect(await screen.findByRole('tabpanel', { name: 'Recording' })).toBeInTheDocument()
+
+    act(() => api.navigate({ type: 'settings-pane', pane: 'calls' }))
+    expect(await screen.findByRole('tabpanel', { name: 'Calls' })).toBeInTheDocument()
+  })
+
+  test('ignores a request to show a Meeting', async () => {
+    api.navigate({ type: 'meeting', meetingId: 'm1' })
+    render(<SettingsWindow />)
+
+    expect(await screen.findByRole('tabpanel', { name: 'General' })).toBeInTheDocument()
+  })
+
+  test('has no form-wide Save button: changes apply as they are made', async () => {
+    for (const pane of ['General', 'Recording', 'Transcription', 'Summary', 'Calls'] as const) {
+      const user = userEvent.setup()
+      const { unmount } = render(<SettingsWindow />)
+      await user.click(await screen.findByRole('tab', { name: pane }))
+      expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  test('says when the Settings cannot be loaded', async () => {
+    api.getSettings = () => Promise.reject(new Error('engine closed'))
+    await renderSettingsPane('Summary')
+
+    expect(
+      await screen.findByText('Could not load the Settings: engine closed')
+    ).toBeInTheDocument()
+  })
+})
+
+describe('the Summary pane', () => {
+  test('shows the summary provider, model and language the engine holds', async () => {
+    await renderSettingsPane('Summary')
 
     expect(await screen.findByRole('radio', { name: 'OpenRouter' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Ollama/ })).not.toBeChecked()
@@ -25,98 +111,112 @@ describe('the Settings window', () => {
     expect(screen.getByText(/zero-data-retention/)).toBeInTheDocument()
   })
 
-  test('switching to Ollama asks for its base URL and model and saves them', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+  test('switching to Ollama applies at once and asks for its base URL and model', async () => {
+    const user = await renderSettingsPane('Summary')
 
     await user.click(await screen.findByRole('radio', { name: /Ollama/ }))
-    const baseUrl = screen.getByRole('textbox', { name: 'Base URL' })
-    expect(baseUrl).toHaveValue('http://localhost:11434/v1')
-    await user.clear(screen.getByRole('textbox', { name: 'Model' }))
-    await user.type(screen.getByRole('textbox', { name: 'Model' }), 'llama3.3:70b')
-    expect(screen.queryByText(/zero-data-retention/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Settings saved')
+    expect(await findSaved()).toHaveTextContent('Saved')
+    expect(api.settingsChanges).toEqual([{ summaryProvider: 'ollama' }])
+    expect(screen.getByRole('textbox', { name: 'Base URL' })).toHaveValue(
+      'http://localhost:11434/v1'
+    )
+    expect(screen.queryByText(/zero-data-retention/)).not.toBeInTheDocument()
+  })
+
+  test('a model is applied when the field is left, and only when it changed', async () => {
+    api.settings = { ...api.settings, summaryProvider: 'ollama' }
+    const user = await renderSettingsPane('Summary')
+    const model = await screen.findByRole('textbox', { name: 'Model' })
+
+    await user.click(model)
+    await user.tab()
+    expect(api.settingsChanges).toEqual([])
+
+    await user.clear(model)
+    await user.type(model, 'llama3.3:70b')
+    expect(api.settingsChanges).toEqual([])
+    await user.tab()
+
+    expect(await findSaved()).toHaveTextContent('Saved')
     expect(api.settings).toMatchObject({ summaryProvider: 'ollama', ollamaModel: 'llama3.3:70b' })
   })
 
-  test('changing the OpenRouter model saves it', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
-
+  test('Enter applies the OpenRouter model', async () => {
+    const user = await renderSettingsPane('Summary')
     const model = await screen.findByRole('textbox', { name: 'Model' })
-    await user.clear(model)
-    await user.type(model, 'qwen/qwen3-32b')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await screen.findByRole('status')
-    expect(api.settingsChanges.at(-1)).toMatchObject({
-      summaryProvider: 'openrouter',
-      openRouterModel: 'qwen/qwen3-32b'
-    })
+    await user.clear(model)
+    await user.type(model, 'qwen/qwen3-32b{Enter}')
+
+    await findSaved()
+    expect(api.settingsChanges).toEqual([{ openRouterModel: 'qwen/qwen3-32b' }])
   })
 
-  test('a fixed summary language is saved, and the Meeting language is saved as none', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+  test('Escape puts back the applied value', async () => {
+    const user = await renderSettingsPane('Summary')
+    const model = await screen.findByRole('textbox', { name: 'Model' })
+
+    await user.type(model, '-typo{Escape}')
+
+    expect(model).toHaveValue('deepseek/deepseek-v4.1-flash')
+    await user.tab()
+    expect(api.settingsChanges).toEqual([])
+  })
+
+  test('a refused value is explained next to its field and kept for fixing', async () => {
+    api.settings = { ...api.settings, summaryProvider: 'ollama' }
+    const user = await renderSettingsPane('Summary')
+    api.updateSettingsWillThrow(
+      new Error(
+        "Error invoking remote method 'settings:update': Error: The Ollama base URL must point at this Mac (localhost), so transcript text stays here: llm.example.com"
+      )
+    )
+    const baseUrl = await screen.findByRole('textbox', { name: 'Base URL' })
+
+    await user.clear(baseUrl)
+    await user.type(baseUrl, 'https://llm.example.com/v1{Enter}')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(
+      /^The Ollama base URL must point at this Mac \(localhost\), so transcript text stays here/
+    )
+    expect(baseUrl).toHaveValue('https://llm.example.com/v1')
+    expect(baseUrl).toHaveAttribute('aria-invalid', 'true')
+    expect(baseUrl).toHaveAccessibleDescription(expect.stringContaining('must point at this Mac'))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    // Editing again clears the refusal until the next try.
+    await user.type(baseUrl, 'x')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(baseUrl).not.toHaveAttribute('aria-invalid')
+  })
+
+  test('a fixed summary language applies at once, and the Meeting language is saved as none', async () => {
+    const user = await renderSettingsPane('Summary')
     const language = await screen.findByRole('combobox', { name: 'Summary language' })
 
     await user.selectOptions(language, 'Portuguese')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByRole('status')
+    await findSaved()
     expect(api.settings.summaryLanguage).toBe('portuguese')
 
     await user.selectOptions(language, "Meeting's main language")
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByRole('status')
-    expect(api.settings.summaryLanguage).toBeNull()
+    await expect.poll(() => api.settings.summaryLanguage).toBeNull()
   })
 
   test('shows a language saved earlier even when it is not in the list', async () => {
     api.settings = { ...api.settings, summaryLanguage: 'japanese' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('Summary')
 
     expect(await screen.findByRole('combobox', { name: 'Summary language' })).toHaveDisplayValue(
       'Japanese'
     )
   })
-
-  test('shows why the engine refused a change', async () => {
-    const user = userEvent.setup()
-    api.updateSettingsWillThrow(
-      new Error(
-        'The Ollama base URL must point at this Mac (localhost), so transcript text stays here: llm.example.com'
-      )
-    )
-    render(<SettingsWindow />)
-
-    await user.click(await screen.findByRole('radio', { name: /Ollama/ }))
-    const baseUrl = screen.getByRole('textbox', { name: 'Base URL' })
-    await user.clear(baseUrl)
-    await user.type(baseUrl, 'https://llm.example.com/v1')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The Ollama base URL must point at this Mac'
-    )
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  })
-
-  test('says when the Settings cannot be loaded', async () => {
-    api.getSettings = () => Promise.reject(new Error('engine closed'))
-    render(<SettingsWindow />)
-
-    expect(
-      await screen.findByText('Could not load the Settings: engine closed')
-    ).toBeInTheDocument()
-  })
 })
 
 describe('the OpenRouter API key in Settings', () => {
   test('says when no key is set', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('Summary')
 
     expect(
       await screen.findByText('No API key: Summaries via OpenRouter will fail.')
@@ -126,30 +226,31 @@ describe('the OpenRouter API key in Settings', () => {
 
   test('says when the key comes from the environment', async () => {
     api.settings = { ...api.settings, openRouterApiKey: 'environment' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('Summary')
 
     expect(
       await screen.findByText(/Using OPENROUTER_API_KEY from the environment/)
     ).toBeInTheDocument()
   })
 
-  test('is saved, then only shown as saved, never as text', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+  test('keeps an explicit save, then is only shown as saved, never as text', async () => {
+    const user = await renderSettingsPane('Summary')
 
     const field = await screen.findByLabelText('OpenRouter API key')
     expect(field).toHaveAttribute('type', 'password')
     await user.type(field, 'sk-or-v1-secret')
+    await user.tab()
+    expect(api.settings.openRouterApiKey).toBe('missing')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
     expect(await screen.findByText('Saved in the macOS Keychain.')).toBeInTheDocument()
     expect(field).toHaveValue('')
     expect(document.body.innerHTML).not.toContain('sk-or-v1-secret')
+    expect(api.settingsChanges).toEqual([])
   })
 
   test('the save button waits for a key', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
     const save = await screen.findByRole('button', { name: 'Save key' })
     expect(save).toBeDisabled()
@@ -158,13 +259,12 @@ describe('the OpenRouter API key in Settings', () => {
   })
 
   test('shows why the key could not be saved and keeps what was typed', async () => {
-    const user = userEvent.setup()
     api.saveApiKeyWillThrow(
       new Error(
         'The API key was not saved: this Mac cannot encrypt it (the Keychain is unavailable).'
       )
     )
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
     const field = await screen.findByLabelText('OpenRouter API key')
     await user.type(field, 'sk-or-v1-secret')
@@ -179,9 +279,8 @@ describe('the OpenRouter API key in Settings', () => {
   })
 
   test('a saved key can be removed', async () => {
-    const user = userEvent.setup()
     api.settings = { ...api.settings, openRouterApiKey: 'saved' }
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
     await user.click(await screen.findByRole('button', { name: 'Remove key' }))
 
@@ -189,20 +288,17 @@ describe('the OpenRouter API key in Settings', () => {
     expect(api.settings.openRouterApiKey).toBe('missing')
   })
 
-  test('Enter saves the key without saving the rest of the form', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+  test('Enter saves the key and nothing else', async () => {
+    const user = await renderSettingsPane('Summary')
 
     await user.type(await screen.findByLabelText('OpenRouter API key'), 'sk-or-v1-secret{Enter}')
 
     expect(await screen.findByText('Saved in the macOS Keychain.')).toBeInTheDocument()
     expect(api.settingsChanges).toEqual([])
-    expect(screen.queryByText('Settings saved')).not.toBeInTheDocument()
   })
 
   test('Enter in an empty key field does nothing', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
     await user.type(await screen.findByLabelText('OpenRouter API key'), '{Enter}')
 
@@ -212,45 +308,43 @@ describe('the OpenRouter API key in Settings', () => {
 
   test('is only asked for while OpenRouter is the provider', async () => {
     api.settings = { ...api.settings, summaryProvider: 'ollama' }
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
     await screen.findByRole('textbox', { name: 'Base URL' })
     expect(screen.queryByLabelText('OpenRouter API key')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('radio', { name: 'OpenRouter' }))
-    expect(screen.getByLabelText('OpenRouter API key')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'OpenRouter' }))
+    expect(await screen.findByLabelText('OpenRouter API key')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Base URL' })).not.toBeInTheDocument()
   })
 })
 
 describe('the Vocabulary in Settings', () => {
-  test('shows the terms one per line and saves the edited list', async () => {
+  test('shows the terms one per line and applies the edited list when the field is left', async () => {
     api.settings = {
       ...api.settings,
       vocabulary: ['Ana Beatriz', 'Kubernetes'],
       vocabularyInPrompt: 2
     }
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Transcription')
 
     const vocabulary = await screen.findByRole('textbox', { name: 'Vocabulary' })
     expect(vocabulary).toHaveValue('Ana Beatriz\nKubernetes')
+    // Enter starts a new line; it does not apply.
     await user.type(vocabulary, '{Enter}Thaynara')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.settingsChanges).toEqual([])
+    await user.tab()
 
-    await screen.findByRole('status')
-    expect(api.settingsChanges.at(-1)?.vocabulary).toEqual([
-      'Ana Beatriz',
-      'Kubernetes',
-      'Thaynara'
-    ])
-    expect(api.settingsChanges.at(-1)).not.toHaveProperty('vocabularyInPrompt')
+    await findSaved()
+    expect(api.settingsChanges.at(-1)).toEqual({
+      vocabulary: ['Ana Beatriz', 'Kubernetes', 'Thaynara']
+    })
   })
 
   test('says which terms are left out of the prompt when they do not all fit', async () => {
     const terms = Array.from({ length: 30 }, (_, i) => `Termo ${i + 1}`)
     api.settings = { ...api.settings, vocabulary: terms, vocabularyInPrompt: 22 }
-    render(<SettingsWindow />)
+    await renderSettingsPane('Transcription')
 
     expect(
       await screen.findByText(/Only the first 22 of 30 terms fit in Whisper's prompt/)
@@ -259,17 +353,16 @@ describe('the Vocabulary in Settings', () => {
 
   test('says nothing about the limit while every term fits', async () => {
     api.settings = { ...api.settings, vocabulary: ['Kubernetes'], vocabularyInPrompt: 1 }
-    render(<SettingsWindow />)
+    await renderSettingsPane('Transcription')
 
     await screen.findByRole('textbox', { name: 'Vocabulary' })
     expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument()
   })
 })
 
-describe('recording permissions in Settings', () => {
+describe('the Recording pane', () => {
   test('explains how to allow recording, with a link to each System Settings pane', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Recording')
 
     const permissions = await screen.findByRole('region', { name: 'Recording permissions' })
     expect(permissions).toHaveTextContent('Privacy & Security › Microphone')
@@ -285,9 +378,8 @@ describe('recording permissions in Settings', () => {
   })
 
   test('says why System Settings could not be opened', async () => {
-    const user = userEvent.setup()
     api.privacySettingsWillThrow(new Error('No application knows how to open the link'))
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Recording')
 
     const permissions = await screen.findByRole('region', { name: 'Recording permissions' })
     await user.click(within(permissions).getByRole('button', { name: 'Open Microphone settings' }))

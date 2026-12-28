@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail, Summary } from '../../src/engine/types'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
+import { findSaved, renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -127,7 +127,7 @@ describe('the auto-export control in the Settings window', () => {
     screen.getByRole('checkbox', { name: 'Export each Meeting after its Summary' })
 
   test('starts off with no folder', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
 
     expect(await screen.findByRole('checkbox', { name: /Export each Meeting/ })).not.toBeChecked()
     expect(screen.queryByText(/Exporting to/)).not.toBeInTheDocument()
@@ -135,14 +135,14 @@ describe('the auto-export control in the Settings window', () => {
 
   test('shows the saved setting', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
 
     await screen.findByText('Exporting to /Users/me/Vault')
     expect(checkbox()).toBeChecked()
   })
 
   test('asks for a folder the first time it is turned on', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     api.folderPickerWillReturn('/Users/me/Vault')
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /Export each Meeting/ }))
@@ -150,10 +150,11 @@ describe('the auto-export control in the Settings window', () => {
     expect(await screen.findByText('Exporting to /Users/me/Vault')).toBeInTheDocument()
     expect(checkbox()).toBeChecked()
     expect(api.exportSettings).toEqual({ autoExport: true, folder: '/Users/me/Vault' })
+    expect(await findSaved()).toHaveTextContent('Saved')
   })
 
   test('stays off when the User cancels the folder picker', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     api.folderPickerWillReturn(null)
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /Export each Meeting/ }))
@@ -164,7 +165,7 @@ describe('the auto-export control in the Settings window', () => {
 
   test('turns off and on again keeping the folder', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     await screen.findByText('Exporting to /Users/me/Vault')
 
     await userEvent.click(checkbox())
@@ -180,7 +181,7 @@ describe('the auto-export control in the Settings window', () => {
 
   test('lets the User change the folder', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     await screen.findByText('Exporting to /Users/me/Vault')
     api.folderPickerWillReturn('/Users/me/Obsidian')
 
@@ -192,7 +193,7 @@ describe('the auto-export control in the Settings window', () => {
 
   test('keeps the folder when the User cancels changing it', async () => {
     api.exportSettings = { autoExport: true, folder: '/Users/me/Vault' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     await screen.findByText('Exporting to /Users/me/Vault')
     api.folderPickerWillReturn(null)
 
@@ -203,13 +204,15 @@ describe('the auto-export control in the Settings window', () => {
   })
 
   test('shows why the setting could not be saved', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
     api.folderPickerWillReturn('relative/folder')
     api.exportSettingsWillThrow(new Error('The export folder must be an absolute path'))
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /Export each Meeting/ }))
 
-    expect(await screen.findByText(/The export folder must be an absolute path/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/The export folder must be an absolute path/)
+    ).toBeInTheDocument()
     expect(checkbox()).not.toBeChecked()
   })
 

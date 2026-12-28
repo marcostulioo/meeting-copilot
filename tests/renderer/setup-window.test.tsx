@@ -114,6 +114,37 @@ describe('the first-run window', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  test('lists the steps in its sidebar, each with whether it is done', async () => {
+    api.setup = {
+      ...api.setup,
+      models: [aModel({ file: 'ggml-silero-v6.2.0.bin', installed: false })],
+      ready: false
+    }
+    render(<SetupWindow />)
+
+    const steps = await screen.findByRole('list', { name: 'Setup steps' })
+    await within(steps).findByText('Missing')
+    const items = within(steps).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      'whisper.cpp' + 'Done',
+      'Models' + 'Missing',
+      'Ready' + 'Not yet'
+    ])
+  })
+
+  test('a step in the sidebar shows its section', async () => {
+    const user = userEvent.setup()
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    render(<SetupWindow />)
+
+    await user.click(await screen.findByRole('button', { name: /Models/ }))
+
+    expect(scrolled).toEqual(['models-heading'])
+  })
+
   test('says so when the status cannot be read', async () => {
     api.getSetupStatus = () => Promise.reject(new Error('main process gone'))
     render(<SetupWindow />)

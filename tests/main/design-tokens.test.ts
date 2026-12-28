@@ -94,7 +94,7 @@ describe('design tokens', () => {
     for (const [name] of colourTokens) expect(darkBlock, name).toContain(`${name}:`)
   })
 
-  it.each(['styles.css', 'speakers.css', 'history.css'])(
+  it.each(['styles.css', 'speakers.css', 'history.css', 'settings.css'])(
     'leaves no literal colour in the component styles (%s): they all come from tokens',
     (file) => {
       const styles = rendererCss(file).replace(/\/\*[\s\S]*?\*\//g, '')

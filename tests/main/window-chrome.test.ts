@@ -26,13 +26,17 @@ describe('window chrome', () => {
     }
   )
 
-  it('gives the history window the sidebar material behind a transparent page', () => {
-    expect(windowChrome('history', light)).toMatchObject({
-      vibrancy: 'sidebar',
-      backgroundColor: '#00000000'
-    })
-    expect(windowChrome('history', light).visualEffectState).toBeUndefined()
-  })
+  it.each(['history', 'settings', 'setup'] as const)(
+    'gives the %s window the sidebar material behind a transparent page',
+    (kind) => {
+      expect(windowChrome(kind, light)).toMatchObject({
+        vibrancy: 'sidebar',
+        backgroundColor: '#00000000'
+      })
+      expect(windowChrome(kind, dark).vibrancy).toBe('sidebar')
+      expect(windowChrome(kind, light).visualEffectState).toBeUndefined()
+    }
+  )
 
   it('keeps the HUD material of the floating window active though it never takes focus', () => {
     expect(windowChrome('live', dark)).toMatchObject({
@@ -42,24 +46,18 @@ describe('window chrome', () => {
     })
   })
 
-  it.each(['settings', 'setup'] as const)(
-    'keeps the %s window opaque, in the window colour',
-    (kind) => {
-      expect(windowChrome(kind, light).vibrancy).toBeUndefined()
-      expect(windowChrome(kind, light).backgroundColor).toBe(windowBackground.light)
-      expect(windowChrome(kind, dark).backgroundColor).toBe(windowBackground.dark)
-    }
-  )
-
   it.each([
     ['reduced transparency', { reduceTransparency: true }],
     ['increased contrast', { increaseContrast: true }]
   ])('drops every material under %s', (_, setting) => {
-    for (const kind of ['history', 'live'] as const) {
+    for (const kind of ['history', 'settings', 'setup', 'live'] as const) {
       const chrome = windowChrome(kind, { ...dark, ...setting })
       expect(chrome.vibrancy).toBeUndefined()
       expect(chrome.visualEffectState).toBeUndefined()
       expect(chrome.backgroundColor).toBe(windowBackground.dark)
+      expect(windowChrome(kind, { ...light, ...setting }).backgroundColor).toBe(
+        windowBackground.light
+      )
     }
   })
 })

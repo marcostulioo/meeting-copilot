@@ -181,16 +181,18 @@ describe('Your name in Settings', () => {
     expect(screen.getByRole('textbox', { name: 'Your name' })).toBeDisabled()
   })
 
-  test('the rest of the Settings form never sends your name back', async () => {
+  test('changing another Setting never sends your name back', async () => {
     render(<SettingsWindow />)
     const field = await screen.findByRole('textbox', { name: 'Your name' })
     await userEvent.type(field, 'Ana{Enter}')
     await screen.findByText('Your name was saved')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Search by meaning covers' }),
+      'The last 7 days'
+    )
 
-    await screen.findByText('Settings saved')
-    expect(api.settingsChanges.at(-1)).not.toHaveProperty('userName')
+    await expect.poll(() => api.settingsChanges.at(-1)).toEqual({ vectorRetentionDays: 7 })
     expect(api.settings.userName).toBe('Ana')
   })
 })

@@ -1,12 +1,34 @@
-import { app, BrowserWindow, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { IpcChannel, type HistoryCommand } from '../shared/ipc'
+import { IpcChannel, type HistoryCommand, type Navigation, type SettingsPane } from '../shared/ipc'
 import { windowChrome, type WindowKind } from './window-chrome'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
 type Page = WindowKind
 
 const openWindows = new Map<Page, BrowserWindow>()
+/** Where each window was last asked to go, until its page takes it (see `takeNavigation`). */
+const pendingNavigation = new Map<Page, Navigation>()
+
+/**
+ * Asks a window to go somewhere: kept for its page to take when it opens, and announced to it
+ * if it is already open. The page pulls it, so a request sent while it still loads is not lost.
+ */
+function navigate(page: Page, navigation: Navigation): void {
+  pendingNavigation.set(page, navigation)
+  openWindows.get(page)?.webContents.send(IpcChannel.navigationRequested)
+}
+
+/** Where the window showing `sender` was asked to go, once; null when nothing is waiting. */
+export function takeNavigation(sender: WebContents): Navigation | null {
+  for (const [page, window] of openWindows) {
+    if (window.webContents !== sender) continue
+    const navigation = pendingNavigation.get(page) ?? null
+    pendingNavigation.delete(page)
+    return navigation
+  }
+  return null
+}
 
 /**
  * The dock icon shows only while the history or Settings window is open. Idle, the app lives in
@@ -59,6 +81,7 @@ function openWindow(
   window.once('ready-to-show', () => show(window))
   window.on('closed', () => {
     openWindows.delete(page)
+    pendingNavigation.delete(page)
     updateDockIcon()
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -74,7 +97,9 @@ function openWindow(
   return window
 }
 
-export function openHistoryWindow(): BrowserWindow {
+/** Opens the history window, at `meetingId` when given (the menu bar's recent Meetings). */
+export function openHistoryWindow(meetingId?: string): BrowserWindow {
+  if (meetingId) navigate('history', { type: 'meeting', meetingId })
   return openWindow('history', {
     title: 'Meeting Copilot',
     width: 1120,
@@ -130,13 +155,15 @@ export function closeAllWindows(): void {
   for (const window of openWindows.values()) window.close()
 }
 
-export function openSettingsWindow(): BrowserWindow {
+/** Opens the Settings window, at `pane` when given (a missing permission opens Recording). */
+export function openSettingsWindow(pane?: SettingsPane): BrowserWindow {
+  if (pane) navigate('settings', { type: 'settings-pane', pane })
   return openWindow('settings', {
     title: 'Settings',
-    width: 560,
-    height: 640,
-    minWidth: 480,
-    minHeight: 480
+    width: 760,
+    height: 600,
+    minWidth: 640,
+    minHeight: 440
   })
 }
 
@@ -144,9 +171,9 @@ export function openSettingsWindow(): BrowserWindow {
 export function openSetupWindow(): BrowserWindow {
   return openWindow('setup', {
     title: 'Set up Meeting Copilot',
-    width: 560,
-    height: 640,
-    minWidth: 480,
-    minHeight: 480
+    width: 760,
+    height: 600,
+    minWidth: 640,
+    minHeight: 440
   })
 }

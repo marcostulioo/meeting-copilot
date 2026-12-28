@@ -25,6 +25,7 @@ import type {
   HistoryCommand,
   ImportResult,
   MeetingCopilotApi,
+  Navigation,
   ShortcutStatus
 } from '../../src/shared/ipc'
 import type { DownloadProgress, ModelStatus, SetupStatus } from '../../src/setup/types'
@@ -752,6 +753,29 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async getProvisionalTranscript(meetingId: string): Promise<Segment[]> {
     return this.provisionalTranscripts.get(meetingId) ?? []
+  }
+
+  private pendingNavigation: Navigation | null = null
+  private readonly navigationListeners = new Set<() => void>()
+
+  /**
+   * The main process asks the window to go somewhere: kept until the window takes it, and
+   * announced to a window already listening (like windows.ts).
+   */
+  navigate(navigation: Navigation): void {
+    this.pendingNavigation = navigation
+    for (const listener of this.navigationListeners) listener()
+  }
+
+  async takeNavigation(): Promise<Navigation | null> {
+    const navigation = this.pendingNavigation
+    this.pendingNavigation = null
+    return navigation
+  }
+
+  onNavigationRequested(listener: () => void): () => void {
+    this.navigationListeners.add(listener)
+    return () => this.navigationListeners.delete(listener)
   }
 
   onEngineEvent(listener: (event: EngineEvent) => void): () => void {

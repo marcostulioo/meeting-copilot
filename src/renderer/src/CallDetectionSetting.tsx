@@ -1,119 +1,128 @@
 import { useEffect, useState } from 'react'
-import type { KnownCallApp, Settings, SettingsState } from '../../engine/types'
+import type { KnownCallApp, SettingsState } from '../../engine/types'
 import type { CallDetectionStatus } from '../../shared/ipc'
-
-type CallSettings = Pick<Settings, 'offerToRecordCalls' | 'stopWhenCallEnds' | 'callApps'>
+import { CheckboxSetting, RefusalText, SavedMark, SettingGroup, useApply } from './settings-apply'
 
 const sameBundleId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
 /**
- * "Calls" in Settings: offering to record when a call starts, stopping when it ends, and the
- * apps that count as calls (by bundle id, named when known). Edits the form's draft; the
- * Settings form saves them. The helper's state is read again after every save.
+ * The Calls pane: offering to record when a call starts, stopping when it ends, and the apps
+ * that count as calls (by bundle id, named when known). Each change applies at once; the
+ * helper's state is read again after every change.
  */
 export function CallDetectionSetting({
-  draft,
-  saved,
-  onChange
+  settings,
+  onSaved
 }: {
-  draft: CallSettings
-  /** The Settings as last saved: the helper follows these, not the draft. */
-  saved: SettingsState
-  onChange(changes: Partial<CallSettings>): void
+  settings: SettingsState
+  onSaved(settings: SettingsState): void
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const [status, setStatus] = useState<CallDetectionStatus | null>(null)
   const [adding, setAdding] = useState('')
+  const offer = useApply(onSaved)
+  const stop = useApply(onSaved)
+  const apps = useApply(onSaved)
 
   useEffect(() => {
     api.getCallDetectionStatus().then(setStatus, () => setStatus(null))
-  }, [api, saved])
+  }, [api, settings])
 
   const listed = (bundleId: string): boolean =>
-    draft.callApps.some((app) => sameBundleId(app, bundleId))
-  const add = (bundleId: string): void => {
+    settings.callApps.some((app) => sameBundleId(app, bundleId))
+  const add = async (bundleId: string): Promise<void> => {
     const app = bundleId.trim()
-    setAdding('')
-    if (app !== '' && !listed(app)) onChange({ callApps: [...draft.callApps, app] })
+    if (app === '' || listed(app)) {
+      setAdding('')
+      return
+    }
+    // A refused bundle id stays in the field, with the reason under it, to be fixed.
+    if (await apps.apply({ callApps: [...settings.callApps, app] })) setAdding('')
   }
   const remove = (bundleId: string): void =>
-    onChange({ callApps: draft.callApps.filter((app) => app !== bundleId) })
+    void apps.apply({ callApps: settings.callApps.filter((app) => app !== bundleId) })
   const recent = (status?.recentMicrophoneApps ?? []).filter((app) => !listed(app.bundleId))
 
   return (
     <>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={draft.offerToRecordCalls}
-          onChange={(event) => onChange({ offerToRecordCalls: event.target.checked })}
+      <SettingGroup title="When a call starts or ends">
+        <CheckboxSetting
+          label="Offer to record when a call starts"
+          checked={settings.offerToRecordCalls}
+          apply={offer}
+          onChange={(on) => void offer.apply({ offerToRecordCalls: on })}
+          hint={
+            <>
+              When one of the call apps starts using the microphone, a notification offers to record
+              the call. It never records on its own. A browser counts after 20 seconds on the
+              microphone, so voice search and dictation don&apos;t.
+            </>
+          }
         />
-        Offer to record when a call starts
-      </label>
-      <p className="hint">
-        When one of the apps below starts using the microphone, a notification offers to record the
-        call. It never records on its own. A browser counts after 20 seconds on the microphone, so
-        voice search and dictation don&apos;t.
-      </p>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={draft.stopWhenCallEnds}
-          onChange={(event) => onChange({ stopWhenCallEnds: event.target.checked })}
+        <CheckboxSetting
+          label="Stop recording when the call ends"
+          checked={settings.stopWhenCallEnds}
+          apply={stop}
+          onChange={(on) => void stop.apply({ stopWhenCallEnds: on })}
+          hint="Stops a Meeting that recorded a call once the call app has used neither the microphone nor the speakers for 30 seconds, or the microphone for 10 minutes. A Meeting with no call in it is never stopped."
         />
-        Stop recording when the call ends
-      </label>
-      <p className="hint">
-        Stops a Meeting that recorded a call once the call app has used neither the microphone nor
-        the speakers for 30 seconds, or the microphone for 10 minutes. A Meeting with no call in it
-        is never stopped.
-      </p>
-      <HelperStatus status={status} saved={saved} />
+        <HelperStatus status={status} saved={settings} />
+      </SettingGroup>
 
-      <ul className="call-apps" aria-label="Call apps">
-        {draft.callApps.map((bundleId) => {
-          const name = knownName(saved.knownCallApps, bundleId)
-          return (
-            <li key={bundleId}>
-              {name && <span>{name}</span>} <code>{bundleId}</code>
-              <button
-                type="button"
-                aria-label={`Remove ${name ?? bundleId}`}
-                onClick={() => remove(bundleId)}
-              >
-                Remove
+      <SettingGroup title="Call apps">
+        <div className="field-head">
+          <span className="hint">Apps whose use of the microphone means a call.</span>
+          <SavedMark status={apps.status} />
+        </div>
+        <ul className="call-apps" aria-label="Call apps">
+          {settings.callApps.map((bundleId) => {
+            const name = knownName(settings.knownCallApps, bundleId)
+            return (
+              <li key={bundleId}>
+                {name && <span>{name}</span>} <code>{bundleId}</code>
+                <button
+                  type="button"
+                  aria-label={`Remove ${name ?? bundleId}`}
+                  onClick={() => remove(bundleId)}
+                >
+                  Remove
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="call-apps-add">
+          <input
+            aria-label="Add a call app by bundle id"
+            placeholder="Bundle id, e.g. net.whatsapp.WhatsApp"
+            value={adding}
+            aria-invalid={apps.status.state === 'failed' || undefined}
+            onChange={(event) => {
+              setAdding(event.target.value)
+              if (apps.status.state === 'failed') apps.clear()
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              void add(adding)
+            }}
+          />
+          <button type="button" disabled={adding.trim() === ''} onClick={() => void add(adding)}>
+            Add
+          </button>
+        </div>
+        <RefusalText status={apps.status} />
+        {recent.length > 0 && (
+          <p className="hint">
+            Used the microphone recently:{' '}
+            {recent.map((app) => (
+              <button key={app.bundleId} type="button" onClick={() => void add(app.bundleId)}>
+                Add {app.name}
               </button>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="call-apps-add">
-        <input
-          aria-label="Add a call app by bundle id"
-          placeholder="Bundle id, e.g. net.whatsapp.WhatsApp"
-          value={adding}
-          onChange={(event) => setAdding(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            // Enter adds the app, not save the whole form.
-            event.preventDefault()
-            add(adding)
-          }}
-        />
-        <button type="button" disabled={adding.trim() === ''} onClick={() => add(adding)}>
-          Add
-        </button>
-      </div>
-      {recent.length > 0 && (
-        <p className="hint">
-          Used the microphone recently:{' '}
-          {recent.map((app) => (
-            <button key={app.bundleId} type="button" onClick={() => add(app.bundleId)}>
-              Add {app.name}
-            </button>
-          ))}
-        </p>
-      )}
+            ))}
+          </p>
+        )}
+      </SettingGroup>
     </>
   )
 }

@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail } from '../../src/engine/types'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
+import { findSaved, renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -190,16 +190,30 @@ describe('copying several Meetings as context', () => {
 })
 
 describe('the context token budget in Settings', () => {
-  test('shows the budget and saves a new one', async () => {
-    render(<SettingsWindow />)
+  test('shows the budget and applies a new one when the field is left', async () => {
+    const user = await renderSettingsPane('General')
     const budget = await screen.findByRole('spinbutton', { name: 'Context token budget' })
     expect(budget).toHaveValue(150_000)
 
-    await userEvent.clear(budget)
-    await userEvent.type(budget, '900000')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByRole('status')
+    await user.clear(budget)
+    await user.type(budget, '900000')
+    await user.tab()
 
+    expect(await findSaved()).toHaveTextContent('Saved')
     expect(api.settings.contextTokenBudget).toBe(900_000)
+  })
+
+  test('an empty budget is sent as no number, for the engine to explain', async () => {
+    const user = await renderSettingsPane('General')
+    const budget = await screen.findByRole('spinbutton', { name: 'Context token budget' })
+    api.updateSettingsWillThrow(
+      new Error('The context token budget must be a whole number of tokens from 1,000 to 2,000,000')
+    )
+
+    await user.clear(budget)
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('from 1,000 to 2,000,000')
+    expect(budget).toHaveAttribute('aria-invalid', 'true')
   })
 })

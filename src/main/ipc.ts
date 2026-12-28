@@ -23,14 +23,16 @@ import {
   type ImportResult
 } from '../shared/ipc'
 import { contextMenuTemplate } from './context-menu'
-import { openSettingsWindow } from './windows'
+import { openSettingsWindow, takeNavigation } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
 export function registerIpc(
   engine: MeetingEngine,
   recorder: Recorder,
   shortcut: GlobalShortcut,
-  callDetection: CallDetection
+  callDetection: CallDetection,
+  /** A Meeting's title changed: the menu bar lists the recent ones. */
+  onMeetingRenamed: () => void = () => {}
 ): void {
   ipcMain.handle(IpcChannel.listMeetings, (_event, scope?: FolderScope) =>
     engine.listMeetingItems(scope)
@@ -57,9 +59,10 @@ export function registerIpc(
     engine.retranscribeMeeting(id)
   )
   ipcMain.handle(IpcChannel.regenerateSummary, (_event, id: string) => engine.regenerateSummary(id))
-  ipcMain.handle(IpcChannel.renameMeeting, (_event, id: string, title: string) =>
+  ipcMain.handle(IpcChannel.renameMeeting, (_event, id: string, title: string) => {
     engine.renameMeeting(id, title)
-  )
+    onMeetingRenamed()
+  })
   ipcMain.handle(IpcChannel.getSettings, () => engine.getSettings())
   ipcMain.handle(IpcChannel.updateSettings, (_event, changes: Partial<Settings>) => {
     const settings = engine.updateSettings(changes)
@@ -85,6 +88,7 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })
+  ipcMain.handle(IpcChannel.takeNavigation, (event) => takeNavigation(event.sender))
   // The MCP server is built next to this file (see electron.vite.config.ts); the assistant
   // starts it with this executable, so nothing runs in the app for it.
   const assistantSnippet = (): string =>

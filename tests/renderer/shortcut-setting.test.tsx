@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { FakeMeetingCopilotApi } from './fake-api'
+import { renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -12,14 +12,14 @@ beforeEach(() => {
 
 async function startChanging() {
   const user = userEvent.setup()
-  render(<SettingsWindow />)
+  await renderSettingsPane('General')
   await user.click(await screen.findByRole('button', { name: 'Change shortcut' }))
   return user
 }
 
 describe('the global shortcut in Settings', () => {
   test('shows the shortcut and that it works from any app', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
 
     expect(await screen.findByText('⌥⌘R')).toBeInTheDocument()
     expect(screen.getByText(/Starts and stops a Meeting from any app/)).toBeInTheDocument()
@@ -27,7 +27,7 @@ describe('the global shortcut in Settings', () => {
 
   test('says when another app holds it, so pressing it does nothing', async () => {
     api.shortcut = { accelerator: 'Alt+Command+R', label: '⌥⌘R', registered: false }
-    render(<SettingsWindow />)
+    await renderSettingsPane('General')
 
     expect(await screen.findByText(/used by another app or by macOS/)).toHaveTextContent(
       'pressing it does nothing'
@@ -117,7 +117,7 @@ describe('the global shortcut in Settings', () => {
     test('and back on when the window stops listening because focus moved', async () => {
       const user = await startChanging()
 
-      await user.click(screen.getByRole('heading', { name: 'Settings' }))
+      await user.click(screen.getByRole('heading', { level: 1, name: 'General' }))
 
       expect(screen.getByRole('button', { name: 'Change shortcut' })).toBeInTheDocument()
       expect(api.shortcutPaused).toBe(false)

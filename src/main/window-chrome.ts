@@ -44,8 +44,8 @@ function windowButtonsIn(toolbarHeight: number): Electron.Point {
 
 /**
  * The chrome of each window: a hidden title bar whose window buttons sit inside the page's
- * toolbar row, the native material where the plan puts glass (the history sidebar and the
- * floating window), and an opaque window colour everywhere else. Under Reduce transparency or
+ * toolbar row, and the native material where the plan puts glass: the sidebar of the history,
+ * Settings and first-run windows, and the floating window. Under Reduce transparency or
  * Increase contrast no material is used; the stylesheet turns opaque in the same cases, also when
  * the setting changes while the window is open.
  */
@@ -63,6 +63,8 @@ export function windowChrome(kind: WindowKind, appearance: Appearance): WindowCh
 
   switch (kind) {
     case 'history':
+    case 'settings':
+    case 'setup':
       // The sidebar shows the material; the page paints the content pane opaque.
       return { ...chrome, vibrancy: 'sidebar', backgroundColor: TRANSPARENT }
     case 'live':
@@ -74,8 +76,5 @@ export function windowChrome(kind: WindowKind, appearance: Appearance): WindowCh
         visualEffectState: 'active',
         backgroundColor: TRANSPARENT
       }
-    case 'settings':
-    case 'setup':
-      return chrome
   }
 }

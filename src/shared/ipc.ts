@@ -73,8 +73,28 @@ export const IpcChannel = {
   showContextMenu: 'menu:show-context-menu',
   confirm: 'dialog:confirm',
   historyCommand: 'history:command',
+  takeNavigation: 'window:take-navigation',
+  navigationRequested: 'window:navigation-requested',
   engineEvent: 'engine:event'
 } as const
+
+/** The panes of the Settings window, in its sidebar's order. */
+export const SETTINGS_PANES = [
+  'general',
+  'recording',
+  'transcription',
+  'summary',
+  'calls',
+  'assistant'
+] as const
+export type SettingsPane = (typeof SETTINGS_PANES)[number]
+
+/**
+ * Where the main process asks a window to go: the history window to a Meeting (from the menu
+ * bar's recent Meetings), the Settings window to a pane (a missing permission opens Recording).
+ */
+export type Navigation =
+  { type: 'meeting'; meetingId: string } | { type: 'settings-pane'; pane: SettingsPane }
 
 /** The global shortcut that starts and stops a Meeting, and whether it works. */
 export interface ShortcutStatus {
@@ -277,6 +297,13 @@ export interface MeetingCopilotApi {
    * Context…). Returns a function that unsubscribes.
    */
   onHistoryCommand(listener: (command: HistoryCommand) => void): () => void
+  /**
+   * Where the main process last asked this window to go, once: null when it asked nothing since.
+   * Read when the window opens and after every `onNavigationRequested`.
+   */
+  takeNavigation(): Promise<Navigation | null>
+  /** Called when the main process asks this window, already open, to go somewhere. */
+  onNavigationRequested(listener: () => void): () => void
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

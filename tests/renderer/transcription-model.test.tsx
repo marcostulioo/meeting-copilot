@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail, Segment, Summary } from '../../src/engine/types'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
+import { findSaved, renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe('the transcription model in Settings', () => {
   test('lists the known models with their size, memory, speed and accuracy, the default picked', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('Transcription')
 
     const models = await screen.findByRole('group', { name: 'Transcription model' })
     expect(within(models).getByRole('radio', { name: /Large v3 Turbo \(q5_0\)/ })).toBeChecked()
@@ -28,7 +28,7 @@ describe('the transcription model in Settings', () => {
   })
 
   test('a model that is not downloaded cannot be picked, and says how to download it', async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('Transcription')
 
     const models = await screen.findByRole('group', { name: 'Transcription model' })
     const turbo = within(models).getByRole('radio', { name: /^Large v3 Turbo ·/ })
@@ -38,21 +38,31 @@ describe('the transcription model in Settings', () => {
     ).toBeInTheDocument()
   })
 
-  test('picking a model saves it', async () => {
-    const user = userEvent.setup()
-    render(<SettingsWindow />)
+  test('picking a model applies it at once', async () => {
+    const user = await renderSettingsPane('Transcription')
 
     await user.click(await screen.findByRole('radio', { name: /Small/ }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await screen.findByRole('status')
-    expect(api.settings.transcriptionModel).toBe('ggml-small.bin')
+    expect(await findSaved()).toHaveTextContent('Saved')
+    expect(api.settingsChanges).toEqual([{ transcriptionModel: 'ggml-small.bin' }])
     expect(screen.getByRole('radio', { name: /Small/ })).toBeChecked()
+  })
+
+  test('a refused model says why and keeps the model applied before', async () => {
+    const user = await renderSettingsPane('Transcription')
+    api.updateSettingsWillThrow(
+      new Error('The transcription model ggml-small.bin is not downloaded')
+    )
+
+    await user.click(await screen.findByRole('radio', { name: /Small/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('is not downloaded')
+    expect(screen.getByRole('radio', { name: /Large v3 Turbo \(q5_0\)/ })).toBeChecked()
   })
 
   test('a model picked earlier is shown picked', async () => {
     api.settings = { ...api.settings, transcriptionModel: 'ggml-small.bin' }
-    render(<SettingsWindow />)
+    await renderSettingsPane('Transcription')
 
     expect(await screen.findByRole('radio', { name: /Small/ })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Large v3 Turbo \(q5_0\)/ })).not.toBeChecked()

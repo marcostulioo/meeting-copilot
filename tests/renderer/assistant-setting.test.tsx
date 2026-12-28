@@ -1,8 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { FakeMeetingCopilotApi } from './fake-api'
+import { renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -16,7 +16,7 @@ const section = async (): Promise<HTMLElement> =>
 describe('the assistant (MCP) section of Settings', () => {
   test('shows the configuration to paste into the assistant and copies it', async () => {
     const user = userEvent.setup()
-    render(<SettingsWindow />)
+    await renderSettingsPane('Assistant')
     const assistant = await section()
 
     expect((await within(assistant).findByText(/"mcpServers"/)).textContent).toBe(
@@ -31,7 +31,7 @@ describe('the assistant (MCP) section of Settings', () => {
   })
 
   test("warns that what the assistant reads follows the assistant's data policy", async () => {
-    render(<SettingsWindow />)
+    await renderSettingsPane('Assistant')
     const assistant = await section()
 
     expect(within(assistant).getByText(/assistant's own data policy/)).toBeInTheDocument()
@@ -43,7 +43,7 @@ describe('the assistant (MCP) section of Settings', () => {
 
   test('warns when the paths in the configuration will not last', async () => {
     api.assistantConfigWarning = 'Meeting Copilot is running from its disk image: move it.'
-    render(<SettingsWindow />)
+    await renderSettingsPane('Assistant')
     const assistant = await section()
 
     expect(await within(assistant).findByText(/running from its disk image/)).toBeInTheDocument()
@@ -51,7 +51,7 @@ describe('the assistant (MCP) section of Settings', () => {
 
   test('says what went wrong when the configuration cannot be loaded', async () => {
     api.assistantConfigWillThrow(new Error('no server build'))
-    render(<SettingsWindow />)
+    await renderSettingsPane('Assistant')
     const assistant = await section()
 
     expect(await within(assistant).findByRole('alert')).toHaveTextContent(
@@ -63,7 +63,7 @@ describe('the assistant (MCP) section of Settings', () => {
   test('says when copying failed', async () => {
     const user = userEvent.setup()
     api.copyAssistantConfigWillThrow(new Error('clipboard busy'))
-    render(<SettingsWindow />)
+    await renderSettingsPane('Assistant')
     const assistant = await section()
 
     await user.click(await within(assistant).findByRole('button', { name: 'Copy configuration' }))

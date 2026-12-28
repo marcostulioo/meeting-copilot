@@ -70,6 +70,12 @@ const api: MeetingCopilotApi = {
     for (const command of pendingHistoryCommands.splice(0)) listener(command)
     return () => historyListeners.delete(listener)
   },
+  takeNavigation: () => ipcRenderer.invoke(IpcChannel.takeNavigation),
+  onNavigationRequested(listener) {
+    const forward = (): void => listener()
+    ipcRenderer.on(IpcChannel.navigationRequested, forward)
+    return () => ipcRenderer.off(IpcChannel.navigationRequested, forward)
+  },
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

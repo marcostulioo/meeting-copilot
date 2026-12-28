@@ -12,12 +12,15 @@ const speed = (model: TranscriptionModel): string =>
 export function TranscriptionModelSetting({
   models,
   picked,
-  onPick
+  onPick,
+  status
 }: {
   models: TranscriptionModel[]
   /** The picked model's file name; null for the default one. */
   picked: string | null
   onPick(file: string): void
+  /** Beside the title, e.g. the confirmation that the pick was applied. */
+  status?: React.ReactNode
 }): React.JSX.Element {
   const isPicked = (model: TranscriptionModel): boolean =>
     picked === null ? model.default : picked === model.file
@@ -25,6 +28,7 @@ export function TranscriptionModelSetting({
   return (
     <fieldset className="transcription-models">
       <legend>Transcription model</legend>
+      {status}
       <ul>
         {models.map((model) => (
           <li key={model.file}>

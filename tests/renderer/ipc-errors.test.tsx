@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
-import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { aMeeting, FakeMeetingCopilotApi } from './fake-api'
+import { renderSettingsPane } from './settings-helpers'
 
 let api: FakeMeetingCopilotApi
 beforeEach(() => {
@@ -29,16 +29,14 @@ describe('errors from the main process', () => {
   })
 
   test('drop the name of the error class too, whichever it is', async () => {
-    const user = userEvent.setup()
+    api.settings = { ...api.settings, summaryProvider: 'ollama' }
     api.updateSettingsWillThrow(
       fromMainProcess('settings:update', new TypeError('The Ollama model cannot be blank'))
     )
-    render(<SettingsWindow />)
+    const user = await renderSettingsPane('Summary')
 
-    await user.click(await screen.findByRole('radio', { name: /Ollama/ }))
-    await user.clear(screen.getByRole('textbox', { name: 'Model' }))
-    await user.type(screen.getByRole('textbox', { name: 'Model' }), 'x')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.clear(await screen.findByRole('textbox', { name: 'Model' }))
+    await user.type(screen.getByRole('textbox', { name: 'Model' }), 'x{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/^The Ollama model cannot be blank$/)
   })
