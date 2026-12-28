@@ -302,7 +302,7 @@ export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element
             label="Model"
             value={settings.openRouterModel}
             onCommit={(text) => save({ openRouterModel: text })}
-            hint="Only the transcript text, your User Notes and, for the Custom template, your custom instructions are sent, and only to zero-data-retention endpoints of providers that do not collect data. This cannot be turned off."
+            hint="Only the transcript text with Speaker names, your User Notes and the Summary template’s instructions are sent (for a Question, only it and the few passages found for it, with their Meeting’s title and date), and only to zero-data-retention endpoints of providers that do not collect data. This cannot be turned off."
           />
         ) : (
           <>
