@@ -48,6 +48,7 @@ describe('a deep link to a Meeting', () => {
     ['a longer path', `meetingcopilot://meeting/${ID}/delete`],
     ['an ID with other characters', 'meetingcopilot://meeting/a%2Fb'],
     ['an ID with spaces', 'meetingcopilot://meeting/a%20b'],
+    ['a badly encoded ID', 'meetingcopilot://meeting/%E0%A4%A'],
     ['a time that is not whole seconds', `meetingcopilot://meeting/${ID}?t=1.5`],
     ['a time written m:ss', `meetingcopilot://meeting/${ID}?t=0:42`],
     ['a negative time', `meetingcopilot://meeting/${ID}?t=-3`],
