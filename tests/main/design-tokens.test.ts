@@ -133,6 +133,23 @@ describe('design tokens', () => {
     }
   })
 
+  /*
+   * Links (the first-run window's Homebrew link) take the accent, not the browser's blue, in
+   * every window: the rule lives in styles.css, which every window loads.
+   */
+  it('colours links with the accent tokens in every window', () => {
+    const css = rendererCss('styles.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const declarations = (selector: string): string =>
+      [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter(([, selectors]) => selectors.split(',').some((s) => s.trim() === selector))
+        .map(([, , body]) => body)
+        .join(';')
+    expect(declarations('a')).toMatch(/(?:^|[;\s])color:\s*var\(--accent\)/)
+    expect(declarations('a:visited')).toMatch(/(?:^|[;\s])color:\s*var\(--accent\)/)
+    expect(declarations('a:hover')).toMatch(/(?:^|[;\s])color:\s*var\(--accent-hover\)/)
+    expect(declarations(':focus-visible')).toMatch(/outline:[^;]*var\(--accent\)/)
+  })
+
   it.each([
     'styles.css',
     'speakers.css',

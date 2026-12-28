@@ -69,6 +69,22 @@ mark {
   outline-offset: 1px;
 }
 
+/* Links in the accent, never the browser's blue; underlined so colour isn't the only cue. */
+a,
+a:visited {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+a:focus-visible {
+  border-radius: 2px;
+}
+
 /* Controls at macOS sizes */
 
 button {

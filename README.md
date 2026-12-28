@@ -235,7 +235,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 
 ### Tests
 
-**1,799 tests in 140 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder, desktop shell logic, first-run setup, MCP server and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Overall coverage: 98.59% statements, 94.58% branches, 99.03% functions, 99.53% lines. Per area, lines / branches: engine 99.1% / 93.2%, recorder 99.6% / 94.9%, desktop 100% / 100%, setup 100% / 86.7%, renderer 99.9% / 96.7%, MCP server 100% / 97.1%, eval and benchmark logic 99.8% / 92.2% and 100% / 96.6%. See [Tests](#tests).
+**1,800 tests in 140 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder, desktop shell logic, first-run setup, MCP server and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Overall coverage: 98.54% statements, 94.53% branches, 99.03% functions, 99.47% lines. Per area, lines / branches: engine 98.9% / 93.0%, recorder 99.6% / 94.9%, desktop 100% / 100%, setup 100% / 86.7%, renderer 99.9% / 96.7%, MCP server 100% / 97.1%, eval and benchmark logic 99.8% / 92.2% and 100% / 96.6%. See [Tests](#tests).
 
 ## Stack
 
