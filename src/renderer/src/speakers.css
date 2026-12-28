@@ -1,0 +1,106 @@
+/*
+ * Speaker colours (ticket 40). Elements carry `data-speaker-colour` ("me" or 1…5, from
+ * speaker-colours.ts); this sheet turns it into --speaker-colour from the token palette and
+ * paints the Transcript bars, the owner chips, the Speakers dots and the floating window's bars.
+ * Names stay in the label colour: the palette keeps 3:1 for marks, not 4.5:1 for text.
+ */
+
+[data-speaker-colour='me'] {
+  --speaker-colour: var(--speaker-me);
+}
+[data-speaker-colour='1'] {
+  --speaker-colour: var(--speaker-1);
+}
+[data-speaker-colour='2'] {
+  --speaker-colour: var(--speaker-2);
+}
+[data-speaker-colour='3'] {
+  --speaker-colour: var(--speaker-3);
+}
+[data-speaker-colour='4'] {
+  --speaker-colour: var(--speaker-4);
+}
+[data-speaker-colour='5'] {
+  --speaker-colour: var(--speaker-5);
+}
+
+/* Final Transcript: a colour bar on the left of each turn, the name in Headline weight. */
+.segment > div {
+  border-left: 3px solid transparent;
+  padding-left: var(--space-2);
+}
+.segment[data-speaker-colour] > div {
+  border-left-color: var(--speaker-colour);
+}
+.segment .segment-speaker {
+  font: var(--font-headline);
+  font-weight: 600;
+}
+
+/* Floating window: the same bar, thinner. */
+.live-segment {
+  border-left: 2px solid transparent;
+  padding-left: 6px;
+}
+.live-segment[data-speaker-colour] {
+  border-left-color: var(--speaker-colour);
+}
+/* A gap between turns, so the bars of one Speaker's turns read as separate turns. */
+.live-segment + .live-segment {
+  margin-top: 2px;
+}
+
+/* Summary owner chips: tinted with the owner's colour, a plain chip for someone not heard. */
+.summary-item-meta .owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--hover-fill);
+  color: var(--label);
+}
+.summary-item-meta .owner[data-speaker-colour] {
+  background: color-mix(in srgb, var(--speaker-colour) 16%, transparent);
+}
+.summary-item-meta .owner[data-speaker-colour]::before,
+.speaker-dot[data-speaker-colour] {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--speaker-colour);
+}
+
+/* Speakers section: a dot before each name. */
+.speakers li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.speaker-dot {
+  display: inline-block;
+}
+
+@media (prefers-contrast: more) {
+  .summary-item-meta .owner[data-speaker-colour] {
+    box-shadow: inset 0 0 0 1px var(--speaker-colour);
+  }
+}
+
+/* Your name, in Settings: a group like the others there. */
+.your-name {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--group-background);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-group);
+}
+.your-name .hint,
+.your-name [role='status'],
+.your-name .error {
+  margin: 0;
+}

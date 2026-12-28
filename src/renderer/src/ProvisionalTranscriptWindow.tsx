@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EngineEvent, Segment } from '../../engine/types'
 import { errorText, formatTimestamp } from './format'
+import { coloursOfTranscript } from './speaker-colours'
 import { UserNotesField, type UserNotesHandle } from './UserNotesField'
 
 /** How close to the bottom (px) still counts as following the latest Segment. */
@@ -121,6 +122,7 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
   }
 
   const shown = inTimeOrder(segments)
+  const colours = coloursOfTranscript(shown)
   return (
     <div className="live">
       <header className="live-header">
@@ -147,6 +149,7 @@ export function ProvisionalTranscriptWindow(): React.JSX.Element {
               <li
                 key={segment.id}
                 className="live-segment"
+                data-speaker-colour={colours.get(segment.speaker ?? '')}
                 ref={index === shown.length - 1 ? latest : undefined}
               >
                 <span className="segment-speaker">{segment.speaker}</span>

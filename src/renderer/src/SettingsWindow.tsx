@@ -6,19 +6,25 @@ import { CallDetectionSetting } from './CallDetectionSetting'
 import { RecordingPermissions } from './RecordingPermissions'
 import { ShortcutSetting } from './ShortcutSetting'
 import { TranscriptionModelSetting } from './TranscriptionModelSetting'
+import { YourNameSetting } from './YourNameSetting'
 import { errorText } from './format'
 
 /** Languages offered for Summaries, as the lowercase English names the engine stores. */
 const LANGUAGES = ['english', 'portuguese', 'spanish', 'french', 'german', 'italian']
 
-/** What the form edits: everything but what the engine reports and would refuse. */
+/**
+ * What the form edits: everything but what the engine reports and would refuse, and Your name,
+ * which YourNameSetting saves by itself (the form's Save must not send an older one back).
+ */
 const editableSettings = ({
   openRouterApiKey: _,
   vocabularyInPrompt: __,
   transcriptionModels: ___,
   knownCallApps: ____,
+  userName: _____,
   ...settings
-}: SettingsState): Settings => settings
+}: SettingsState): FormSettings => settings
+type FormSettings = Omit<Settings, 'userName'>
 
 /** Audio retention choices, in days; null keeps audio until the Meeting is deleted. */
 const RETENTION_DAYS: (number | null)[] = [0, 7, 30, null]
@@ -58,6 +64,7 @@ export function SettingsWindow(): React.JSX.Element {
       </header>
       <div className="settings-body">
         <RecordingPermissions />
+        <YourNameSetting />
         {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
         {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
         <AssistantSetting />
@@ -74,13 +81,13 @@ function SummarySettings({
   onSaved(settings: SettingsState): void
 }): React.JSX.Element {
   const api = window.meetingCopilot
-  const [draft, setDraft] = useState<Settings>(() => editableSettings(settings))
+  const [draft, setDraft] = useState<FormSettings>(() => editableSettings(settings))
   const [status, setStatus] = useState<{ saved: boolean; error: string | null }>({
     saved: false,
     error: null
   })
 
-  const change = (changes: Partial<Settings>): void => {
+  const change = (changes: Partial<FormSettings>): void => {
     setDraft((current) => ({ ...current, ...changes }))
     setStatus({ saved: false, error: null })
   }

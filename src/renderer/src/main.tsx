@@ -1,5 +1,6 @@
 import './tokens.css'
 import './styles.css'
+import './speakers.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

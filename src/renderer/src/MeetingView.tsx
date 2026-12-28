@@ -22,6 +22,12 @@ import {
   UNTITLED
 } from './format'
 import { FolderPicker } from './Folders'
+import {
+  coloursOfTranscript,
+  speakerColourOf,
+  speakerShown,
+  type SpeakerColours
+} from './speaker-colours'
 import { UserNotesField } from './UserNotesField'
 
 /**
@@ -92,6 +98,7 @@ export function MeetingView({
     selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
   const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
   const evidence = new Set(selectedItem?.evidenceSegmentIds)
+  const colours = coloursOfTranscript(meeting.finalTranscript)
 
   function toggleEvidence(key: ItemKey, item: SummaryItem): void {
     if (key === selectedKey) {
@@ -207,6 +214,7 @@ export function MeetingView({
         <SummaryView
           summary={meeting.summary}
           transcript={meeting.finalTranscript}
+          colours={colours}
           selectedKey={selectedKey}
           onSelect={toggleEvidence}
         />
@@ -216,6 +224,7 @@ export function MeetingView({
         <SpeakersView
           meetingId={meeting.id}
           speakers={meeting.speakers}
+          colours={colours}
           onRenamed={speakerRenamed}
         />
       )}
@@ -249,6 +258,7 @@ export function MeetingView({
                   id={segmentElementId(segment.id)}
                   ref={isSearchHit ? searchHit : undefined}
                   className={isSearchHit ? 'segment highlighted' : 'segment'}
+                  data-speaker-colour={colours.get(segment.speaker ?? '')}
                   aria-current={isSearchHit || evidence.has(segment.id) ? 'true' : undefined}
                 >
                   <time className="segment-time">{formatTimestamp(segment.startMs)}</time>
@@ -361,10 +371,13 @@ function TitleEditor({
 function SpeakersView({
   meetingId,
   speakers,
+  colours,
   onRenamed
 }: {
   meetingId: string
   speakers: Speaker[]
+  /** The colours of the Meeting's Speakers, as its transcript shows them. */
+  colours: SpeakerColours
   onRenamed: () => Promise<void>
 }): React.JSX.Element {
   return (
@@ -373,6 +386,11 @@ function SpeakersView({
       <ul>
         {speakers.map((speaker) => (
           <li key={speaker.label}>
+            <span
+              className="speaker-dot"
+              aria-hidden="true"
+              data-speaker-colour={speakerColourOf(colours, speaker.name)}
+            />
             <SpeakerEditor meetingId={meetingId} speaker={speaker} onRenamed={onRenamed} />
           </li>
         ))}
@@ -449,11 +467,14 @@ function SpeakerEditor({
 function SummaryView({
   summary,
   transcript,
+  colours,
   selectedKey,
   onSelect
 }: {
   summary: Summary
   transcript: Segment[]
+  /** The colours of the Meeting's Speakers, for the owner chips. */
+  colours: SpeakerColours
   selectedKey: ItemKey | null
   onSelect: (key: ItemKey, item: SummaryItem) => void
 }): React.JSX.Element {
@@ -504,7 +525,11 @@ function SummaryView({
             key,
             item,
             <>
-              {item.owner && <span className="owner">{item.owner}</span>}
+              {item.owner && (
+                <span className="owner" data-speaker-colour={speakerColourOf(colours, item.owner)}>
+                  {speakerShown(item.owner, transcript)}
+                </span>
+              )}
               {item.dueDate && <span>Due {item.dueDate}</span>}
             </>
           )
