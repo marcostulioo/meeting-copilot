@@ -515,7 +515,7 @@ describe('the toolbar', () => {
     expect(within(toolbar()).getByRole('button', { name: 'Ask' })).toBeEnabled()
   })
 
-  test('More shows a native menu: Copy Summary, Copy Final Transcript, Rename…, Delete…', async () => {
+  test('More shows a native menu: Copy Summary, Copy Final Transcript, Rename…, Move to Trash', async () => {
     await open(launch())
 
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
@@ -526,7 +526,7 @@ describe('the toolbar', () => {
       { type: 'separator' },
       { id: 'rename', label: 'Rename…' },
       { type: 'separator' },
-      { id: 'delete', label: 'Delete…' }
+      { id: 'delete', label: 'Move to Trash' }
     ])
   })
 

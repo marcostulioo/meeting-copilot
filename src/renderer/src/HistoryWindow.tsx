@@ -5,19 +5,21 @@ import type {
   FolderScope,
   MeetingDetail,
   MeetingListItem,
-  SearchHit
+  SearchHit,
+  TrashedMeeting
 } from '../../engine/types'
 import { AskPanel, type AskedQuestion } from './AskPanel'
 import { ContextCopyPanel } from './ContextCopyPanel'
 import { FolderList, useMeetingDrop } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
 import { errorText, UNTITLED } from './format'
-import { AskIcon, RecentIcon } from './icons'
+import { AskIcon, RecentIcon, TrashIcon } from './icons'
 import { MeetingList, SearchResults } from './MeetingList'
 import { MeetingView, type Highlight } from './MeetingView'
 import { PaneDivider, usePaneWidths } from './Panes'
 import { PANES } from './pane-widths'
 import { useNavigation } from './navigation'
+import { confirmAndEmptyTrash, TrashDetail, TrashList } from './Trash'
 
 export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
@@ -30,6 +32,11 @@ export function HistoryWindow(): React.JSX.Element {
     ? allMeetings.filter((m) => (m.folder?.id ?? null) === scope.folderId)
     : allMeetings
   const [folders, setFolders] = useState<Folder[]>([])
+  // The Trash: its Meetings, whether the list pane shows them, and the one selected there.
+  const [trash, setTrash] = useState<TrashedMeeting[]>([])
+  const [trashOpen, setTrashOpen] = useState(false)
+  const [trashSelectedId, setTrashSelectedId] = useState<string | null>(null)
+  const trashSelected = trash.find((m) => m.id === trashSelectedId)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
@@ -68,10 +75,15 @@ export function HistoryWindow(): React.JSX.Element {
   const refreshList = useCallback(async () => {
     // Lists can answer out of order (several engine events in a row); only the latest one counts.
     const list = ++latestList.current
-    const [all, folderList] = await Promise.all([api.listMeetings(), api.listFolders()])
+    const [all, folderList, trashed] = await Promise.all([
+      api.listMeetings(),
+      api.listFolders(),
+      api.listTrash()
+    ])
     if (list !== latestList.current) return
     setAllMeetings(all)
     setFolders(folderList)
+    setTrash(trashed)
   }, [api])
 
   const runSearch = useCallback(
@@ -148,8 +160,14 @@ export function HistoryWindow(): React.JSX.Element {
           setExportFailure(null)
           return
         }
-        if (event.type === 'meeting-deleted') {
+        // Moved to the Trash or deleted for good: either way it leaves the list and the detail.
+        if (event.type === 'meeting-deleted' || event.type === 'meeting-trashed') {
           forgetMeeting(event.meetingId)
+          return
+        }
+        if (event.type === 'meeting-restored') {
+          void refreshList()
+          void runSearch(currentQuery.current)
           return
         }
         if (event.type === 'meeting-audio-deleted') {
@@ -230,6 +248,7 @@ export function HistoryWindow(): React.JSX.Element {
    * (`{ source: 'time', startMs }`, for deep links): the detail jumps there in its Transcript.
    */
   function open(meetingId: string, match: Highlight | null): void {
+    setTrashOpen(false)
     setSelectedId(meetingId)
     setHighlight(match && { ...match })
     setAskOpen(false)
@@ -283,8 +302,32 @@ export function HistoryWindow(): React.JSX.Element {
     )
   }
 
+  /** Shows the Meetings outside the Trash: in the scope, or all of them for none. */
+  function showMeetings(next: FolderScope | undefined): void {
+    setScope(next)
+    setAskOpen(false)
+    setTrashOpen(false)
+  }
+
+  function showTrash(): void {
+    setTrashOpen(true)
+    setAskOpen(false)
+    setListNotice(null)
+  }
+
+  /** A Meeting restored from the Trash's detail: shown where it is back, in Recent. */
+  function restored(meetingId: string): void {
+    setScope(undefined)
+    open(meetingId, null)
+  }
+
+  async function emptyTrash(): Promise<void> {
+    const failure = await confirmAndEmptyTrash(trash.length)
+    if (failure) setListNotice(failure)
+  }
+
   const inFolder = scope?.folderId != null
-  const listTitle = inFolder ? folderNameIn(scope, folders) : 'Recent'
+  const listTitle = trashOpen ? 'Trash' : inFolder ? folderNameIn(scope, folders) : 'Recent'
   const noFolderDrop = useMeetingDrop((meetingId) => void dropMeeting(meetingId, null))
   const { widths } = panes
 
@@ -306,12 +349,11 @@ export function HistoryWindow(): React.JSX.Element {
             <li>
               <button
                 type="button"
-                className={!inFolder && !askOpen ? 'sidebar-item selected' : 'sidebar-item'}
-                aria-pressed={!inFolder}
-                onClick={() => {
-                  setScope(undefined)
-                  setAskOpen(false)
-                }}
+                className={
+                  !inFolder && !askOpen && !trashOpen ? 'sidebar-item selected' : 'sidebar-item'
+                }
+                aria-pressed={!inFolder && !trashOpen}
+                onClick={() => showMeetings(undefined)}
               >
                 <RecentIcon />
                 <span className="sidebar-label">Recent</span>
@@ -322,23 +364,34 @@ export function HistoryWindow(): React.JSX.Element {
                 type="button"
                 className={askOpen ? 'sidebar-item selected' : 'sidebar-item'}
                 aria-pressed={askOpen}
-                onClick={() => setAskOpen(true)}
+                onClick={() => {
+                  setAskOpen(true)
+                  setTrashOpen(false)
+                }}
               >
                 <AskIcon />
                 <span className="sidebar-label">Ask</span>
               </button>
             </li>
-            {/* Ticket 46 adds Trash here. */}
+            <li>
+              <button
+                type="button"
+                className={trashOpen && !askOpen ? 'sidebar-item selected' : 'sidebar-item'}
+                aria-pressed={trashOpen}
+                onClick={showTrash}
+              >
+                <TrashIcon />
+                <span className="sidebar-label">Trash</span>
+                {trash.length > 0 && <span className="folder-count">{trash.length}</span>}
+              </button>
+            </li>
           </ul>
           <FolderList
             folders={folders}
-            selectedId={inFolder && !askOpen ? scope.folderId : null}
+            selectedId={inFolder && !askOpen && !trashOpen ? scope.folderId : null}
             creating={creatingFolder}
             onCreatingChange={setCreatingFolder}
-            onSelect={(folderId) => {
-              setScope({ folderId })
-              setAskOpen(false)
-            }}
+            onSelect={(folderId) => showMeetings({ folderId })}
             onChanged={refreshSelected}
             onDeleted={(folderId) => {
               if (scope?.folderId === folderId) setScope(undefined)
@@ -360,90 +413,132 @@ export function HistoryWindow(): React.JSX.Element {
         <header className="toolbar">
           <h1>{listTitle}</h1>
           <div className="toolbar-actions">
-            {!selecting && (
-              <button type="button" className="toolbar-button" onClick={startSelecting}>
-                Copy as context…
+            {trashOpen ? (
+              <button
+                type="button"
+                className="toolbar-button"
+                disabled={trash.length === 0}
+                onClick={() => void emptyTrash()}
+              >
+                Empty Trash
               </button>
+            ) : (
+              !selecting && (
+                <button type="button" className="toolbar-button" onClick={startSelecting}>
+                  Copy as context…
+                </button>
+              )
             )}
           </div>
         </header>
-        <div className="list-filters">
-          <input
-            type="search"
-            aria-label="Search Meetings"
-            placeholder={searchPlaceholder(scope, folders)}
-            disabled={selecting}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {!inFolder && (
-            <div className="chips">
-              <button
-                type="button"
-                className={['chip', noFolderDrop.over && 'drop-target'].filter(Boolean).join(' ')}
-                aria-pressed={scope?.folderId === null}
-                onClick={() => setScope(scope ? undefined : { folderId: null })}
-                {...noFolderDrop.handlers}
+        {trashOpen ? (
+          <div className="list-scroll">
+            {listNotice && (
+              <p
+                role={listNotice.failed ? 'alert' : 'status'}
+                className={listNotice.failed ? 'error' : 'notice'}
               >
-                No Folder
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="list-scroll">
-          {selecting && (
-            <ContextCopyPanel
-              meetings={readyMeetings}
-              ticked={ticked}
-              onTick={setTicked}
-              onClose={() => {
-                setSelecting(false)
-                setTicked(new Set())
-              }}
-            />
-          )}
-          {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
-          <InterruptedMeetings meetings={allMeetings.filter((m) => m.stage === 'interrupted')} />
-          {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
-          {importError && <p className="error">{importError}</p>}
-          {exportFailure && <p className="error">{exportFailure}</p>}
-          {listNotice && (
-            <p
-              role={listNotice.failed ? 'alert' : 'status'}
-              className={listNotice.failed ? 'error' : 'notice'}
-            >
-              {listNotice.text}
-            </p>
-          )}
-          {searching && searchError && <p className="error">Search failed: {searchError}</p>}
-          {searching ? (
-            hits && <SearchResults query={query} hits={hits} onOpen={open} />
-          ) : meetings.length === 0 ? (
-            <div className="empty-list">
-              <p className="empty">{emptyListText(scope, folders)}</p>
-              {allMeetings.length === 0 && (
-                <button type="button" onClick={importAudio}>
-                  Import audio…
-                </button>
+                {listNotice.text}
+              </p>
+            )}
+            {trash.length === 0 ? (
+              <div className="empty-list">
+                <p className="empty">The Trash is empty.</p>
+              </div>
+            ) : (
+              <TrashList
+                meetings={trash}
+                selectedId={trashSelectedId}
+                onSelect={setTrashSelectedId}
+                notify={setListNotice}
+              />
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="list-filters">
+              <input
+                type="search"
+                aria-label="Search Meetings"
+                placeholder={searchPlaceholder(scope, folders)}
+                disabled={selecting}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {!inFolder && (
+                <div className="chips">
+                  <button
+                    type="button"
+                    className={['chip', noFolderDrop.over && 'drop-target']
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-pressed={scope?.folderId === null}
+                    onClick={() => setScope(scope ? undefined : { folderId: null })}
+                    {...noFolderDrop.handlers}
+                  >
+                    No Folder
+                  </button>
+                </div>
               )}
             </div>
-          ) : (
-            <MeetingList
-              meetings={meetings}
-              folders={folders}
-              selectedId={selectedId}
-              selecting={selecting}
-              ticked={ticked}
-              onToggle={toggle}
-              onOpen={(meetingId) => open(meetingId, null)}
-              actions={{
-                move: dropMeeting,
-                renamed: refreshSelected,
-                notify: setListNotice
-              }}
-            />
-          )}
-        </div>
+            <div className="list-scroll">
+              {selecting && (
+                <ContextCopyPanel
+                  meetings={readyMeetings}
+                  ticked={ticked}
+                  onTick={setTicked}
+                  onClose={() => {
+                    setSelecting(false)
+                    setTicked(new Set())
+                  }}
+                />
+              )}
+              {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
+              <InterruptedMeetings
+                meetings={allMeetings.filter((m) => m.stage === 'interrupted')}
+              />
+              {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
+              {importError && <p className="error">{importError}</p>}
+              {exportFailure && <p className="error">{exportFailure}</p>}
+              {listNotice && (
+                <p
+                  role={listNotice.failed ? 'alert' : 'status'}
+                  className={listNotice.failed ? 'error' : 'notice'}
+                >
+                  {listNotice.text}
+                </p>
+              )}
+              {searching && searchError && <p className="error">Search failed: {searchError}</p>}
+              {searching ? (
+                hits && <SearchResults query={query} hits={hits} onOpen={open} />
+              ) : meetings.length === 0 ? (
+                <div className="empty-list">
+                  <p className="empty">{emptyListText(scope, folders)}</p>
+                  {allMeetings.length === 0 && (
+                    <button type="button" onClick={importAudio}>
+                      Import audio…
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <MeetingList
+                  meetings={meetings}
+                  folders={folders}
+                  selectedId={selectedId}
+                  selecting={selecting}
+                  ticked={ticked}
+                  onToggle={toggle}
+                  onOpen={(meetingId) => open(meetingId, null)}
+                  actions={{
+                    move: dropMeeting,
+                    renamed: refreshSelected,
+                    notify: setListNotice
+                  }}
+                />
+              )}
+            </div>
+          </>
+        )}
       </section>
       <PaneDivider
         label="Resize the Meeting list"
@@ -455,7 +550,26 @@ export function HistoryWindow(): React.JSX.Element {
         onCommit={panes.save}
       />
       <div className="content">
-        {!askOpen && detail ? (
+        {trashOpen && !askOpen ? (
+          <>
+            <header className="toolbar" />
+            <main className="detail">
+              {trashSelected ? (
+                <TrashDetail
+                  key={trashSelected.id}
+                  meeting={trashSelected}
+                  onRestored={restored}
+                  notify={setListNotice}
+                />
+              ) : (
+                <p className="empty trash-hint">
+                  Select a Meeting in the Trash to restore it or delete it now. Meetings in the
+                  Trash are deleted for good 30 days after they were moved there.
+                </p>
+              )}
+            </main>
+          </>
+        ) : !askOpen && detail ? (
           // The Meeting fills the toolbar row with its actions.
           <MeetingView
             key={detail.id}

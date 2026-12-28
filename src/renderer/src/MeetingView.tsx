@@ -33,7 +33,7 @@ import {
   UNTITLED
 } from './format'
 import { AskIcon, ChevronDownIcon, CopyIcon, ExportIcon, FolderIcon, MoreIcon } from './icons'
-import { confirmAndDeleteMeeting, folderChoice, folderMenu } from './meeting-actions'
+import { deleteMeeting, deleteMenuItem, folderChoice, folderMenu } from './meeting-actions'
 import { MeetingRibbon } from './MeetingRibbon'
 import {
   coloursOfTranscript,
@@ -283,7 +283,7 @@ export function MeetingView({
         ? [{ id: 'retranscribe', label: 'Transcribe Again…', enabled: ready }]
         : []),
       { type: 'separator' },
-      { id: 'delete', label: 'Delete…' }
+      deleteMenuItem(meeting.stage)
     ]
     const choice = await api.showContextMenu(items)
     if (choice === 'copy-summary') await copy('summary', 'Summary copied')
@@ -292,8 +292,9 @@ export function MeetingView({
     else if (choice === 'retranscribe') await retranscribe()
     else if (choice === 'delete') {
       setNotice(null)
-      const failure = await confirmAndDeleteMeeting(meeting)
-      if (failure) setNotice({ text: failure, failed: true })
+      const outcome = await deleteMeeting(meeting)
+      // Once it is gone the detail closes: only a failure is left to say.
+      if (outcome?.failed) setNotice(outcome)
     }
   }
 

@@ -159,10 +159,11 @@ describe('a Meeting’s context menu', () => {
       },
       { id: 'copy-as-context', label: 'Copy as Context', enabled: true },
       { type: 'separator' },
-      { id: 'delete', label: 'Delete…' }
+      { id: 'delete', label: 'Move to Trash' }
     ])
-    // A Meeting still being processed has nothing to copy yet.
+    // A Meeting still being processed has nothing to copy yet, and can only be deleted now.
     expect(api.contextMenus[1][2]).toMatchObject({ enabled: false })
+    expect(api.contextMenus[1][4]).toEqual({ id: 'delete', label: 'Delete Now…' })
     expect(api.contextMenus[1][1]).toMatchObject({
       submenu: [{ id: 'move:', label: 'No Folder', checked: true }, { type: 'separator' }, {}, {}]
     })
@@ -258,45 +259,75 @@ describe('a Meeting’s context menu', () => {
     )
   })
 
-  test('deletes the Meeting after a confirmation sheet, and keeps it when the User cancels', async () => {
+  test('Move to Trash takes the Meeting off the list at once, with no confirmation', async () => {
     const doomed = api.save(aMeeting({ title: 'Old standup' }))
     api.save(aMeeting({ title: 'Planning' }))
     render(<HistoryWindow />)
     await userEvent.click(await row(/Old standup/))
     await screen.findByRole('heading', { name: 'Old standup' })
 
-    api.confirmWill(false)
-    api.chooseFromMenu('delete')
-    fireEvent.contextMenu(await row(/Old standup/))
-    await waitFor(() => expect(api.confirmations).toHaveLength(1))
-    expect(api.confirmations[0]).toEqual({
-      message: 'Delete “Old standup”?',
-      detail: 'Its transcript and everything produced from it are deleted. This cannot be undone.',
-      confirm: 'Delete Meeting'
-    })
-    expect(await api.getMeeting(doomed.id)).toBeDefined()
-
-    api.confirmWill(true)
     api.chooseFromMenu('delete')
     fireEvent.contextMenu(await row(/Old standup/))
 
     expect(await screen.findByText('Select a Meeting to see its transcript.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Old standup/ })).not.toBeInTheDocument()
     expect(await row(/Planning/)).toBeVisible()
+    expect(api.confirmations).toEqual([])
+    expect(api.trashed).toEqual([doomed.id])
+    expect(await screen.findByRole('status')).toHaveTextContent('Moved “Old standup” to the Trash.')
   })
 
-  test('says why the Meeting could not be deleted', async () => {
+  test('says why the Meeting could not be moved to the Trash', async () => {
     api.save(aMeeting({ title: 'Old standup' }))
-    api.deleteWillThrow(new Error('database is locked'))
+    api.trashWillThrow(new Error('database is locked'))
     render(<HistoryWindow />)
 
     api.chooseFromMenu('delete')
     fireEvent.contextMenu(await row(/Old standup/))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not delete “Old standup”: database is locked'
+      'Could not move “Old standup” to the Trash: database is locked'
     )
     expect(await row(/Old standup/)).toBeVisible()
+  })
+
+  test('a Meeting being processed is deleted now, after a confirmation sheet', async () => {
+    const busy = api.save(aMeeting({ title: 'Big file', stage: 'transcribing' }))
+    render(<HistoryWindow />)
+
+    api.confirmWill(false)
+    api.chooseFromMenu('delete')
+    fireEvent.contextMenu(await row(/Big file/))
+    await waitFor(() => expect(api.confirmations).toHaveLength(1))
+    expect(api.confirmations[0]).toEqual({
+      message: 'Delete “Big file” now?',
+      detail:
+        'A Meeting being recorded or processed cannot go to the Trash. It is deleted for good, with its transcript and everything produced from it. This cannot be undone.',
+      confirm: 'Delete Now'
+    })
+    expect(await api.getMeeting(busy.id)).toBeDefined()
+
+    api.confirmWill(true)
+    api.chooseFromMenu('delete')
+    fireEvent.contextMenu(await row(/Big file/))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Big file/ })).not.toBeInTheDocument()
+    )
+    expect(api.trashed).toEqual([])
+  })
+
+  test('says why a Meeting being processed could not be deleted', async () => {
+    api.save(aMeeting({ title: 'Big file', stage: 'transcribing' }))
+    api.deleteWillThrow(new Error('database is locked'))
+    render(<HistoryWindow />)
+
+    api.chooseFromMenu('delete')
+    fireEvent.contextMenu(await row(/Big file/))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not delete “Big file”: database is locked'
+    )
   })
 
   test('a dismissed menu does nothing', async () => {

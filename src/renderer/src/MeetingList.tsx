@@ -11,7 +11,7 @@ import {
   formatTimestamp,
   UNTITLED
 } from './format'
-import { confirmAndDeleteMeeting, folderChoice, folderMenu } from './meeting-actions'
+import { deleteMeeting, deleteMenuItem, folderChoice, folderMenu } from './meeting-actions'
 import { StageBadge } from './MeetingView'
 import { coloursOfSpeakers } from './speaker-colours'
 
@@ -29,7 +29,7 @@ export interface MeetingRowActions {
  * The Meeting list: Meetings grouped by the User's local day (Today, Yesterday, This week, then
  * by month), each row with its title, duration, one line of its Summary and a dot per Speaker.
  * A row opens the Meeting, can be dragged onto a Folder, and has a context menu (Rename, Move to
- * Folder, Copy as context, Delete). While copying several Meetings as context, ready rows get a
+ * Folder, Copy as context, Move to Trash). While copying several Meetings as context, ready rows get a
  * checkbox.
  */
 export function MeetingList({
@@ -179,7 +179,7 @@ async function showMeetingMenu(
     // Only a ready Meeting has a Final Transcript to copy.
     { id: 'copy-as-context', label: 'Copy as Context', enabled: meeting.stage === 'ready' },
     { type: 'separator' },
-    { id: 'delete', label: 'Delete…' }
+    deleteMenuItem(meeting.stage)
   ]
   const choice = await api.showContextMenu(items)
   const moved = folderChoice(choice)
@@ -194,8 +194,8 @@ async function showMeetingMenu(
       actions.notify({ text: `Could not copy: ${errorText(error)}`, failed: true })
     }
   } else if (choice === 'delete') {
-    const failure = await confirmAndDeleteMeeting(meeting)
-    if (failure) actions.notify({ text: failure, failed: true })
+    const outcome = await deleteMeeting(meeting)
+    if (outcome) actions.notify(outcome)
   }
 }
 

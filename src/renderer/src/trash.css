@@ -1,0 +1,34 @@
+/* The Trash (ticket 46): its list reuses the Meeting list's rows (history.css); the detail is a
+   plain header, how long the Meeting has left, and Restore / Delete Now. Tokens only. */
+
+.trash-detail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: 75ch;
+}
+
+.trash-detail .detail-header {
+  margin-bottom: 0;
+}
+
+.trash-detail-status {
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+}
+
+.trash-detail-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* The days left line up at the row's right edge, like a Meeting's time. */
+.trash-days-left {
+  font-variant-numeric: tabular-nums;
+}
+
+.trash-hint {
+  max-width: 60ch;
+}

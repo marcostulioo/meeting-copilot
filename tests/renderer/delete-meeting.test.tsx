@@ -11,7 +11,7 @@ beforeEach(() => {
   window.meetingCopilot = api
 })
 
-/** Chooses Delete… in the detail's More menu. */
+/** Chooses Move to Trash (Delete Now… while busy) in the detail's More menu. */
 async function deleteFromToolbar(): Promise<void> {
   api.chooseFromMenu('delete')
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
@@ -23,43 +23,58 @@ async function open(meeting: MeetingDetail): Promise<void> {
 }
 
 describe('deleting a Meeting', () => {
-  test('asks for confirmation, then removes it from the list and closes it', async () => {
+  test('moves it to the Trash with no confirmation, removing it from the list and closing it', async () => {
     const doomed = api.save(aMeeting({ title: 'Old standup' }))
     api.save(aMeeting({ title: 'Planning' }))
     render(<HistoryWindow />)
     await open(doomed)
 
     await deleteFromToolbar()
-    expect(api.confirmations).toEqual([
-      {
-        message: 'Delete “Old standup”?',
-        detail:
-          'Its transcript and everything produced from it are deleted. This cannot be undone.',
-        confirm: 'Delete Meeting'
-      }
-    ])
 
     expect(await screen.findByText('Select a Meeting to see its transcript.')).toBeInTheDocument()
+    expect(api.confirmations).toEqual([])
     expect(screen.queryByRole('button', { name: /Old standup/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Planning/ })).toBeInTheDocument()
     expect(await api.getMeeting(doomed.id)).toBeUndefined()
+    expect((await api.listTrash()).map((m) => m.id)).toEqual([doomed.id])
+    expect(screen.getByRole('button', { name: /Trash/ })).toHaveTextContent('1')
   })
 
-  test('keeps the Meeting when the User cancels', async () => {
+  test('shows why the Meeting could not be moved to the Trash, and keeps it open', async () => {
     const meeting = api.save(aMeeting({ title: 'Old standup' }))
+    api.trashWillThrow(new Error('database is locked'))
+    render(<HistoryWindow />)
+    await open(meeting)
+
+    await deleteFromToolbar()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not move “Old standup” to the Trash: database is locked'
+    )
+    expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
+  })
+
+  test('a Meeting being recorded is deleted now after a confirmation, or kept', async () => {
+    const meeting = api.save(aMeeting({ title: 'Live call', stage: 'recording' }))
     render(<HistoryWindow />)
     await open(meeting)
 
     api.confirmWill(false)
     await deleteFromToolbar()
+    expect(api.contextMenus.at(-1)?.at(-1)).toEqual({ id: 'delete', label: 'Delete Now…' })
+    expect(api.confirmations).toEqual([
+      expect.objectContaining({ message: 'Delete “Live call” now?', confirm: 'Delete Now' })
+    ])
+    expect(screen.getByRole('heading', { name: 'Live call' })).toBeInTheDocument()
 
-    expect(api.confirmations).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
-    expect(await api.getMeeting(meeting.id)).toBeDefined()
+    api.confirmWill(true)
+    await deleteFromToolbar()
+    expect(await screen.findByText('Select a Meeting to see its transcript.')).toBeInTheDocument()
+    expect(await api.listTrash()).toEqual([])
   })
 
-  test('shows why the Meeting could not be deleted, and keeps it open', async () => {
-    const meeting = api.save(aMeeting({ title: 'Old standup' }))
+  test('shows why a Meeting being recorded could not be deleted, and keeps it open', async () => {
+    const meeting = api.save(aMeeting({ title: 'Live call', stage: 'recording' }))
     api.deleteWillThrow(new Error('database is locked'))
     render(<HistoryWindow />)
     await open(meeting)
@@ -67,9 +82,9 @@ describe('deleting a Meeting', () => {
     await deleteFromToolbar()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not delete “Old standup”: database is locked'
+      'Could not delete “Live call”: database is locked'
     )
-    expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Live call' })).toBeInTheDocument()
   })
 
   test('updates the search results after deleting a Meeting that matched', async () => {
@@ -93,6 +108,20 @@ describe('deleting a Meeting', () => {
 
     expect(await screen.findByText('No Meetings match “orçamento”.')).toBeInTheDocument()
     expect(api.searches.length).toBeGreaterThan(searchesBefore)
+  })
+
+  test('follows a Meeting moved to the Trash elsewhere, closing it if it was open', async () => {
+    const open1 = api.save(aMeeting({ title: 'Old standup' }))
+    const other = api.save(aMeeting({ title: 'Planning' }))
+    render(<HistoryWindow />)
+    await open(open1)
+
+    await act(async () => api.trashMeeting(other.id))
+    expect(screen.queryByRole('button', { name: /Planning/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
+
+    await act(async () => api.trashMeeting(open1.id))
+    expect(await screen.findByText('Select a Meeting to see its transcript.')).toBeInTheDocument()
   })
 
   test('follows a Meeting deleted elsewhere, closing it if it was open', async () => {

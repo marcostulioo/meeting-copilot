@@ -36,6 +36,14 @@ export const AskIcon = (): React.JSX.Element => (
   </Icon>
 )
 
+/** A bin with a lid: the Trash (SF Symbols' trash). */
+export const TrashIcon = (): React.JSX.Element => (
+  <Icon>
+    <path d="M2.5 4h11M6.25 4V2.75c0-.4.3-.75.75-.75h2c.4 0 .75.3.75.75V4" />
+    <path d="M3.75 4l.7 8.6c.05.5.5.9 1 .9h5.1c.5 0 .95-.4 1-.9l.7-8.6M6.75 6.75v4M9.25 6.75v4" />
+  </Icon>
+)
+
 export const FolderIcon = (): React.JSX.Element => (
   <Icon>
     <path d="M1.75 4.25c0-.6.5-1 1-1h3.1l1.4 1.5h5.9c.6 0 1 .4 1 1v6.5c0 .6-.4 1-1 1H2.75c-.5 0-1-.4-1-1v-8Z" />
