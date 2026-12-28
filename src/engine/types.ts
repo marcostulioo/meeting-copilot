@@ -73,8 +73,9 @@ export interface Segment {
   id: number
   channel: Channel | null
   /**
-   * Who said it, as the User named them: "Me", "Others", "Speaker 1"… or the name the User
-   * gave that Speaker in this Meeting. null when the voice could not be told apart.
+   * Who said it, as the User named them: "Me" (or the User's name, Settings.userName), "Others",
+   * "Speaker 1"… or the name the User gave that Speaker in this Meeting. null when the voice
+   * could not be told apart. The microphone Channel's Segments are always the User's.
    */
   speaker: string | null
   startMs: number
@@ -151,6 +152,12 @@ export interface Settings {
    * the MCP server keep working for them.
    */
   vectorRetentionDays: VectorRetentionDays
+  /**
+   * The User's name, shown instead of the Speaker "Me" wherever a Speaker is shown: the app, the
+   * Markdown and Context exports, the MCP server's answers and the Summary prompt. Segments keep
+   * the label "Me". Blank ("", the default) shows "Me". One line, at most 60 characters.
+   */
+  userName: string
 }
 
 /** The choices of `Settings.vectorRetentionDays`. */

@@ -1,6 +1,7 @@
 // A read-only view of the Meetings for processes outside the app, such as the MCP server an
 // assistant (e.g. Claude Desktop) starts. It reads the database the app writes, while the app
-// runs, and never writes to it: no migration, no settings, no secrets, no audio.
+// runs, and never writes to it: no migration, no secrets, no audio. The only Setting it reads
+// is the User's name, which the Speaker "Me" is shown as.
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readMeetingDetail } from './meeting-detail'

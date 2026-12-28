@@ -198,11 +198,14 @@ const turnLine = (turn: Turn): string =>
 
 const transcriptLines = (turns: Turn[]): string[] => turns.flatMap((t) => [turnLine(t), ''])
 
-/** The Speaker of the microphone: the User, who recorded the Meeting. */
-const ME = 'Me'
-const ME_IS_THE_USER = '_"Me" is the User, who recorded the Meeting._'
-const spokeAsMe = (meeting: MeetingDetail): boolean =>
-  meeting.finalTranscript.some((s) => s.speaker === ME)
+/**
+ * How the User reads in the Meeting's Final Transcript: the Speaker of the microphone Channel,
+ * "Me" or the User's name (Settings.userName). Undefined when the User did not speak.
+ */
+const userSpeakerOf = (meeting: MeetingDetail): string | undefined =>
+  meeting.finalTranscript.find((s) => s.channel === 'microphone' && s.speaker)?.speaker ?? undefined
+const userIsWho = (name: string, what: string): string =>
+  `${yamlString(name)} is the User, who recorded the ${what}.`
 const LEFT_OUT = '_Left out to fit the token budget._'
 
 /** How much of a Meeting goes into a document: the rest is left out to fit a token budget. */
@@ -258,12 +261,13 @@ function meetingLines(
   alone: boolean
 ): string[] {
   const details = metadataLines(meeting)
+  const user = userSpeakerOf(meeting)
   return [
     ...(alone ? ['---', ...details, '---', ''] : []),
     `# ${titleOf(meeting)}`,
     '',
     ...(alone ? [] : ['```yaml', ...details, '```', '']),
-    ...(alone && spokeAsMe(meeting) ? [ME_IS_THE_USER, ''] : []),
+    ...(alone && user ? [`_${userIsWho(user, 'Meeting')}_`, ''] : []),
     ...(meeting.summary
       ? [
           '## Summary',
@@ -327,11 +331,11 @@ export const estimateTokens = (text: string): number => Math.ceil(tokenThirds(te
 function prefaceLines(meetings: MeetingDetail[], trimmed: boolean, tokenBudget: number): string[] {
   const first = localDateTime(meetings[0].createdAt).date
   const last = localDateTime(meetings[meetings.length - 1].createdAt).date
-  const me = meetings.some(spokeAsMe)
+  const user = meetings.map(userSpeakerOf).find((name) => name !== undefined)
   const intro = [
     `${meetings.length} Meetings, oldest first.`,
     "[m:ss] are times in each Meeting; a Summary's point into the Final Transcript below it.",
-    ...(me ? ['"Me" is the User, who recorded the Meetings.'] : []),
+    ...(user ? [userIsWho(user, 'Meetings')] : []),
     ...(trimmed
       ? [
           `Some Meetings were shortened to fit about ${tokenBudget.toLocaleString('en-US')} tokens; each says where.`

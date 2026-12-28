@@ -335,6 +335,28 @@ describe('the MCP server', () => {
       )
     })
 
+    test('shows "Me" as the name the User gave in Settings', async () => {
+      const call1on1: FixtureMeeting = {
+        id: 'call',
+        title: 'Conversa',
+        createdAt: at(15),
+        segments: [
+          { speaker: 'Me', startMs: 0, text: 'Eu mando o relatório.' },
+          { speaker: 'Others', startMs: 3_000, text: 'Combinado.' }
+        ]
+      }
+      await connect(await writeMeetings([call1on1], undefined, { userName: 'Marcos' }))
+
+      const whole = (await call('get_meeting', { meetingId: 'call' })).text
+      const transcript = (await call('get_meeting', { meetingId: 'call', part: 'transcript' })).text
+
+      expect(whole).toContain('speakers: ["Marcos", "Others"]')
+      expect(whole).toContain('_"Marcos" is the User, who recorded the Meeting._')
+      expect(whole).toContain('[0:00] Marcos: Eu mando o relatório.')
+      expect(transcript).toContain('Marcos: Eu mando o relatório.')
+      expect(`${whole}${transcript}`).not.toMatch(/\bMe\b/)
+    })
+
     test('says when the Meeting is not ready yet', async () => {
       await connectWith([oneOnOne])
 

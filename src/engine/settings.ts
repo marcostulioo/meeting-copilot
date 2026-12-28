@@ -3,6 +3,7 @@ import { DEFAULT_CALL_APPS, parseCallApps } from './call-apps'
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
 import type { Settings, VectorRetentionDays } from './types'
 import { parseTranscriptionModel } from './transcription-models'
+import { parseUserName } from './user-name'
 import { parseVocabulary } from './vocabulary'
 
 /** What a Setting is until the User changes it. */
@@ -20,7 +21,8 @@ export const DEFAULT_SETTINGS: Settings = {
   offerToRecordCalls: false,
   stopWhenCallEnds: false,
   callApps: [...DEFAULT_CALL_APPS],
-  vectorRetentionDays: 30
+  vectorRetentionDays: 30,
+  userName: ''
 }
 
 /** How long search by meaning covers a Meeting, in days. */
@@ -128,7 +130,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
       )
     }
     return value as VectorRetentionDays
-  }
+  },
+  userName: parseUserName
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

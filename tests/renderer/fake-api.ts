@@ -136,6 +136,7 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
       { bundleId: 'com.google.Chrome', name: 'Google Chrome', browser: true }
     ],
     vectorRetentionDays: 30,
+    userName: '',
     openRouterApiKey: 'missing'
   }
   /**

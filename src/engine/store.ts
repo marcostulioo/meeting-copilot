@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retranscription'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
 import type { CarriedWord } from './transcriber'
+import { USER_SPEAKER, userSpeakerName } from './user-name'
 import type {
   ActionItem,
   Channel,
@@ -216,8 +217,13 @@ const migrations: string[] = [
 /** Segments ("s") joined with the names the User gave their Speakers ("n"), for SPEAKER_NAME. */
 const SEGMENTS_WITH_SPEAKER_NAMES = `FROM segments s
   LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.label = s.speaker`
-/** A Segment's Speaker as the User named them, or its label. */
-const SPEAKER_NAME = 'COALESCE(n.name, s.speaker)'
+/**
+ * A Segment's Speaker as the User named them, or its label; "Me" as the parameter `:me` (the
+ * User's name, see `userSpeakerName`). Only how it reads changes: the label stays "Me".
+ */
+const SPEAKER_NAME = `CASE WHEN s.speaker = '${USER_SPEAKER}' THEN :me ELSE COALESCE(n.name, s.speaker) END`
+/** The columns of a Segment ("s") as SegmentRow reads them, its Speaker as SPEAKER_NAME. */
+const SEGMENT_COLUMNS = `s.id, s.channel, ${SPEAKER_NAME} AS speaker, s.start_ms, s.end_ms, s.text`
 
 /** Meetings ("m") with the name of their Folder, for MeetingRow. */
 const MEETINGS_WITH_FOLDERS = `SELECT m.*, f.name AS folder_name FROM meetings m
@@ -516,9 +522,12 @@ export class Store {
         ids.push(row.id)
       }
       const select = this.db.prepare(
-        'SELECT id, channel, speaker, start_ms, end_ms, text FROM segments WHERE id = ?'
+        `SELECT ${SEGMENT_COLUMNS} ${SEGMENTS_WITH_SPEAKER_NAMES} WHERE s.id = :segmentId`
       )
-      return ids.map((segmentId) => toSegment(select.get(segmentId) as unknown as SegmentRow))
+      const me = this.userSpeakerName()
+      return ids.map((segmentId) =>
+        toSegment(select.get({ segmentId, me }) as unknown as SegmentRow)
+      )
     })
   }
 
@@ -526,10 +535,10 @@ export class Store {
   getProvisionalTranscript(id: string): Segment[] {
     const rows = this.db
       .prepare(
-        `SELECT id, channel, speaker, start_ms, end_ms, text FROM segments
-         WHERE meeting_id = ? AND kind = 'provisional' ORDER BY start_ms, id`
+        `SELECT ${SEGMENT_COLUMNS} ${SEGMENTS_WITH_SPEAKER_NAMES}
+         WHERE s.meeting_id = :id AND s.kind = 'provisional' ORDER BY s.start_ms, s.id`
       )
-      .all(id)
+      .all({ id, me: this.userSpeakerName() })
     return (rows as unknown as SegmentRow[]).map(toSegment)
   }
 
@@ -695,29 +704,39 @@ export class Store {
     this.db.prepare('UPDATE meetings SET summary_failure_reason = ? WHERE id = ?').run(reason, id)
   }
 
-  /** The Final Transcript, with each Speaker as the User named them in this Meeting. */
+  /**
+   * The Final Transcript, with each Speaker as the User named them in this Meeting and "Me" as
+   * the User's name (Settings.userName).
+   */
   getFinalTranscript(id: string): Segment[] {
     const rows = this.db
       .prepare(
-        `SELECT s.id, s.channel, ${SPEAKER_NAME} AS speaker, s.start_ms, s.end_ms, s.text
-         ${SEGMENTS_WITH_SPEAKER_NAMES}
-         WHERE s.meeting_id = ? AND s.kind = 'final' ORDER BY s.start_ms, s.id`
+        `SELECT ${SEGMENT_COLUMNS} ${SEGMENTS_WITH_SPEAKER_NAMES}
+         WHERE s.meeting_id = :id AND s.kind = 'final' ORDER BY s.start_ms, s.id`
       )
-      .all(id)
+      .all({ id, me: this.userSpeakerName() })
     return (rows as unknown as SegmentRow[]).map(toSegment)
   }
 
-  /** The Speakers of the Final Transcript, in order of first appearance. */
+  /**
+   * The Speakers of the Final Transcript, in order of first appearance, named as in
+   * `getFinalTranscript`: the label "Me" with the User's name.
+   */
   getSpeakers(id: string): Speaker[] {
     return this.db
       .prepare(
         `SELECT s.speaker AS label, ${SPEAKER_NAME} AS name
          ${SEGMENTS_WITH_SPEAKER_NAMES}
-         WHERE s.meeting_id = ? AND s.kind = 'final' AND s.speaker IS NOT NULL
+         WHERE s.meeting_id = :id AND s.kind = 'final' AND s.speaker IS NOT NULL
          GROUP BY s.speaker
          ORDER BY MIN(s.start_ms), MIN(s.id)`
       )
-      .all(id) as unknown as Speaker[]
+      .all({ id, me: this.userSpeakerName() }) as unknown as Speaker[]
+  }
+
+  /** How the Speaker "Me" reads: the "Your name" Setting, or "Me" when it is blank. */
+  private userSpeakerName(): string {
+    return userSpeakerName(this.getSetting('userName'))
   }
 
   /** Names a Speaker in one Meeting; null gives it its label back. */

@@ -45,10 +45,18 @@ export interface FixtureMeeting {
   folder?: string
 }
 
-/** Stores the Meetings in `dataDir` (a new temporary folder when omitted) and returns it. */
-export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string): Promise<string> {
+/**
+ * Stores the Meetings in `dataDir` (a new temporary folder when omitted) and returns it, with
+ * `settings` stored as the Settings window would (e.g. `{ userName: 'Marcos' }`).
+ */
+export async function writeMeetings(
+  meetings: FixtureMeeting[],
+  dataDir?: string,
+  settings: Record<string, unknown> = {}
+): Promise<string> {
   const dir = dataDir ?? (await mkdtemp(join(tmpdir(), 'meeting-copilot-fixture-')))
   const store = new Store(join(dir, DATABASE_FILE))
+  store.saveSettings(settings)
   const folderIds = new Map<string, string>()
   const folderId = (name: string): string => {
     let id = folderIds.get(name)
@@ -78,7 +86,8 @@ export async function writeMeetings(meetings: FixtureMeeting[], dataDir?: string
         meeting.id,
         'portuguese',
         (meeting.segments ?? []).map((s) => ({
-          channel: null,
+          // "Me" is the microphone Channel, as a live Meeting stores it.
+          channel: s.speaker === 'Me' ? ('microphone' as const) : null,
           speaker: s.speaker,
           startMs: s.startMs,
           endMs: s.startMs + 2_000,

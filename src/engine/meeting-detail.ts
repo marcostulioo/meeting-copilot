@@ -1,8 +1,8 @@
 import type { Store } from './store'
 import type { MeetingDetail, Speaker } from './types'
+import { USER_SPEAKER } from './user-name'
 
-/** The Speaker of a live Meeting's microphone Channel: the User, who is never renamed. */
-export const USER_SPEAKER = 'Me'
+export { USER_SPEAKER }
 
 /** The Speakers of a Meeting the User can name, with their names: never "Me". */
 export const nameableSpeakers = (store: Store, id: string): Speaker[] =>
