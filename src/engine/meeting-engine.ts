@@ -80,6 +80,7 @@ import type {
 import { DEFAULT_GLOBAL_SHORTCUT, normalizeShortcut } from './shortcut'
 import { vocabularyPrompt } from './vocabulary'
 import { defaultWhisperServerPath } from './whisper-server-path'
+import { ServerRegistry } from './server-registry'
 import { downloadCommand, KNOWN_MODEL_FILES, listTranscriptionModels } from './transcription-models'
 
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
@@ -586,6 +587,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     vadModelPath: options.transcription.vadModelPath,
     language: 'auto',
     idleTimeoutMs: options.transcription.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS,
+    registry: new ServerRegistry(join(options.dataDir, 'whisper-servers')),
     initialPrompt: () => vocabularyPrompt(storedSettings().vocabulary).prompt,
     onStarted: (url) => {
       transcribersUp++

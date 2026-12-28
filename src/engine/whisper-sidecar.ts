@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { get } from 'node:http'
 import { createServer } from 'node:net'
+import type { ServerRegistry } from './server-registry'
 import type { TranscriberStopReason } from './types'
 
 export interface WhisperSidecarOptions {
@@ -20,6 +21,11 @@ export interface WhisperSidecarOptions {
   idleTimeoutMs: number
   onStarted?: (url: string) => void
   onStopped?: (reason: TranscriberStopReason) => void
+  /**
+   * Where each running server is recorded, so the next run can stop one this run leaves behind
+   * (force quit, crash). Servers it recorded earlier are stopped when the sidecar is made.
+   */
+  registry?: ServerRegistry
 }
 
 interface RunningServer {
@@ -63,7 +69,9 @@ export class WhisperSidecar {
   /** Aborted by close(), so a server still starting is given up at once. */
   private readonly closing = new AbortController()
 
-  constructor(private readonly options: WhisperSidecarOptions) {}
+  constructor(private readonly options: WhisperSidecarOptions) {
+    options.registry?.stopOrphans()
+  }
 
   /** Runs `work` against a ready server, starting one if needed. */
   async use<T>(work: (url: string) => Promise<T>): Promise<T> {
@@ -152,6 +160,8 @@ export class WhisperSidecar {
     if (vadModelPath && existsSync(vadModelPath)) args.push('--vad', '--vad-model', vadModelPath)
 
     const child = spawn(serverPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const { pid } = child
+    if (pid !== undefined) this.options.registry?.add({ pid, serverPath, port })
     const output: string[] = []
     const keepOutput = (chunk: Buffer): void => {
       output.push(...chunk.toString().split('\n').filter(Boolean))
@@ -187,6 +197,7 @@ export class WhisperSidecar {
       )
     })
     child.once('exit', (code, signal) => {
+      if (pid !== undefined) this.options.registry?.remove(pid)
       this.live.delete(server)
       markExited()
       if (this.server === server) this.server = undefined

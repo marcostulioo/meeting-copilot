@@ -1,4 +1,5 @@
 import { readdir } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { MeetingDetail } from '../../src/engine'
 import { chatCompletion, emptySummary } from '../support/fake-llm-server'
@@ -105,8 +106,11 @@ describe.skipIf(!diarizationModels)(
           'Speaker 3'
         ])
         // ADR 0004: no audio and no voice data left behind, only the database.
+        // whisper-server is still up (idle): the record of its process ID and port stays meanwhile.
         const entries = await readdir(t.dataDir, { recursive: true, withFileTypes: true })
-        const files = entries.filter((e) => e.isFile()).map((e) => e.name)
+        const files = entries
+          .filter((e) => e.isFile() && basename(e.parentPath) !== 'whisper-servers')
+          .map((e) => e.name)
         expect(files.filter((f) => !f.startsWith('meeting-copilot.sqlite'))).toEqual([])
       }
     )
