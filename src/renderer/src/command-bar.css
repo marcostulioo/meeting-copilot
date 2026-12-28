@@ -29,7 +29,8 @@
   animation: command-bar-in var(--duration-short) var(--ease);
 }
 
-.command-bar-field {
+/* Two classes, to win over the generic text field style (input:not(…)). */
+.command-bar .command-bar-field {
   flex: none;
   box-sizing: border-box;
   width: 100%;
@@ -45,7 +46,7 @@
 }
 
 /* The field is the dialog's only control and always has the focus: no ring around the panel. */
-.command-bar-field:focus-visible {
+.command-bar .command-bar-field:focus {
   outline: none;
 }
 
