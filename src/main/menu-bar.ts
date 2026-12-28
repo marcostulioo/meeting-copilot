@@ -3,7 +3,7 @@ import type { MeetingEngine } from '../engine'
 import { createGlobalShortcut, type GlobalShortcut } from '../recorder/global-shortcut'
 import { devCommandsEnabled, takeDevCommand, type DevCommand } from '../recorder/dev-command'
 import { createRecorder, type Recorder } from '../recorder/recorder'
-import { trayView, type TrayAction } from '../recorder/tray-view'
+import { trayView, type RecentMeeting, type TrayAction } from '../recorder/tray-view'
 import { needsPermission } from '../recorder/warnings'
 import type { CallDetection } from '../recorder/call-detection'
 import { startCallDetection } from './call-detection'
@@ -28,6 +28,8 @@ export function startMenuBar(engine: MeetingEngine): {
   recorder: Recorder
   shortcut: GlobalShortcut
   callDetection: CallDetection
+  /** Lists the recent Meetings again, e.g. after one was renamed (no engine event says so). */
+  refreshRecentMeetings(): void
 } {
   const recorder = createRecorder({
     engine,
@@ -49,7 +51,7 @@ export function startMenuBar(engine: MeetingEngine): {
           const forget = (): void => void shownNotifications.delete(notification)
           notification.on('click', () => {
             forget()
-            openSettingsWindow()
+            openSettingsWindow('recording')
           })
           notification.on('close', forget)
         }
@@ -62,22 +64,46 @@ export function startMenuBar(engine: MeetingEngine): {
   const callDetection = startCallDetection(engine, recorder)
 
   const toggle = (): void => void recorder.toggle()
-  const actions: Record<TrayAction, () => void> = {
+  const actions: Record<Exclude<TrayAction, 'open-meeting'>, () => void> = {
     toggle,
     'show-provisional-transcript': () => void showProvisionalTranscriptWindow(),
     'open-history': () => void openHistoryWindow(),
     'open-settings': () => void openSettingsWindow(),
+    'open-permissions': () => void openSettingsWindow('recording'),
     quit: () => app.quit()
   }
-  const tray = createTray((action) => actions[action]())
+  const tray = createTray((entry) =>
+    entry.action === 'open-meeting'
+      ? void openHistoryWindow(entry.meetingId)
+      : actions[entry.action]()
+  )
   // Starts and stops a Meeting from any app; the User changes it in Settings.
   const shortcut = createGlobalShortcut({ engine, registry: globalShortcut, onPress: toggle })
   if (!shortcut.status.registered) {
     console.warn(`[menu bar] ${shortcut.status.accelerator} is in use by another app`)
   }
 
+  // The latest Meetings for the menu, read again only when the engine says they changed. One
+  // more than shown, since the Meeting being recorded is left out.
+  const latestMeetings = (): RecentMeeting[] =>
+    engine
+      .listMeetings()
+      .slice(0, 4)
+      .map(({ id, title, createdAt }) => ({ id, title, createdAt }))
+  let recentMeetings = latestMeetings()
   const render = (): void =>
-    tray.show(trayView(recorder.state, { now: Date.now(), shortcut: shortcut.status }))
+    tray.show(
+      trayView(recorder.state, { now: Date.now(), shortcut: shortcut.status, recentMeetings })
+    )
+  const refreshRecentMeetings = (): void => {
+    recentMeetings = latestMeetings()
+    render()
+  }
+  engine.subscribe((event) => {
+    if (event.type === 'meeting-stage-changed' || event.type === 'meeting-deleted') {
+      refreshRecentMeetings()
+    }
+  })
   shortcut.subscribe(render)
   let lastStatus = recorder.state.status
   recorder.subscribe((state) => {
@@ -125,5 +151,5 @@ export function startMenuBar(engine: MeetingEngine): {
   app.on('will-quit', () => globalShortcut.unregisterAll())
   // scripts/check-capture.sh waits for this line before sending SIGUSR2.
   console.info('[menu bar] ready')
-  return { recorder, shortcut, callDetection }
+  return { recorder, shortcut, callDetection, refreshRecentMeetings }
 }

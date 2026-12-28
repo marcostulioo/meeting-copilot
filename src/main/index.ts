@@ -96,7 +96,7 @@ void app.whenReady().then(() => {
   const menuBar = startMenuBar(engine)
   recorder = menuBar.recorder
   callDetection = menuBar.callDetection
-  registerIpc(engine, recorder, menuBar.shortcut, callDetection)
+  registerIpc(engine, recorder, menuBar.shortcut, callDetection, menuBar.refreshRecentMeetings)
   registerSetupIpc(engine, modelsDir)
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(

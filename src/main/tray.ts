@@ -1,6 +1,8 @@
-import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
+import { Menu, nativeImage, Tray } from 'electron'
 import { join } from 'node:path'
-import type { TrayAction, TrayMenuEntry, TrayView } from '../recorder/tray-view'
+import { trayMenuTemplate } from '../recorder/tray-menu'
+import type { TrayActionEntry, TrayMenuEntry, TrayView } from '../recorder/tray-view'
+import { menuSymbol } from './menu-symbols'
 
 /** Drawn by scripts/make-tray-icons.mts; the @2x files are picked up on Retina screens. */
 const ICONS_DIR = join(__dirname, '../../resources/tray')
@@ -12,31 +14,36 @@ const iconFiles: Record<TrayView['icon'], string> = {
 
 /**
  * The menu bar icon. Shows whatever TrayView it is given; what it shows is decided in
- * src/recorder/tray-view.ts, and `onAction` maps menu items to calls.
+ * src/recorder/tray-view.ts, the menu template in src/recorder/tray-menu.ts, and `onSelect`
+ * maps the clicked item to a call.
  */
-export function createTray(onAction: (action: TrayAction) => void): { show(view: TrayView): void } {
+export function createTray(onSelect: (entry: TrayActionEntry) => void): {
+  show(view: TrayView): void
+} {
   const icons = {
     idle: nativeImage.createFromPath(join(ICONS_DIR, iconFiles.idle)),
     recording: nativeImage.createFromPath(join(ICONS_DIR, iconFiles.recording))
   }
   const tray = new Tray(icons.idle)
   let lastMenu = ''
+  let menuOpen = false
+  // A menu that changed while the User had it open, set once it closes.
+  let waiting: TrayMenuEntry[] | null = null
 
-  const toItem = (entry: TrayMenuEntry): MenuItemConstructorOptions => {
-    switch (entry.type) {
-      case 'separator':
-        return { type: 'separator' }
-      case 'info':
-        return { label: entry.label, enabled: false }
-      case 'action':
-        return {
-          label: entry.label,
-          enabled: entry.enabled,
-          // Shown next to the item; the global shortcut itself is registered elsewhere.
-          ...(entry.accelerator && { accelerator: entry.accelerator, registerAccelerator: false }),
-          click: () => onAction(entry.action)
-        }
-    }
+  function setMenu(entries: TrayMenuEntry[]): void {
+    const menu = Menu.buildFromTemplate(trayMenuTemplate(entries, { symbol: menuSymbol, onSelect }))
+    menu.on('menu-will-show', () => {
+      menuOpen = true
+    })
+    menu.on('menu-will-close', () => {
+      menuOpen = false
+      if (!waiting) return
+      const next = waiting
+      waiting = null
+      // After the click that closed it (if any) has reached its item.
+      setTimeout(() => setMenu(next), 0)
+    })
+    tray.setContextMenu(menu)
   }
 
   return {
@@ -44,13 +51,13 @@ export function createTray(onAction: (action: TrayAction) => void): { show(view:
       tray.setImage(icons[view.icon])
       tray.setTitle(view.title, { fontType: 'monospacedDigit' })
       tray.setToolTip(view.tooltip)
-      // Rebuilding the menu every second would close it under the User's pointer on some
-      // macOS versions; only rebuild when it changed.
+      // Rebuilding the menu under the User's pointer would close it on some macOS versions: only
+      // rebuild when it changed (about once a minute while recording), and never while it is open.
       const menu = JSON.stringify(view.menu)
-      if (menu !== lastMenu) {
-        lastMenu = menu
-        tray.setContextMenu(Menu.buildFromTemplate(view.menu.map(toItem)))
-      }
+      if (menu === lastMenu) return
+      lastMenu = menu
+      if (menuOpen) waiting = view.menu
+      else setMenu(view.menu)
     }
   }
 }

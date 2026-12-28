@@ -18,6 +18,7 @@ import { MeetingList, SearchResults } from './MeetingList'
 import { MeetingView, type Highlight } from './MeetingView'
 import { PaneDivider, usePaneWidths } from './Panes'
 import { PANES } from './pane-widths'
+import { useNavigation } from './navigation'
 
 export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
@@ -232,6 +233,11 @@ export function HistoryWindow(): React.JSX.Element {
     setAskOpen(false)
     setFromCitation(false)
   }
+
+  // The menu bar's recent Meetings open the window at one of them.
+  useNavigation((navigation) => {
+    if (navigation.type === 'meeting') open(navigation.meetingId, null)
+  })
 
   /** Shows the Meeting a Citation points at, scrolled to its Segment. */
   function openCitation(citation: Citation): void {
