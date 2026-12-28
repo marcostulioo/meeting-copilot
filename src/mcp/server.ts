@@ -1,9 +1,11 @@
 // The MCP server an assistant (e.g. Claude Desktop) starts to read the User's Meetings: three
 // read-only tools over the Meeting reader. Every answer is bounded in tokens, so one call never
 // floods the assistant's context. Meeting text comes from the shared Context export formatter,
-// the same Markdown the app exports and copies.
+// the same Markdown the app exports and copies. Times and Meetings come with meetingcopilot://
+// links, so an answer that keeps them opens the app at that moment.
 import { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod/v4'
+import { meetingLink } from '../engine/deep-link'
 import {
   estimateTokens,
   formatTimestamp,
@@ -37,7 +39,8 @@ const DEFAULT_ACTION_ITEMS = 50
 const MAX_FOLDERS_LISTED = 50
 
 const INSTRUCTIONS = `Read-only access to the User's Meetings recorded or imported with Meeting Copilot, a local meeting assistant on this Mac: their Summaries (Decisions, Action Items, Open Questions), User Notes and Final Transcripts.
-Start with search_meetings (by words, or the most recent with no words) or list_action_items, then read one Meeting with get_meeting. Both can keep the Meetings of one Folder (the User's groups, e.g. a client or a project) or those in no Folder. Dates are this Mac's local time. Nothing can be changed through this server.`
+Start with search_meetings (by words, or the most recent with no words) or list_action_items, then read one Meeting with get_meeting. Both can keep the Meetings of one Folder (the User's groups, e.g. a client or a project) or those in no Folder. Dates are this Mac's local time. Nothing can be changed through this server.
+Times come as Markdown links, e.g. [0:42](meetingcopilot://meeting/<id>?t=42), and Meetings with a link: clicking one opens Meeting Copilot on this Mac at that Meeting and moment. Keep these links next to what you cite, so the User can check it in the app.`
 
 /** Whether `date` (YYYY-MM-DD) is a day of the calendar, e.g. not 2026-02-30. */
 function isCalendarDay(date: string): boolean {
@@ -165,7 +168,10 @@ interface MeetingListing {
   stage: Meeting['stage']
   /** The Folder's name, only for a Meeting in one. */
   folder?: string
-  matches?: { in: string; at?: string; excerpt: string }[]
+  /** Opens the Meeting in the app. */
+  link: string
+  /** `at` and `link` for a match in the transcript: when it was said, and the link there. */
+  matches?: { in: string; at?: string; link?: string; excerpt: string }[]
 }
 
 /** What a list says about a Meeting: enough to pick one to read with get_meeting. */
@@ -175,7 +181,8 @@ const meetingListing = (meeting: Meeting): MeetingListing => ({
   date: localTime(meeting.createdAt),
   durationMinutes: meeting.durationMs === null ? null : Math.round(meeting.durationMs / 60_000),
   stage: meeting.stage,
-  ...(meeting.folder ? { folder: meeting.folder.name } : {})
+  ...(meeting.folder ? { folder: meeting.folder.name } : {}),
+  link: meetingLink(meeting.id)
 })
 
 const textAnswer = (text: string) => ({ content: [{ type: 'text' as const, text }] })
@@ -307,7 +314,12 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
           if (!meeting || !inScope(scope, meeting.createdAt)) return []
           const matches = meetingHits.slice(0, MATCHES_PER_MEETING).map((hit) => ({
             in: MATCH_PLACE[hit.match.source],
-            ...(hit.match.source === 'segment' ? { at: formatTimestamp(hit.match.startMs) } : {}),
+            ...(hit.match.source === 'segment'
+              ? {
+                  at: formatTimestamp(hit.match.startMs),
+                  link: meetingLink(meetingId, hit.match.startMs)
+                }
+              : {}),
             excerpt: excerptText(hit.excerpt)
           }))
           return [{ ...meetingListing(meeting), matches }]
@@ -332,7 +344,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     'get_meeting',
     {
       title: 'Get a Meeting',
-      description: `Reads one Meeting as Markdown, as Meeting Copilot exports it: front matter (date, duration, Folder, Speakers), its Summary (Decisions, Action Items with owner and due date, Open Questions, each with the [m:ss] times it was said), the User's own notes and the Final Transcript (timestamped turns by Speaker). Answers stay under about ${MAX_ANSWER_TOKENS} tokens: a longer Meeting comes shortened (Final Transcript first), and part "transcript" or "summary" reads that part in full, in pages that end with the offset of the next one.`,
+      description: `Reads one Meeting as Markdown, as Meeting Copilot exports it: front matter (date, duration, Folder, Speakers), its Summary (Decisions, Action Items with owner and due date, Open Questions, each with the [m:ss] times it was said, as meetingcopilot:// links that open the app there), the User's own notes and the Final Transcript (timestamped turns by Speaker). Answers stay under about ${MAX_ANSWER_TOKENS} tokens: a longer Meeting comes shortened (Final Transcript first), and part "transcript" or "summary" reads that part in full, in pages that end with the offset of the next one.`,
       inputSchema: z.object({
         meetingId: z
           .string()
@@ -366,7 +378,7 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
         if (offset > 0) throw new Error('offset pages part "transcript" or "summary"')
         return textAnswer(wholeMeeting(meeting))
       }
-      return textAnswer(page(renderCopyableText(meeting, part), offset))
+      return textAnswer(page(renderCopyableText(meeting, part, { links: true }), offset))
     }
   )
 
@@ -418,7 +430,8 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
             id: entry.meetingId,
             title: entry.meetingTitle,
             date: localTime(entry.meetingCreatedAt),
-            ...(entry.meetingFolder ? { folder: entry.meetingFolder.name } : {})
+            ...(entry.meetingFolder ? { folder: entry.meetingFolder.name } : {}),
+            link: meetingLink(entry.meetingId)
           },
           // Only when it matters: the Summary predates the Meeting's current Final Transcript.
           ...(entry.summaryStale ? { summaryStale: true } : {})

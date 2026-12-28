@@ -139,6 +139,7 @@ describe('the MCP server', () => {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     }
     expect(client!.getInstructions()).toMatch(/read-only/i)
+    expect(client!.getInstructions()).toContain('meetingcopilot://meeting/<id>?t=42')
   })
 
   describe('search_meetings', () => {
@@ -157,8 +158,14 @@ describe('the MCP server', () => {
           date: localDate(14),
           durationMinutes: 30,
           stage: 'ready',
+          link: 'meetingcopilot://meeting/planning',
           matches: [
-            { in: 'transcript', at: '0:04', excerpt: expect.stringContaining('**orçamento**') }
+            {
+              in: 'transcript',
+              at: '0:04',
+              link: 'meetingcopilot://meeting/planning?t=4',
+              excerpt: expect.stringContaining('**orçamento**')
+            }
           ]
         },
         {
@@ -167,8 +174,14 @@ describe('the MCP server', () => {
           date: localDate(20),
           durationMinutes: 15,
           stage: 'ready',
+          link: 'meetingcopilot://meeting/retro',
           matches: [
-            { in: 'transcript', at: '0:00', excerpt: expect.stringContaining('**orçamento**') }
+            {
+              in: 'transcript',
+              at: '0:00',
+              link: 'meetingcopilot://meeting/retro?t=0',
+              excerpt: expect.stringContaining('**orçamento**')
+            }
           ]
         }
       ])
@@ -206,7 +219,8 @@ describe('the MCP server', () => {
         title: null,
         date: localDate(22),
         durationMinutes: null,
-        stage: 'transcribing'
+        stage: 'transcribing',
+        link: 'meetingcopilot://meeting/one-on-one'
       })
     })
 
@@ -327,11 +341,15 @@ describe('the MCP server', () => {
       await connectWith([planning])
       const meeting = reader!.getMeeting('planning')!
 
+      // With links to the moments, unlike the text the User copies for a chat or an email.
       expect((await call('get_meeting', { meetingId: 'planning', part: 'summary' })).text).toBe(
-        renderCopyableText(meeting, 'summary')
+        renderCopyableText(meeting, 'summary', { links: true })
       )
       expect((await call('get_meeting', { meetingId: 'planning', part: 'transcript' })).text).toBe(
-        renderCopyableText(meeting, 'transcript')
+        renderCopyableText(meeting, 'transcript', { links: true })
+      )
+      expect(renderCopyableText(meeting, 'transcript', { links: true })).toContain(
+        '](meetingcopilot://meeting/planning?t=0) '
       )
     })
 
@@ -352,7 +370,9 @@ describe('the MCP server', () => {
 
       expect(whole).toContain('speakers: ["Marcos", "Others"]')
       expect(whole).toContain('_"Marcos" is the User, who recorded the Meeting._')
-      expect(whole).toContain('[0:00] Marcos: Eu mando o relatório.')
+      expect(whole).toContain(
+        '[0:00](meetingcopilot://meeting/call?t=0) Marcos: Eu mando o relatório.'
+      )
       expect(transcript).toContain('Marcos: Eu mando o relatório.')
       expect(`${whole}${transcript}`).not.toMatch(/\bMe\b/)
     })
@@ -384,7 +404,7 @@ describe('the MCP server', () => {
 
     test('reads a long Final Transcript in pages, each saying where the next one starts', async () => {
       await connectWith([repeating('long', at(10), 2_000, 'Frase do workshop sobre arquitetura')])
-      const whole = renderCopyableText(reader!.getMeeting('long')!, 'transcript')
+      const whole = renderCopyableText(reader!.getMeeting('long')!, 'transcript', { links: true })
 
       let read = ''
       let offset = 0
@@ -444,13 +464,23 @@ describe('the MCP server', () => {
           text: 'Automatizar o deploy',
           owner: 'ana paula',
           due: '2026-12-31',
-          meeting: { id: 'retro', title: 'Retrospectiva', date: localDate(20) }
+          meeting: {
+            id: 'retro',
+            title: 'Retrospectiva',
+            date: localDate(20),
+            link: 'meetingcopilot://meeting/retro'
+          }
         },
         {
           text: 'Escrever o postmortem',
           owner: null,
           due: null,
-          meeting: { id: 'retro', title: 'Retrospectiva', date: localDate(20) }
+          meeting: {
+            id: 'retro',
+            title: 'Retrospectiva',
+            date: localDate(20),
+            link: 'meetingcopilot://meeting/retro'
+          }
         },
         {
           text: 'Preparar a planilha',
@@ -459,7 +489,8 @@ describe('the MCP server', () => {
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
-            date: localDate(14)
+            date: localDate(14),
+            link: 'meetingcopilot://meeting/planning'
           }
         },
         {
@@ -469,7 +500,8 @@ describe('the MCP server', () => {
           meeting: {
             id: 'planning',
             title: 'Planejamento do trimestre',
-            date: localDate(14)
+            date: localDate(14),
+            link: 'meetingcopilot://meeting/planning'
           }
         }
       ])
