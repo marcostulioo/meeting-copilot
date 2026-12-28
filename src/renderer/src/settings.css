@@ -92,6 +92,11 @@
   margin-top: var(--space-6);
 }
 
+/* Your name keeps its own box (speakers.css); the pane spaces it like the other groups. */
+.settings-pane > .your-name {
+  margin-bottom: 0;
+}
+
 /* Groups: a header over boxed rows, like System Settings' grouped lists. */
 
 .setting-group {
