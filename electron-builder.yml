@@ -52,6 +52,14 @@ electronLanguages:
   - en
   - pt_BR
 
+# meetingcopilot://meeting/<id>?t=<seconds> links (src/engine/deep-link.ts) open the app at a
+# Meeting: macOS hands them over (open-url) only to an app whose Info.plist declares the scheme.
+protocols:
+  - name: Meeting Copilot link
+    role: Viewer
+    schemes:
+      - meetingcopilot
+
 mac:
   target:
     - target: dmg

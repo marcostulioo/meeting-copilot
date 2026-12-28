@@ -1,7 +1,13 @@
 import { app, Menu } from 'electron'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { createMeetingEngine, type MeetingEngine } from '../engine'
+import { join, resolve } from 'node:path'
+import {
+  createMeetingEngine,
+  DEEP_LINK_PROTOCOL,
+  deepLinkInArgv,
+  deepLinkTarget,
+  type MeetingEngine
+} from '../engine'
 import { opensHistoryAtLaunch } from '../recorder/launch'
 import type { CallDetection } from '../recorder/call-detection'
 import type { Recorder } from '../recorder/recorder'
@@ -19,6 +25,7 @@ import {
   openSettingsWindow,
   openSetupWindow,
   sendHistoryCommand,
+  showInHistory,
   showProvisionalTranscriptWindow
 } from './windows'
 
@@ -82,10 +89,66 @@ function openMainWindow(): void {
   else openHistoryWindow()
 }
 
+/**
+ * A meetingcopilot:// link that arrived before the engine started (the link launched the app),
+ * opened once it has. In development it can come as an argument (`npm run open:link -- …`).
+ */
+let pendingLink: string | undefined = deepLinkInArgv(process.argv)
+
+/**
+ * Opens a meetingcopilot:// link: the history window at its Meeting and moment, or saying why
+ * not (deep-link.ts decides; a link can do nothing else). Waits for the engine when it comes
+ * first.
+ */
+function openLink(link: string): void {
+  if (!engine) {
+    pendingLink = link
+    return
+  }
+  const meetings = engine
+  showInHistory(deepLinkTarget(link, (id) => (meetings.getMeeting(id) ? 'present' : 'unknown')))
+  // A link followed in another app (or a second copy) brings the app forward.
+  app.focus({ steal: true })
+}
+
+/**
+ * Makes this app the handler of meetingcopilot:// links. Packaged, electron-builder.yml declares
+ * the scheme in Info.plist, which macOS requires. From source, Electron's own Info.plist does
+ * not declare it, so on macOS this fails and a link reaches the app only as an argument (see
+ * `npm run open:link`); the arguments form is what Windows and Linux would need.
+ */
+function registerLinkProtocol(): void {
+  const registered = process.defaultApp
+    ? process.argv.length >= 2 &&
+      app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL, process.execPath, [
+        resolve(process.argv[1])
+      ])
+    : app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL)
+  if (!registered && process.defaultApp) {
+    console.info(
+      `${DEEP_LINK_PROTOCOL}:// links reach the app run from source only as an argument: npm run open:link -- "<link>"`
+    )
+  }
+}
+
 // One copy of the app per data folder: on start the engine takes Meetings left in a working
 // stage for interrupted ones, which would be wrong while another copy is still working on them.
+// A second copy started with a link (development) hands it over here and quits.
 if (!app.requestSingleInstanceLock()) app.quit()
-else app.on('second-instance', () => openMainWindow())
+else {
+  app.on('second-instance', (_event, argv) => {
+    const link = deepLinkInArgv(argv)
+    if (link) openLink(link)
+    else openMainWindow()
+  })
+  // macOS hands links over with this event, also the one that launched the app, so it is
+  // listened to before 'ready' (Electron's deep link guide).
+  app.on('open-url', (event, url) => {
+    event.preventDefault()
+    openLink(url)
+  })
+  registerLinkProtocol()
+}
 
 // Idle, the app lives in the menu bar only (see windows.ts for when the dock icon shows).
 app.dock?.hide()
@@ -115,7 +178,10 @@ void app.whenReady().then(() => {
     )
   )
   if (!setupStatus(engine, modelsDir).ready) openSetupWindow()
-  else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
+  else if (!pendingLink && opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
+  // The link that launched the app (open-url came before the engine started).
+  if (pendingLink) openLink(pendingLink)
+  pendingLink = undefined
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.
   const started = engine
   started.subscribe((event) => {

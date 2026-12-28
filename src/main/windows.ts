@@ -114,6 +114,14 @@ export function openHistoryWindow(meetingId?: string): BrowserWindow {
 }
 
 /**
+ * Opens (or focuses) the history window and sends it somewhere: a meetingcopilot:// link's
+ * Meeting at its moment, or why the link opened none.
+ */
+export function showInHistory(navigation: Navigation): BrowserWindow {
+  return navigate(openHistoryWindow(), navigation)
+}
+
+/**
  * Opens (or focuses) the history window and has it run an app menu command. A window still
  * loading gets it once its page has loaded (its preload holds it until the page listens).
  */

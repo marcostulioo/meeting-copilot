@@ -16,6 +16,7 @@
     "build:call-watcher": "bash scripts/build-call-watcher.sh",
     "start": "electron-vite preview",
     "start:mac": "bash scripts/start-macos.sh",
+    "open:link": "electron .",
     "package": "npm run build && electron-builder --mac --arm64",
     "make:signing-identity": "bash scripts/make-signing-identity.sh",
     "check:capture": "bash scripts/check-capture.sh",
