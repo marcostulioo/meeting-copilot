@@ -138,6 +138,7 @@ describe('design tokens', () => {
     'speakers.css',
     'history.css',
     'detail.css',
+    'ribbon.css',
     'settings.css',
     'floating.css'
   ])('leaves no literal colour in the component styles (%s): they all come from tokens', (file) => {

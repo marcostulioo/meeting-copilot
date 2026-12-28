@@ -156,18 +156,22 @@ input.speaker-input {
   margin-bottom: var(--space-4);
 }
 
-/* Tabs: text tabs with an accent underline, kept in view while the panel scrolls under them. */
+/* The Meeting ribbon (ribbon.css) and the tabs, kept in view while the panel scrolls under
+   them. Tabs: text tabs with an accent underline. */
 
-.detail-tabs {
+.detail-bar {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  gap: var(--space-5);
   margin: 0 calc(-1 * var(--space-8)) var(--space-4);
   padding: 0 var(--space-8);
   background: var(--content-background);
   border-bottom: 1px solid var(--separator);
+}
+
+.detail-tabs {
+  display: flex;
+  gap: var(--space-5);
 }
 
 .detail-tabs [role='tab'] {

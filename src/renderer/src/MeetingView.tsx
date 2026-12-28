@@ -11,6 +11,7 @@ import type {
   SummaryItem
 } from '../../engine/types'
 import type { ContextMenuItem } from '../../shared/ipc'
+import { canPopover, reducedMotion } from './browser-support'
 import {
   DETAIL_TABS,
   rememberedTab,
@@ -33,6 +34,7 @@ import {
 } from './format'
 import { AskIcon, ChevronDownIcon, CopyIcon, ExportIcon, FolderIcon, MoreIcon } from './icons'
 import { confirmAndDeleteMeeting, folderChoice, folderMenu } from './meeting-actions'
+import { MeetingRibbon } from './MeetingRibbon'
 import {
   coloursOfTranscript,
   speakerColourOf,
@@ -88,7 +90,7 @@ export function MeetingView({
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const scroller = useRef<HTMLElement>(null)
-  const tabList = useRef<HTMLDivElement>(null)
+  const tabBar = useRef<HTMLDivElement>(null)
   const tabButtons = useRef(new Map<DetailTab, HTMLButtonElement>())
   const notesPanel = useRef<HTMLDivElement>(null)
   const ids = useId()
@@ -128,8 +130,8 @@ export function MeetingView({
     setTab(next)
     rememberTab(window.sessionStorage, next)
     const view = scroller.current
-    const tabs = tabList.current
-    if (view && tabs && view.scrollTop > tabs.offsetTop) view.scrollTop = tabs.offsetTop
+    const bar = tabBar.current
+    if (view && bar && view.scrollTop > bar.offsetTop) view.scrollTop = bar.offsetTop
   }, [])
 
   // The Final Transcript the latest jump reads, so `jumpTo` stays one stable function.
@@ -138,8 +140,8 @@ export function MeetingView({
 
   /**
    * Jumps to the evidence: shows the Transcript, highlights the Segments and scrolls to the
-   * first one, which takes the focus. Summary timestamps call it; the Meeting ribbon (ticket 39)
-   * and deep links (ticket 47, through `highlight`) use it too. Does nothing when the transcript
+   * first one, which takes the focus. Summary timestamps and the Meeting ribbon's ticks call it;
+   * deep links (ticket 47, through `highlight`) use it too. Does nothing when the transcript
    * has nothing there.
    */
   const jumpTo = useCallback(
@@ -385,33 +387,45 @@ export function MeetingView({
 
           <MeetingProgress meeting={meeting} />
 
-          <div
-            className="detail-tabs"
-            role="tablist"
-            aria-label="Meeting"
-            ref={tabList}
-            onKeyDown={onTabKeyDown}
-          >
-            {DETAIL_TABS.map((each, index) => (
-              <button
-                key={each}
-                ref={(button) => {
-                  if (button) tabButtons.current.set(each, button)
-                  else tabButtons.current.delete(each)
-                }}
-                type="button"
-                role="tab"
-                id={tabId(each)}
-                aria-controls={panelId(each)}
-                aria-selected={each === tab}
-                aria-keyshortcuts={`Meta+${index + 1}`}
-                tabIndex={each === tab ? 0 : -1}
-                title={`${tabLabel[each]} (⌘${index + 1})`}
-                onClick={() => selectTab(each)}
-              >
-                {tabLabel[each]}
-              </button>
-            ))}
+          {/* The ribbon and the tabs stay in view together while the panel scrolls under them,
+              so a tick's pulse is seen after its jump scrolls the Transcript. */}
+          <div className="detail-bar" ref={tabBar}>
+            <MeetingRibbon
+              key={`${meeting.id}-${meeting.summary?.createdAt}`}
+              transcript={meeting.finalTranscript}
+              summary={meeting.summary}
+              userNotes={meeting.userNotes}
+              durationMs={meeting.durationMs}
+              colours={colours}
+              onJump={jumpTo}
+            />
+            <div
+              className="detail-tabs"
+              role="tablist"
+              aria-label="Meeting"
+              onKeyDown={onTabKeyDown}
+            >
+              {DETAIL_TABS.map((each, index) => (
+                <button
+                  key={each}
+                  ref={(button) => {
+                    if (button) tabButtons.current.set(each, button)
+                    else tabButtons.current.delete(each)
+                  }}
+                  type="button"
+                  role="tab"
+                  id={tabId(each)}
+                  aria-controls={panelId(each)}
+                  aria-selected={each === tab}
+                  aria-keyshortcuts={`Meta+${index + 1}`}
+                  tabIndex={each === tab ? 0 : -1}
+                  title={`${tabLabel[each]} (⌘${index + 1})`}
+                  onClick={() => selectTab(each)}
+                >
+                  {tabLabel[each]}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Every panel stays mounted (hidden), so the User Notes keep what is being typed. */}
@@ -518,16 +532,6 @@ export function MeetingView({
 }
 
 const segmentElementId = (id: number): string => `segment-${id}`
-
-/**
- * Whether this page can show popovers in the top layer (Chromium can; jsdom, used by the tests,
- * hides a `popover` element without being able to show it). Without it, the popover is a plain
- * box positioned under its time.
- */
-const canPopover = typeof HTMLElement.prototype.showPopover === 'function'
-
-const reducedMotion = (): boolean =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** Where the Meeting is in its pipeline, and what went wrong: above the tabs, whichever is open. */
 function MeetingProgress({ meeting }: { meeting: MeetingDetail }): React.JSX.Element | null {

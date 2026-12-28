@@ -1,0 +1,143 @@
+/*
+ * The Meeting ribbon (ticket 39): the whole Meeting as a thin track with a band per Speaker turn
+ * (colours from speakers.css) and a tick wherever a claim takes its evidence or the User marked
+ * a moment. It sits in the detail's sticky bar, above the tabs (detail.css); hovering a tick
+ * shows the evidence popover of detail.css. Tokens only, never a literal colour (a test checks it).
+ */
+
+.meeting-ribbon {
+  position: relative;
+  height: 26px;
+  margin-top: var(--space-1);
+}
+
+.ribbon-track {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--hover-fill);
+  overflow: hidden;
+}
+
+.ribbon-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--speaker-colour, var(--tertiary-label));
+}
+
+.ribbon-ticks {
+  position: absolute;
+  inset: 0;
+}
+
+/* A tick is a 12 px target centred on its moment; what shows is drawn inside it. */
+button.ribbon-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  min-height: 0;
+  margin-left: -6px;
+  padding: 0;
+  color: var(--label);
+  background: none;
+  border: none;
+  border-radius: var(--radius-small);
+  box-shadow: none;
+}
+
+button.ribbon-tick:active:not(:disabled) {
+  background: none;
+}
+
+/* A claim: a thin line across the track, the label colour at 60%, the accent when selected. */
+.ribbon-tick-claim::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.6;
+  transition: opacity var(--duration-short) var(--ease);
+}
+
+/* A marked moment: a small star above the track. */
+.ribbon-tick-mark {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.6;
+  transition: opacity var(--duration-short) var(--ease);
+}
+
+.ribbon-tick-mark span:not(.ribbon-pulse) {
+  display: block;
+  padding-top: 1px;
+}
+
+.ribbon-tick:hover::before,
+.ribbon-tick:focus-visible::before,
+.ribbon-tick-mark:hover,
+.ribbon-tick-mark:focus-visible {
+  opacity: 1;
+}
+
+.ribbon-tick[aria-current='true'] {
+  color: var(--accent);
+}
+
+.ribbon-tick-claim[aria-current='true']::before,
+.ribbon-tick-mark[aria-current='true'] {
+  opacity: 1;
+}
+
+/* One pulse when the User jumps to it: an accent halo that grows and fades. */
+.ribbon-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: ribbon-pulse 700ms var(--ease);
+}
+
+@keyframes ribbon-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-pulse {
+    animation: none;
+  }
+}
+
+/* The claim under its tick: as wide as it needs, opening to the right (to the left near the
+   right edge). */
+.ribbon-popover {
+  width: max-content;
+  max-width: min(360px, 70vw);
+}
+
+.ribbon-popover[popover] {
+  position-area: block-end span-inline-end;
+}

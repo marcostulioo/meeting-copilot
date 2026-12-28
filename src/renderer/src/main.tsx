@@ -3,6 +3,7 @@ import './styles.css'
 import './speakers.css'
 import './history.css'
 import './detail.css'
+import './ribbon.css'
 import './settings.css'
 
 import { StrictMode } from 'react'
