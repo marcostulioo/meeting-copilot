@@ -15,7 +15,8 @@ import type {
   Segment,
   Settings,
   SettingsState,
-  TranscriptionModel
+  TranscriptionModel,
+  TrashedMeeting
 } from '../../src/engine/types'
 import { summaryPreview } from '../../src/engine/meeting-preview'
 import type {
@@ -49,8 +50,20 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   readonly moves: { meetingId: string; folderId: string | null }[] = []
   private nextDelete: (id: string) => Promise<void> = async (id) => {
     this.meetings.delete(id)
+    this.trash.delete(id)
     this.emit({ type: 'meeting-deleted', meetingId: id })
   }
+  /** The Meetings in the Trash, by ID, each with when it was moved there. */
+  private readonly trash = new Map<string, { meeting: MeetingDetail; trashedAt: string }>()
+  /** When the next Meetings are moved to the Trash (ISO 8601). */
+  trashTime = '2026-12-20T10:00:00.000Z'
+  /** Every Meeting the window moved to the Trash, restored, and every Empty Trash, in order. */
+  readonly trashed: string[] = []
+  readonly restored: string[] = []
+  emptiedTrash = 0
+  private trashFailure: unknown
+  private restoreFailure: unknown
+  private emptyTrashFailure: unknown
   /** Every Question the window asked, with the Folder scope it asked in, in order. */
   readonly questions: { question: string; scope: FolderScope | undefined }[] = []
   private nextAnswer: (question: string, scope: FolderScope | undefined) => Promise<Answer> =
@@ -564,9 +577,68 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     this.save({ ...meeting, folder: folder && { ...folder } })
   }
 
-  /** Like the engine: forgets the Meeting and announces "meeting-deleted". */
+  /** Like the engine: forgets the Meeting, in the Trash or not, and announces "meeting-deleted". */
   deleteMeeting(id: string): Promise<void> {
     return this.nextDelete(id)
+  }
+
+  /** Puts a Meeting straight in the Trash, as if the User had moved it there at `trashedAt`. */
+  saveTrashed(meeting: MeetingDetail, trashedAt: string): void {
+    this.meetings.delete(meeting.id)
+    this.trash.set(meeting.id, { meeting, trashedAt })
+  }
+
+  trashWillThrow(error: unknown): void {
+    this.trashFailure = error
+  }
+
+  restoreWillThrow(error: unknown): void {
+    this.restoreFailure = error
+  }
+
+  emptyTrashWillThrow(error: unknown): void {
+    this.emptyTrashFailure = error
+  }
+
+  /** Like the engine: moves it to the Trash at `trashTime` and announces "meeting-trashed". */
+  async trashMeeting(id: string): Promise<void> {
+    if (this.trashFailure !== undefined) throw this.trashFailure
+    const meeting = this.meetings.get(id)
+    this.trashed.push(id)
+    if (!meeting) return
+    this.saveTrashed(meeting, this.trashTime)
+    this.emit({ type: 'meeting-trashed', meetingId: id })
+  }
+
+  /** Like the engine: brings it back and announces "meeting-restored". */
+  async restoreMeeting(id: string): Promise<void> {
+    if (this.restoreFailure !== undefined) throw this.restoreFailure
+    const entry = this.trash.get(id)
+    this.restored.push(id)
+    if (!entry) return
+    this.trash.delete(id)
+    this.save(entry.meeting)
+    this.emit({ type: 'meeting-restored', meetingId: id })
+  }
+
+  async listTrash(): Promise<TrashedMeeting[]> {
+    return [...this.trash.values()]
+      .sort((a, b) => b.trashedAt.localeCompare(a.trashedAt))
+      .map(({ meeting, trashedAt }) => {
+        const { finalTranscript: _t, speakers: _s, summary: _m, userNotes: _n, ...rest } = meeting
+        return {
+          ...rest,
+          trashedAt,
+          purgeAt: new Date(Date.parse(trashedAt) + 30 * 24 * 60 * 60 * 1000).toISOString()
+        }
+      })
+  }
+
+  /** Like the engine: deletes each Meeting in the Trash, announcing "meeting-deleted" for each. */
+  async emptyTrash(): Promise<void> {
+    if (this.emptyTrashFailure !== undefined) throw this.emptyTrashFailure
+    this.emptiedTrash++
+    for (const id of [...this.trash.keys()]) await this.nextDelete(id)
   }
 
   importAudioFiles(): Promise<ImportResult> {

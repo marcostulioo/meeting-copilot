@@ -43,6 +43,8 @@ export interface FixtureMeeting {
   speakerNames?: Record<string, string>
   /** The name of the Folder the Meeting is in, created on first use; none when omitted. */
   folder?: string
+  /** When the User moved it to the Trash; not in the Trash when omitted. */
+  trashedAt?: Date
 }
 
 /**
@@ -124,6 +126,7 @@ export async function writeMeetings(
         store.setSpeakerName(meeting.id, label, name)
       }
       if (meeting.folder) store.setFolder(meeting.id, folderId(meeting.folder))
+      if (meeting.trashedAt) store.trashMeeting(meeting.id, meeting.trashedAt.toISOString())
     }
   } finally {
     store.close()

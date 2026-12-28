@@ -355,6 +355,11 @@ export function createMeetingsMcpServer(reader: MeetingReader): McpServer {
     async ({ meetingId, part = 'all', offset = 0 }) => {
       const meeting = reader.getMeeting(meetingId)
       if (!meeting) {
+        if (reader.meetingPresence(meetingId) === 'trashed') {
+          throw new Error(
+            `The Meeting "${meetingId}" is in the Trash: restore it in Meeting Copilot to read it.`
+          )
+        }
         throw new Error(`No Meeting with ID "${meetingId}": find one with search_meetings.`)
       }
       if (part === 'all') {

@@ -56,6 +56,10 @@ export function registerIpc(
     engine.moveMeeting(meetingId, folderId)
   )
   ipcMain.handle(IpcChannel.deleteMeeting, (_event, id: string) => engine.deleteMeeting(id))
+  ipcMain.handle(IpcChannel.trashMeeting, (_event, id: string) => engine.trashMeeting(id))
+  ipcMain.handle(IpcChannel.restoreMeeting, (_event, id: string) => engine.restoreMeeting(id))
+  ipcMain.handle(IpcChannel.listTrash, () => engine.listTrash())
+  ipcMain.handle(IpcChannel.emptyTrash, () => engine.emptyTrash())
   ipcMain.handle(IpcChannel.finishMeeting, (_event, id: string) => engine.finishMeeting(id))
   ipcMain.handle(IpcChannel.retranscribeMeeting, (_event, id: string) =>
     engine.retranscribeMeeting(id)

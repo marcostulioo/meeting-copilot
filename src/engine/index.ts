@@ -27,6 +27,7 @@ export {
 export { openMeetingReader } from './meeting-reader'
 export type { MeetingReader, StoredActionItem } from './meeting-reader'
 export { DATABASE_FILE } from './store'
+export { canTrash, TRASH_RETENTION_DAYS } from './trash'
 export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
 export {
   DEFAULT_GLOBAL_SHORTCUT,

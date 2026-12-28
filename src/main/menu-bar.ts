@@ -112,7 +112,12 @@ export function startMenuBar(engine: MeetingEngine): {
     render()
   }
   engine.subscribe((event) => {
-    if (event.type === 'meeting-stage-changed' || event.type === 'meeting-deleted') {
+    if (
+      event.type === 'meeting-stage-changed' ||
+      event.type === 'meeting-deleted' ||
+      event.type === 'meeting-trashed' ||
+      event.type === 'meeting-restored'
+    ) {
       refreshRecentMeetings()
     }
   })

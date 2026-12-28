@@ -40,6 +40,11 @@ export interface StoredActionItem {
   actionItem: ActionItem
 }
 
+/** A Meeting in the Trash, with when it was moved there (ISO 8601). */
+export interface StoredTrashedMeeting extends Meeting {
+  trashedAt: string
+}
+
 /** A Segment as produced by transcription, before it is stored. */
 export interface NewSegment {
   channel: Channel | null
@@ -211,6 +216,13 @@ const migrations: string[] = [
     vector BLOB NOT NULL
   );
   CREATE INDEX segment_vectors_by_meeting ON segment_vectors(meeting_id, model);
+  `,
+  // The Trash (ticket 46): deleting a Meeting stamps `trashed_at` instead of removing it. Every
+  // read of Meetings leaves trashed ones out (see meetingFilter); restoring clears the stamp, and
+  // Delete Now or the purge 30 days later delete the row as a delete always did.
+  `
+  ALTER TABLE meetings ADD COLUMN trashed_at TEXT;
+  CREATE INDEX meetings_by_trashed_at ON meetings(trashed_at);
   `
 ]
 
@@ -229,16 +241,19 @@ const SEGMENT_COLUMNS = `s.id, s.channel, ${SPEAKER_NAME} AS speaker, s.start_ms
 const MEETINGS_WITH_FOLDERS = `SELECT m.*, f.name AS folder_name FROM meetings m
   LEFT JOIN folders f ON f.id = m.folder_id`
 
+/** SQL that keeps the Meetings ("m") not in the Trash: the only ones anything reads. */
+const NOT_TRASHED = 'm.trashed_at IS NULL'
+
 /**
- * SQL that keeps the Meetings ("m") in a FolderScope, with its parameters: every Meeting without
- * one, those in no Folder for a null `folderId`.
+ * SQL that keeps the Meetings ("m") outside the Trash and in a FolderScope, with its parameters:
+ * every such Meeting without one, those in no Folder for a null `folderId`.
  */
-function folderFilter(scope: FolderScope | undefined): {
+function meetingFilter(scope: FolderScope | undefined): {
   sql: string
   params: { folder?: string | null }
 } {
-  if (!scope) return { sql: '1', params: {} }
-  return { sql: 'm.folder_id IS :folder', params: { folder: scope.folderId } }
+  if (!scope) return { sql: NOT_TRASHED, params: {} }
+  return { sql: `${NOT_TRASHED} AND m.folder_id IS :folder`, params: { folder: scope.folderId } }
 }
 
 /** Folder names in reading order, whatever the case or accents (numbers by value). */
@@ -260,6 +275,8 @@ interface MeetingRow {
   summary_failure_reason: string | null
   audio_kept_at: string | null
   folder_id: string | null
+  /** When the Meeting was moved to the Trash; null while it is not in it. */
+  trashed_at: string | null
   /** From the Meeting's Folder (see MEETINGS_WITH_FOLDERS). */
   folder_name: string | null
 }
@@ -308,6 +325,11 @@ const toMeeting = (row: MeetingRow): Meeting => ({
   summaryFailureReason: row.summary_failure_reason,
   audioKeptAt: row.audio_kept_at,
   folder: row.folder_id === null ? null : { id: row.folder_id, name: row.folder_name! }
+})
+
+const toTrashedMeeting = (row: MeetingRow): StoredTrashedMeeting => ({
+  ...toMeeting(row),
+  trashedAt: row.trashed_at!
 })
 
 const toSegment = (row: SegmentRow): Segment => ({
@@ -398,14 +420,57 @@ export class Store {
       )
   }
 
+  /** The Meeting, unless there is none or it is in the Trash (see `getTrashedMeeting`). */
   getMeeting(id: string): Meeting | undefined {
-    const row = this.db.prepare(`${MEETINGS_WITH_FOLDERS} WHERE m.id = ?`).get(id)
+    const row = this.db
+      .prepare(`${MEETINGS_WITH_FOLDERS} WHERE m.id = ? AND ${NOT_TRASHED}`)
+      .get(id)
     return row ? toMeeting(row as unknown as MeetingRow) : undefined
+  }
+
+  /** The Meeting if it is in the Trash, with when it was moved there. */
+  getTrashedMeeting(id: string): StoredTrashedMeeting | undefined {
+    const row = this.db
+      .prepare(`${MEETINGS_WITH_FOLDERS} WHERE m.id = ? AND m.trashed_at IS NOT NULL`)
+      .get(id)
+    return row ? toTrashedMeeting(row as unknown as MeetingRow) : undefined
+  }
+
+  /** The Meetings in the Trash, the last one moved there first. */
+  listTrashedMeetings(): StoredTrashedMeeting[] {
+    const rows = this.db
+      .prepare(
+        `${MEETINGS_WITH_FOLDERS} WHERE m.trashed_at IS NOT NULL
+         ORDER BY m.trashed_at DESC, m.rowid DESC`
+      )
+      .all()
+    return (rows as unknown as MeetingRow[]).map(toTrashedMeeting)
+  }
+
+  /**
+   * Moves the Meeting to the Trash at `at` (ISO 8601). Returns false when there is no such
+   * Meeting or it is in the Trash already.
+   */
+  trashMeeting(id: string, at: string): boolean {
+    return (
+      this.db
+        .prepare(`UPDATE meetings SET trashed_at = ? WHERE id = ? AND trashed_at IS NULL`)
+        .run(at, id).changes > 0
+    )
+  }
+
+  /** Takes the Meeting out of the Trash. Returns false when it was not in it. */
+  restoreMeeting(id: string): boolean {
+    return (
+      this.db
+        .prepare(`UPDATE meetings SET trashed_at = NULL WHERE id = ? AND trashed_at IS NOT NULL`)
+        .run(id).changes > 0
+    )
   }
 
   /** Meetings in the scope (all without one), most recent first. */
   listMeetings(scope?: FolderScope): Meeting[] {
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
         `${MEETINGS_WITH_FOLDERS} WHERE ${filter.sql} ORDER BY m.created_at DESC, m.rowid DESC`
@@ -422,7 +487,7 @@ export class Store {
     const folders = this.db
       .prepare(
         `SELECT f.id, f.name, COUNT(m.id) AS meetingCount FROM folders f
-         LEFT JOIN meetings m ON m.folder_id = f.id
+         LEFT JOIN meetings m ON m.folder_id = f.id AND ${NOT_TRASHED}
          GROUP BY f.id`
       )
       .all() as unknown as Folder[]
@@ -668,7 +733,7 @@ export class Store {
    * them.
    */
   listActionItems(scope?: FolderScope): StoredActionItem[] {
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
         `SELECT m.id, m.title, m.created_at, m.folder_id, f.name AS folder_name, s.items, s.stale
@@ -774,8 +839,11 @@ export class Store {
   /** Sets the title the User chose; later Summaries keep it instead of the generated one. */
   setTitle(id: string, title: string): boolean {
     return (
-      this.db.prepare('UPDATE meetings SET title = ?, title_edited = 1 WHERE id = ?').run(title, id)
-        .changes > 0
+      this.db
+        .prepare(
+          `UPDATE meetings SET title = ?, title_edited = 1 WHERE id = ? AND trashed_at IS NULL`
+        )
+        .run(title, id).changes > 0
     )
   }
 
@@ -795,7 +863,7 @@ export class Store {
   search(query: string, scope?: FolderScope, limit = SEARCH_LIMIT): SearchHit[] {
     const match = toMatchQuery(query)
     if (!match) return []
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
         `SELECT * FROM (
@@ -843,7 +911,7 @@ export class Store {
 
   /** How many ready Meetings (within the scope) were created at `since` or later. */
   countReadyMeetings(since: string, scope?: FolderScope): number {
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const row = this.db
       .prepare(
         `SELECT COUNT(*) AS count FROM meetings m
@@ -864,7 +932,7 @@ export class Store {
     scope: FolderScope | undefined,
     limit: number
   ): SearchHit[] {
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
         `SELECT m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id, s.start_ms
@@ -900,7 +968,7 @@ export class Store {
     const row = this.db
       .prepare(
         `SELECT m.id FROM meetings m
-         WHERE m.stage = 'ready' AND m.created_at >= :since
+         WHERE m.stage = 'ready' AND m.created_at >= :since AND ${NOT_TRASHED}
            AND EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = m.id AND s.kind = 'final')
            AND NOT EXISTS (
              SELECT 1 FROM segment_vectors v WHERE v.meeting_id = m.id AND v.model = :model
@@ -965,7 +1033,7 @@ export class Store {
     model: string,
     scope?: FolderScope
   ): Generator<{ vector: Uint8Array; item: SearchHit }> {
-    const filter = folderFilter(scope)
+    const filter = meetingFilter(scope)
     const rows = this.db
       .prepare(
         `SELECT v.vector, m.id AS meeting_id, m.title, m.created_at, s.id AS segment_id,

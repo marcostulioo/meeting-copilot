@@ -49,6 +49,26 @@ export interface Meeting {
   folder: FolderRef | null
 }
 
+/**
+ * A Meeting in the Trash: deleted by the User, still restorable until `purgeAt`. Nothing reads it
+ * (list, search, Ask, Copy as context, the MCP server) until it is restored.
+ */
+export interface TrashedMeeting extends Meeting {
+  /** ISO 8601 timestamp of when the User moved it to the Trash. */
+  trashedAt: string
+  /**
+   * ISO 8601 timestamp from which the hourly housekeeping deletes it for good:
+   * `TRASH_RETENTION_DAYS` after `trashedAt`.
+   */
+  purgeAt: string
+}
+
+/**
+ * Where a Meeting ID stands: a Meeting the app shows, one in the Trash, or none (never existed,
+ * or deleted for good). Lets a link to a Meeting say why it cannot open it.
+ */
+export type MeetingPresence = 'present' | 'trashed' | 'unknown'
+
 /** A named group of Meetings chosen by the User. Folders don't nest. */
 export interface Folder {
   id: string
@@ -419,6 +439,10 @@ export type EngineEvent =
       reason?: string
     }
   | { type: 'meeting-deleted'; meetingId: string }
+  /** The User moved the Meeting to the Trash: nothing shows it until it is restored. */
+  | { type: 'meeting-trashed'; meetingId: string }
+  /** The User took the Meeting out of the Trash: it shows again where it was. */
+  | { type: 'meeting-restored'; meetingId: string }
   /**
    * The audio a Meeting kept was deleted under the audio retention Setting (it expired, or the
    * Setting was lowered); the Meeting stays, with `audioKeptAt` back to null.

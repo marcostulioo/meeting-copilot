@@ -6,15 +6,26 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readMeetingDetail } from './meeting-detail'
 import { DATABASE_FILE, Store, type StoredActionItem } from './store'
-import type { Folder, FolderScope, Meeting, MeetingDetail, SearchHit } from './types'
+import { meetingPresence } from './trash'
+import type {
+  Folder,
+  FolderScope,
+  Meeting,
+  MeetingDetail,
+  MeetingPresence,
+  SearchHit
+} from './types'
 
 export type { StoredActionItem }
 
+/** Like the app, the reader never shows a Meeting in the Trash: every read below leaves them out. */
 export interface MeetingReader {
   /** Every Meeting, newest first; with a scope, those of one Folder or of none. */
   listMeetings(scope?: FolderScope): Meeting[]
   /** Everything about one Meeting, as the app shows it; undefined when there is none. */
   getMeeting(id: string): MeetingDetail | undefined
+  /** Whether the ID is a Meeting, one in the Trash, or none, to say why `getMeeting` has none. */
+  meetingPresence(id: string): MeetingPresence
   /**
    * As the app's search: title, User Notes and Final Transcript matches, best first, within
    * the scope's Folder (or none) when there is one; at most `limit` hits (the app's 50 by
@@ -56,6 +67,7 @@ export function openMeetingReader(dataDir: string): MeetingReader {
   return {
     listMeetings: (scope) => open().listMeetings(scope),
     getMeeting: (id) => readMeetingDetail(open(), id),
+    meetingPresence: (id) => meetingPresence(open(), id),
     searchMeetings: (query, scope, limit) => open().search(query, scope, limit),
     listActionItems: (scope) => open().listActionItems(scope),
     listFolders: () => open().listFolders(),

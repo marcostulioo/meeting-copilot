@@ -132,6 +132,27 @@ describe('the Meeting reader', () => {
     expect(reader.listMeetings()).toEqual([])
   })
 
+  test('stops showing a Meeting the app moves to the Trash, and shows it again once restored', async () => {
+    const started = await engineWithOneMeeting()
+    t = started.t
+    reader = openMeetingReader(t.dataDir)
+    const id = started.meetingId
+    expect(reader.meetingPresence(id)).toBe('present')
+
+    t.engine.trashMeeting(id)
+
+    expect(reader.listMeetings()).toEqual([])
+    expect(reader.getMeeting(id)).toBeUndefined()
+    expect(reader.searchMeetings('orçamento')).toEqual([])
+    expect(reader.listActionItems()).toEqual([])
+    expect(reader.meetingPresence(id)).toBe('trashed')
+    expect(reader.meetingPresence('no-such-meeting')).toBe('unknown')
+
+    t.engine.restoreMeeting(id)
+    expect(reader.getMeeting(id)).toEqual(t.engine.getMeeting(id))
+    expect(reader.meetingPresence(id)).toBe('present')
+  })
+
   test('never changes the database file', async () => {
     const started = await engineWithOneMeeting()
     t = started.t

@@ -334,6 +334,54 @@ describe('asking a Question about recent Meetings', () => {
     })
   })
 
+  test('never asks about, finds by meaning or cites a Meeting in the Trash', async () => {
+    t = await startAsking([budgetMeeting, budgetMeeting])
+    const trashed = await importIndexed(t)
+    const kept = await importIndexed(t)
+    answerQuestionsWith(t, (request) => {
+      const ids = [...request.body.messages[1].content.matchAll(/^#(\d+) /gm)].map((m) =>
+        Number(m[1])
+      )
+      return claims({ text: 'Fechar o orçamento.', citedSegmentIds: ids })
+    })
+    const trashedSegments = t.engine.getMeeting(trashed.id)!.finalTranscript.map((s) => s.id)
+
+    t.engine.trashMeeting(trashed.id)
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar?')
+    expect(answer.kind).toBe('answered')
+    const cited = answer.kind === 'answered' ? answer.claims.flatMap((c) => c.citations) : []
+    expect(new Set(cited.map((c) => c.meetingId))).toEqual(new Set([kept.id]))
+    const sent = questionsSent(t)[0].body.messages[1].content
+    expect(trashedSegments.some((id) => sent.includes(`#${id} `))).toBe(false)
+    const byMeaning = await t.engine.hybridSearch('quanto dinheiro vamos gastar?')
+    expect(byMeaning.length).toBeGreaterThan(0)
+    expect(byMeaning.map((hit) => hit.meetingId)).not.toContain(trashed.id)
+
+    // With only the trashed Meeting left in the window, there is nothing to ask about.
+    t.engine.trashMeeting(kept.id)
+    expect(await t.engine.askMeetings('quanto dinheiro vamos gastar?')).toMatchObject({
+      kind: 'not-found',
+      reason: 'no-recent-meetings'
+    })
+  })
+
+  test('does not cite a Meeting the User moved to the Trash while the provider was answering', async () => {
+    t = await startAsking([budgetMeeting])
+    const meeting = await importIndexed(t)
+    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    answerQuestionsWith(t, () => ({
+      ...claims({ text: 'Fechar o orçamento.', citedSegmentIds: [budget.id] }),
+      delayMs: 300
+    }))
+
+    const asking = t.engine.askMeetings('quanto dinheiro vamos gastar?')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    t.engine.trashMeeting(meeting.id)
+
+    expect(await asking).toMatchObject({ kind: 'not-found', reason: 'unsupported' })
+  })
+
   test('sends nothing when the Question only shares a word with a Segment about something else', async () => {
     t = await startAsking([budgetMeeting])
     await importIndexed(t)

@@ -17,6 +17,7 @@ import type {
   SearchHit,
   Segment,
   Settings,
+  TrashedMeeting,
   SettingsState
 } from '../engine/types'
 import type { DownloadProgress, SetupStatus } from '../setup/types'
@@ -41,6 +42,10 @@ export const IpcChannel = {
   renameFolder: 'folders:rename',
   deleteFolder: 'folders:delete',
   deleteMeeting: 'meetings:delete',
+  trashMeeting: 'meetings:trash',
+  restoreMeeting: 'meetings:restore',
+  listTrash: 'trash:list',
+  emptyTrash: 'trash:empty',
   finishMeeting: 'meetings:finish',
   retranscribeMeeting: 'meetings:retranscribe',
   importAudioFiles: 'meetings:import-audio-files',
@@ -200,7 +205,19 @@ export interface MeetingCopilotApi {
   deleteFolder(id: string): Promise<void>
   /** Puts the Meeting in the Folder, or in none for null. */
   moveMeeting(meetingId: string, folderId: string | null): Promise<void>
+  /** Delete Now: deletes the Meeting for good, in the Trash or not. */
   deleteMeeting(id: string): Promise<void>
+  /**
+   * Delete: moves the Meeting to the Trash for 30 days. Refused for one being recorded or
+   * processed (delete it now instead).
+   */
+  trashMeeting(id: string): Promise<void>
+  /** Takes the Meeting out of the Trash, as it was. */
+  restoreMeeting(id: string): Promise<void>
+  /** The Meetings in the Trash, the last one moved there first. */
+  listTrash(): Promise<TrashedMeeting[]>
+  /** Deletes every Meeting in the Trash for good. */
+  emptyTrash(): Promise<void>
   /**
    * Finishes an interrupted Meeting from the audio saved so far; also retries a recorded
    * Meeting whose Final Transcript failed. Progress arrives as engine events.

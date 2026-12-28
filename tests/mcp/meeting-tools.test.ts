@@ -671,6 +671,53 @@ describe('the MCP server', () => {
     })
   })
 
+  describe('Meetings in the Trash', () => {
+    const trashed = (meeting: FixtureMeeting): FixtureMeeting => ({
+      ...meeting,
+      trashedAt: at(25)
+    })
+
+    test('search_meetings never lists or finds them, in any Folder', async () => {
+      await connectWith([trashed({ ...planning, folder: 'Clients' }), retro])
+
+      const listed = await callJson<{ meetings: { id: string }[] }>('search_meetings')
+      expect(listed.meetings.map((m) => m.id)).toEqual(['retro'])
+      for (const query of ['orçamento', 'planejamento', 'fornecedor']) {
+        const found = await callJson<{ meetings: { id: string }[] }>('search_meetings', { query })
+        expect(found.meetings.map((m) => m.id)).not.toContain('planning')
+      }
+      // Its Folder is still there, but holds nothing an assistant can read.
+      const inClients = await callJson<{ meetings: unknown[] }>('search_meetings', {
+        folder: 'Clients'
+      })
+      expect(inClients.meetings).toEqual([])
+    })
+
+    test('list_action_items leaves their Action Items out', async () => {
+      await connectWith([trashed(planning), retro])
+
+      const answer = await callJson<{ actionItems: { text: string }[]; total: number }>(
+        'list_action_items'
+      )
+
+      expect(answer.total).toBe(2)
+      expect(answer.actionItems.map((item) => item.text)).toEqual([
+        'Automatizar o deploy',
+        'Escrever o postmortem'
+      ])
+    })
+
+    test('get_meeting says the Meeting is in the Trash, not that it does not exist', async () => {
+      await connectWith([trashed(planning), retro])
+
+      const answer = await call('get_meeting', { meetingId: 'planning' })
+
+      expect(answer.isError).toBe(true)
+      expect(answer.text).toMatch(/"planning" is in the Trash.*restore it in Meeting Copilot/)
+      expect(answer.text).not.toMatch(/Bom dia|orçamento/)
+    })
+  })
+
   test('every tool explains that the app has no Meetings yet', async () => {
     await connect(await mkdtemp(join(tmpdir(), 'meeting-copilot-empty-')))
 

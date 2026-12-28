@@ -71,6 +71,7 @@ import type {
   MeetingDetail,
   MeetingListItem,
   MeetingMarkdown,
+  MeetingPresence,
   MeetingSource,
   MeetingStage,
   NotFoundReason,
@@ -79,8 +80,10 @@ import type {
   Settings,
   SettingsState,
   Speaker,
+  TrashedMeeting,
   UnavailableReason
 } from './types'
+import { canTrash, isDueForPurge, meetingPresence, toTrashedMeeting, TRASH_REFUSED } from './trash'
 import {
   DEFAULT_GLOBAL_SHORTCUT,
   DEFAULT_MARK_SHORTCUT,
@@ -354,9 +357,35 @@ export interface MeetingEngine {
    */
   markMoment(meetingId: string): MarkedMoment
   /**
-   * Deletes the Meeting and everything produced from it: Final Transcript, Summary, search
-   * entries and audio files. A Meeting still being transcribed or summarized is dropped when
-   * its job ends.
+   * Delete in the app: moves the Meeting to the Trash. Nothing reads it any more (lists, search,
+   * Ask, Copy as context, export, the MCP server) until it is restored, and the hourly
+   * housekeeping deletes it for good `TRASH_RETENTION_DAYS` days later, as `deleteMeeting` does.
+   * Its audio, if any, stays on disk meanwhile (still under the audio retention Setting).
+   * Refused, with a reason, for a Meeting being recorded or processed (see `canTrash`): delete it
+   * now instead. Emits "meeting-trashed"; does nothing for an unknown Meeting or one already in
+   * the Trash.
+   */
+  trashMeeting(id: string): void
+  /**
+   * Takes the Meeting out of the Trash, as it was: its Folder (none if that Folder was deleted
+   * meanwhile), Summary, User Notes and search entries. Emits "meeting-restored"; does nothing
+   * for a Meeting that is not in the Trash.
+   */
+  restoreMeeting(id: string): void
+  /** The Meetings in the Trash, the last one moved there first, with when each will be purged. */
+  listTrash(): TrashedMeeting[]
+  /** Deletes every Meeting in the Trash for good, as `deleteMeeting` does. */
+  emptyTrash(): Promise<void>
+  /**
+   * Whether this ID is a Meeting the app shows, one in the Trash, or none (never existed, or
+   * deleted for good): what a link to a Meeting tells the User when it cannot open it.
+   */
+  meetingPresence(id: string): MeetingPresence
+  /**
+   * Delete Now: deletes the Meeting for good, in the Trash or not, and everything produced from
+   * it: Final Transcript, Summary, search entries (words and meaning) and audio files. Exported
+   * Markdown files are the User's and stay. A Meeting still being transcribed or summarized is
+   * dropped when its job ends.
    * Emits "meeting-deleted"; does nothing for an unknown Meeting.
    */
   deleteMeeting(id: string): Promise<void>
@@ -1450,13 +1479,44 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     const days = storedSettings().audioRetentionDays
     if (days === null) return
     const cutoffMs = now().getTime() - days * DAY_MS
-    for (const meeting of store.listMeetings()) {
+    // A Meeting in the Trash keeps its audio only as long as the Setting allows, too.
+    for (const meeting of [...store.listMeetings(), ...store.listTrashedMeetings()]) {
       if (meeting.stage !== 'ready' || meeting.audioKeptAt === null) continue
       if (Date.parse(meeting.audioKeptAt) > cutoffMs) continue
       if (!removeAudioFiles(meeting.id)) continue
       store.setAudioKeptAt(meeting.id, null)
       emit({ type: 'meeting-audio-deleted', meetingId: meeting.id })
     }
+  }
+
+  /**
+   * Deletes the Meeting for good (see `deleteMeeting`); false when there was no such Meeting.
+   * Work in flight on it (recording, transcription, Speaker separation) stops or is dropped.
+   */
+  async function deleteForGood(id: string): Promise<boolean> {
+    if (!store.deleteMeeting(id)) return false
+    separations.get(id)?.abort()
+    stopProvisional(id)
+    const recording = recordings.get(id)
+    recordings.delete(id)
+    recording?.finish()
+    await deleteAudioOf(id)
+    emit({ type: 'meeting-deleted', meetingId: id })
+    return true
+  }
+
+  /** Deletes for good the Meetings in the Trash for `TRASH_RETENTION_DAYS` or more. */
+  function purgeTrash(): void {
+    const due = store.listTrashedMeetings().filter((m) => isDueForPurge(m.trashedAt, now()))
+    if (due.length === 0) return
+    track(
+      (async () => {
+        for (const meeting of due) await deleteForGood(meeting.id)
+      })().catch((error: unknown) => {
+        // The next check tries again.
+        console.error('Could not empty the Trash of its expired Meetings', error)
+      })
+    )
   }
 
   function interrupt(meetingId: string, reason: string): void {
@@ -1467,10 +1527,15 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
     store.setStage(meetingId, 'interrupted', reason)
   }
   /**
-   * The startup and hourly checks: kept audio and vectors against their retention Settings, then
-   * indexing the Meetings that lack vectors.
+   * The startup and hourly checks: the Trash's Meetings against its 30 days, kept audio and
+   * vectors against their retention Settings, then indexing the Meetings that lack vectors.
    */
   function housekeeping(): void {
+    try {
+      purgeTrash()
+    } catch (error) {
+      console.error('Could not check the Trash', error)
+    }
     try {
       deleteExpiredAudio()
     } catch (error) {
@@ -1486,6 +1551,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   }
 
   recoverUnfinishedMeetings()
+  purgeTrash()
   deleteExpiredAudio()
   deleteExpiredVectors()
   const audioRetentionTimer = setInterval(
@@ -1856,14 +1922,39 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
 
     async deleteMeeting(id) {
       assertOpen()
-      if (!store.deleteMeeting(id)) return
-      separations.get(id)?.abort()
-      stopProvisional(id)
-      const recording = recordings.get(id)
-      recordings.delete(id)
-      recording?.finish()
-      await deleteAudioOf(id)
-      emit({ type: 'meeting-deleted', meetingId: id })
+      await deleteForGood(id)
+    },
+
+    trashMeeting(id) {
+      assertOpen()
+      const meeting = store.getMeeting(id)
+      if (!meeting) return
+      if (!canTrash(meeting.stage) || recordings.has(id)) throw new Error(TRASH_REFUSED)
+      store.trashMeeting(id, now().toISOString())
+      emit({ type: 'meeting-trashed', meetingId: id })
+    },
+
+    restoreMeeting(id) {
+      assertOpen()
+      if (!store.restoreMeeting(id)) return
+      emit({ type: 'meeting-restored', meetingId: id })
+      // Its vectors may have been skipped or expired while it was in the Trash.
+      scheduleIndexing()
+    },
+
+    listTrash() {
+      assertOpen()
+      return store.listTrashedMeetings().map(toTrashedMeeting)
+    },
+
+    async emptyTrash() {
+      assertOpen()
+      for (const meeting of store.listTrashedMeetings()) await deleteForGood(meeting.id)
+    },
+
+    meetingPresence(id) {
+      assertOpen()
+      return meetingPresence(store, id)
     },
 
     getSettings() {
