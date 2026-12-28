@@ -98,7 +98,7 @@ Ana é a PM do app mobile.
 
 ![Searching "deploy": hits in three Meetings, and the opened one scrolled to its highlighted Segment](docs/images/search.png)
 
-**Ask your Meetings.** **Ask…** opens a pane for Questions about the Meetings of the last 30 days (or of the Folder shown). Each Answer is a list of short statements with **Citations**, the Meeting and the time, that open the Meeting scrolled to the cited Segment; **← Back to Questions** returns to the pane. When nothing in your Meetings answers it, it says so, and says when nothing was even sent. Questions stay while the window is open and are never saved. **The Answer in this image is a hand-written stand-in, not a model's output** (it is labeled as such in the image): no API key was available to call a model, and the [ask eval](#questions)'s answer part has not run yet. The Meetings, the pane and the Citations are the real interface.
+**Ask your Meetings.** **Ask** in the sidebar opens a pane for Questions about the Meetings of the last 30 days (or of the Folder shown). Each Answer is a list of short statements with **Citations**, the Meeting and the time, that open the Meeting scrolled to the cited Segment; **← Back to Questions** returns to the pane. When nothing in your Meetings answers it, it says so, and says when nothing was even sent. Questions stay while the window is open and are never saved. **The Answer in this image is a hand-written stand-in, not a model's output** (it is labeled as such in the image): no API key was available to call a model, and the [ask eval](#questions)'s answer part has not run yet. The Meetings, the pane and the Citations are the real interface.
 
 ![Ask pane: a Question about the login bug answered by two statements citing "Planejamento da sprint 42" at 0:32 and 0:41, and a Question about the Wi-Fi password answered "I didn't find that in your Meetings from the last 30 days. Nothing was sent to the Summary provider."](docs/images/ask-meetings.png)
 
@@ -403,7 +403,7 @@ npm run start:mac      # build and launch through LaunchServices (recommended, s
 npm run dev            # run from source with HMR
 ```
 
-The app appears as an icon in the menu bar. To try it without a call, choose **Open History** › **Import audio…** and pick one of the synthetic meetings in [`evals/datasets/synthetic-meetings/`](evals/datasets/synthetic-meetings/). To record, use **Start Meeting** or **⌥⌘R**.
+The app appears as an icon in the menu bar. To try it without a call, choose **Open History**, then **File › Import Audio…** (⌘O), and pick one of the synthetic meetings in [`evals/datasets/synthetic-meetings/`](evals/datasets/synthetic-meetings/). To record, use **Start Meeting** or **⌥⌘R**.
 
 Other commands:
 
