@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Segment, Summary } from '../../src/engine/types'
-import {
-  markedMoments,
-  meetingRibbon,
-  tickName,
-  tickPosition
-} from '../../src/renderer/src/meeting-ribbon'
+import { meetingRibbon, tickName, tickPosition } from '../../src/renderer/src/meeting-ribbon'
 
 const segment = (id: number, speaker: string | null, startMs: number, endMs: number): Segment => ({
   id,
@@ -165,25 +160,6 @@ describe('the Meeting ribbon', () => {
   test('there is none when nothing in it would show: no Speakers and no ticks', () => {
     const unlabeled = transcript.map((s) => ({ ...s, speaker: null }))
     expect(ribbonOf({ transcript: unlabeled })).toBeNull()
-  })
-})
-
-describe('marked moments', () => {
-  test('reads each "★ Marked at" line of the User Notes, with what the User wrote after it', () => {
-    expect(
-      markedMoments(
-        '★ Marked at 0:05\nplain line\n  ★ Marked at 12:34 — pricing\n★ Marked at 1:02:03\nnot ★ Marked at 0:01'
-      )
-    ).toEqual([
-      { atMs: 5_000, note: '' },
-      { atMs: 754_000, note: 'pricing' },
-      { atMs: 3_723_000, note: '' }
-    ])
-  })
-
-  test('none in notes without marks', () => {
-    expect(markedMoments('')).toEqual([])
-    expect(markedMoments('Marked at 0:10')).toEqual([])
   })
 })
 

@@ -130,6 +130,18 @@ describe('marking a moment of the Meeting being recorded', () => {
     expect(systemPromptOf(t.llm.requests.at(-1)!.body)).not.toContain('★ Marked at')
   })
 
+  test('a mark the User indented in the notes still gets the marked moments instruction', async () => {
+    const t = await startEngine()
+    const meeting = await importReady(t)
+    t.engine.setUserNotes(meeting.id, 'Preço:\n  ★ Marked at 0:01 — desconto')
+    const before = t.llm.requests.length
+
+    await t.engine.regenerateSummary(meeting.id)
+    await expect.poll(() => t.llm.requests.length, { timeout: 30_000 }).toBe(before + 1)
+
+    expect(systemPromptOf(t.llm.requests.at(-1)!.body)).toContain('★ Marked at')
+  })
+
   test('the export shows the marks with the User Notes', async () => {
     const t = await startEngine()
     const meetingId = await recordingFor(t, 2_000)

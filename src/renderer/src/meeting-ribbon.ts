@@ -1,3 +1,4 @@
+import { markedMoments } from '../../engine/marked-moments'
 import type { Segment, Summary, SummaryItem } from '../../engine/types'
 import { citedSegments, type JumpTarget } from './evidence-jump'
 import { formatTimestamp } from './format'
@@ -26,23 +27,6 @@ export interface MeetingRibbon {
   turns: SpeakerTurn[]
   /** In time order; claims said at the same moment keep the Summary's order. */
   ticks: RibbonTick[]
-}
-
-/** A "★ Marked at 12:34" line of the User Notes (ticket 42), with what was written after it. */
-const MARKED_LINE = /^\s*★ Marked at (\d+):(\d{2})(?::(\d{2}))?(.*)$/
-
-/** The moments the User marked, in the order the notes list them. */
-export function markedMoments(notes: string): { atMs: number; note: string }[] {
-  return notes.split('\n').flatMap((line) => {
-    const match = MARKED_LINE.exec(line)
-    if (!match) return []
-    const [, first, second, third, rest] = match
-    const [hours, minutes, seconds] = third
-      ? [Number(first), Number(second), Number(third)]
-      : [0, Number(first), Number(second)]
-    const note = rest.replace(/^\s*[—–-]?\s*/, '').trim()
-    return [{ atMs: ((hours * 60 + minutes) * 60 + seconds) * 1000, note }]
-  })
 }
 
 /**
