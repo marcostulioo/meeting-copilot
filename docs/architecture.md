@@ -118,21 +118,48 @@ The engine validates the answer (every item needs at least one evidence Segment,
 
 ```
 src/
-  engine/     Meeting engine: store, decoder, transcriber, sidecar (no Electron)
+  engine/     Meeting engine (no Electron); index.ts is its one interface. The modules:
+              meeting-engine.ts (commands, pipelines, events), store.ts (SQLite + FTS5,
+              migrations), meeting-reader.ts (the read-only view for the MCP server),
+              meeting-detail.ts and meeting-preview.ts (what getMeeting and the list return)
+              audio and transcripts: audio-decoder.ts, live-recording.ts, provisional-transcript.ts,
+              transcriber.ts, whisper-sidecar.ts, server-registry.ts, whisper-server-path.ts,
+              transcription-models.ts, vocabulary.ts, echo.ts, retranscription.ts
+              Speakers: diarizer.ts, diarization-worker.ts (its own process) and
+              diarization-protocol.ts, speaker-labels.ts, user-name.ts (Your name),
+              participants.ts, name-suggestions.ts (names read from what was said), turns.ts
+              (Turns: the one grouping rule for the export and the Transcript tab)
+              Summaries: summary-provider.ts (OpenRouter/Ollama adapter), summary-schema.ts,
+              summary-templates.ts (the templates and their instructions), action-items.ts
+              (which checked item survives a regenerated Summary), marked-moments.ts (the
+              "★ Marked at" lines of the User Notes, for the Summary prompt and the ribbon)
+              search and Questions: search-query.ts, semantic-search.ts, embedder.ts,
+              embedding-worker.ts (its own process) and embedding-protocol.ts,
+              unigram-tokenizer.ts, onnx-external-data.ts, token-batches.ts, questions.ts
+              export and links: markdown-export.ts (file, clipboard, Copy as context, MCP),
+              deep-link.ts (meetingcopilot:// links, built and read in one place)
+              rules: trash.ts (what can go to the Trash, when it is purged), settings.ts,
+              shortcut.ts, call-apps.ts, types.ts
   recorder/   Menu bar logic, no Electron: recorder state machine, capture warnings, tray view,
               call detection (offer and stop rules, the helper's process and protocol)
-  desktop/    The Electron shell's pure logic, no Electron at run time: window chrome, the
-              floating window's frames and layout changes, the app menu and context menu templates
+  desktop/    The Electron shell's pure logic, no Electron at run time: window-chrome.ts (each
+              window's chrome, the floating window's frames and layout changes), app-menu.ts and
+              context-menu.ts (the native menu templates, with SF Symbols)
   setup/      First-run setup, no Electron: installed models, whisper-server lookup, verified
               downloads (also used by scripts/setup-models.mts)
   mcp/        Read-only MCP server an assistant starts over stdio (own entry, out/main/mcp-server.js),
               and the configuration snippet Settings shows
   main/       Electron main process: app lifecycle, windows, tray, capture window, IPC bridge
   preload/    Sandboxed bridges: window.meetingCopilot, and the capture window's port relay
-  renderer/   React windows (history, Settings, first-run), one bundle picked by URL hash; capture.html
-              and src/capture/ for the hidden capture window (capture session, 16 kHz framer);
-              tokens.css (design tokens), styles.css and speakers.css (component styles that use
-              only them); speaker-colours.ts (which colour each Speaker gets)
+  renderer/   React windows (history, Settings, first-run, floating Provisional Transcript), one
+              bundle picked by URL hash: HistoryWindow.tsx (three panes), MeetingView.tsx (the
+              Summary, Notes and Transcript tabs), MeetingRibbon.tsx, CommandBar.tsx (⌘K),
+              Trash.tsx, Participants.tsx, SummaryTemplatePicker.tsx, AskPanel.tsx,
+              SettingsWindow.tsx and SettingsPanes.tsx, ProvisionalTranscriptWindow.tsx (full and
+              pill, Mark); capture.html and src/capture/ for the hidden capture window (capture
+              session, 16 kHz framer); tokens.css (design tokens, the purple accent) and one
+              stylesheet per area that uses only them; speaker-colours.ts (which colour each
+              Speaker gets)
   shared/     IPC and capture contracts, model list shared across layers
 native/       call-watcher: the call detection helper (Swift, compiled by scripts/build-call-watcher.sh)
 resources/    Menu bar icons (drawn by scripts/logo.mts, written by `npm run make:logo`)
