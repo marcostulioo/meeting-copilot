@@ -5,8 +5,7 @@ import type {
   FolderScope,
   MeetingDetail,
   MeetingListItem,
-  SearchHit,
-  SearchMatch
+  SearchHit
 } from '../../engine/types'
 import { AskPanel, type AskedQuestion } from './AskPanel'
 import { ContextCopyPanel } from './ContextCopyPanel'
@@ -226,8 +225,11 @@ export function HistoryWindow(): React.JSX.Element {
     [api]
   )
 
-  /** Shows a Meeting, scrolled to where a search hit matched (the top for a title or none). */
-  function open(meetingId: string, match: SearchMatch | null): void {
+  /**
+   * Shows a Meeting, at where a search hit matched (the top for a title or none) or at a moment
+   * (`{ source: 'time', startMs }`, for deep links): the detail jumps there in its Transcript.
+   */
+  function open(meetingId: string, match: Highlight | null): void {
     setSelectedId(meetingId)
     setHighlight(match && { ...match })
     setAskOpen(false)
@@ -453,39 +455,36 @@ export function HistoryWindow(): React.JSX.Element {
         onCommit={panes.save}
       />
       <div className="content">
-        {/* Ticket 38 puts the Meeting's actions in this row. */}
-        <header className="toolbar" />
-        <main className="detail">
-          {askOpen ? (
-            <AskPanel
-              asked={asked}
-              onAsk={askQuestion}
-              onRetry={retryQuestion}
-              folderName={scopeName(scope, folders)}
-              onOpenCitation={openCitation}
-            />
-          ) : detail ? (
-            <>
-              {fromCitation && (
-                <button type="button" className="link-button back" onClick={() => setAskOpen(true)}>
-                  ← Back to Questions
-                </button>
+        {!askOpen && detail ? (
+          // The Meeting fills the toolbar row with its actions.
+          <MeetingView
+            key={detail.id}
+            meeting={detail}
+            folders={folders}
+            onMove={(folderId) => moveMeeting(detail.id, folderId)}
+            highlight={highlight}
+            onChanged={refreshSelected}
+            onAsk={() => setAskOpen(true)}
+            onBack={fromCitation ? () => setAskOpen(true) : undefined}
+          />
+        ) : (
+          <>
+            <header className="toolbar" />
+            <main className="detail">
+              {askOpen ? (
+                <AskPanel
+                  asked={asked}
+                  onAsk={askQuestion}
+                  onRetry={retryQuestion}
+                  folderName={scopeName(scope, folders)}
+                  onOpenCitation={openCitation}
+                />
+              ) : (
+                <p className="empty">Select a Meeting to see its transcript.</p>
               )}
-              <MeetingView
-                key={detail.id}
-                meeting={detail}
-                folders={folders}
-                onMove={(folderId) => moveMeeting(detail.id, folderId)}
-                highlight={highlight}
-                onChanged={refreshSelected}
-                // The engine's "meeting-deleted" event updates the list and closes the Meeting.
-                onDelete={() => api.deleteMeeting(detail.id)}
-              />
-            </>
-          ) : (
-            <p className="empty">Select a Meeting to see its transcript.</p>
-          )}
-        </main>
+            </main>
+          </>
+        )}
       </div>
     </div>
   )

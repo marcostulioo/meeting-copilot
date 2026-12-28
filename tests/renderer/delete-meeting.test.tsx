@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
@@ -10,6 +10,12 @@ beforeEach(() => {
   api = new FakeMeetingCopilotApi()
   window.meetingCopilot = api
 })
+
+/** Chooses Delete… in the detail's More menu. */
+async function deleteFromToolbar(): Promise<void> {
+  api.chooseFromMenu('delete')
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+}
 
 async function open(meeting: MeetingDetail): Promise<void> {
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(meeting.title!) }))
@@ -23,10 +29,15 @@ describe('deleting a Meeting', () => {
     render(<HistoryWindow />)
     await open(doomed)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'Delete this Meeting?' })
-    expect(dialog).toHaveTextContent('This cannot be undone.')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete Meeting' }))
+    await deleteFromToolbar()
+    expect(api.confirmations).toEqual([
+      {
+        message: 'Delete “Old standup”?',
+        detail:
+          'Its transcript and everything produced from it are deleted. This cannot be undone.',
+        confirm: 'Delete Meeting'
+      }
+    ])
 
     expect(await screen.findByText('Select a Meeting to see its transcript.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Old standup/ })).not.toBeInTheDocument()
@@ -39,10 +50,10 @@ describe('deleting a Meeting', () => {
     render(<HistoryWindow />)
     await open(meeting)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    api.confirmWill(false)
+    await deleteFromToolbar()
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(api.confirmations).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
     expect(await api.getMeeting(meeting.id)).toBeDefined()
   })
@@ -53,12 +64,11 @@ describe('deleting a Meeting', () => {
     render(<HistoryWindow />)
     await open(meeting)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Meeting' }))
+    await deleteFromToolbar()
 
-    expect(
-      await screen.findByText('Could not delete this Meeting: database is locked')
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not delete “Old standup”: database is locked'
+    )
     expect(screen.getByRole('heading', { name: 'Old standup' })).toBeInTheDocument()
   })
 
@@ -79,8 +89,7 @@ describe('deleting a Meeting', () => {
     const searchesBefore = api.searches.length
 
     api.searchFinds('orçamento', [])
-    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Meeting' }))
+    await deleteFromToolbar()
 
     expect(await screen.findByText('No Meetings match “orçamento”.')).toBeInTheDocument()
     expect(api.searches.length).toBeGreaterThan(searchesBefore)

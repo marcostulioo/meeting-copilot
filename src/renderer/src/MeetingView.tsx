@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type {
-  ActionItem,
   CopyablePart,
   Folder,
   Meeting,
@@ -11,6 +10,17 @@ import type {
   Summary,
   SummaryItem
 } from '../../engine/types'
+import type { ContextMenuItem } from '../../shared/ipc'
+import {
+  DETAIL_TABS,
+  rememberedTab,
+  rememberTab,
+  tabAfterKey,
+  tabLabel,
+  tabOfShortcut,
+  type DetailTab
+} from './detail-tabs'
+import { citedSegments, segmentsAt, type JumpTarget } from './evidence-jump'
 import {
   contextCopiedText,
   errorText,
@@ -21,60 +31,76 @@ import {
   stageLabel,
   UNTITLED
 } from './format'
-import { FolderPicker } from './Folders'
+import { AskIcon, ChevronDownIcon, CopyIcon, ExportIcon, FolderIcon, MoreIcon } from './icons'
+import { confirmAndDeleteMeeting, folderChoice, folderMenu } from './meeting-actions'
 import {
   coloursOfTranscript,
   speakerColourOf,
   speakerShown,
   type SpeakerColours
 } from './speaker-colours'
+import { groupTurns } from './transcript-turns'
 import { UserNotesField } from './UserNotesField'
 
+export type { JumpTarget } from './evidence-jump'
+
 /**
- * A request to scroll to where a search hit matched: its Segment (highlighted) or the User Notes;
- * a title hit scrolls nowhere. A new object on every click, so repeats scroll again.
+ * Where to open a Meeting: where a search hit matched (its Segment, highlighted, or the User
+ * Notes; a title hit goes nowhere), or a moment of it (a deep link's `?t=`). A new object every
+ * time, so opening the same place again jumps again.
  */
-export type Highlight = SearchMatch
+export type Highlight = SearchMatch | { source: 'time'; startMs: number }
 
 export function StageBadge({ meeting }: { meeting: Meeting }): React.JSX.Element {
   return <span className={`stage stage-${meeting.stage}`}>{stageLabel[meeting.stage]}</span>
 }
 
-/** A Meeting's detail: title, stage, Summary with evidence links, User Notes and Final Transcript. */
+/** What a toolbar action last did, or why it failed. */
+type Notice = { text: string; failed: boolean }
+
+/**
+ * A Meeting's detail: its actions in the window's toolbar row, then its title, metadata chips
+ * (date, duration, Folder, Speakers) and three tabs: Summary, Notes and Transcript (Cmd+1…3).
+ * Every claim of the Summary shows its evidence on hover and jumps to it in the Transcript.
+ */
 export function MeetingView({
   meeting,
   folders,
   onMove,
   highlight,
   onChanged,
-  onDelete
+  onAsk,
+  onBack
 }: {
   meeting: MeetingDetail
   /** The Folders the Meeting can be moved to. */
   folders: Folder[]
   /** Moves the Meeting to a Folder, or to none for null; rejects when the engine refuses. */
   onMove(folderId: string | null): Promise<void>
-  /** Where a search result pointed to. */
+  /** Where the Meeting was opened from (a search result, a Citation, a deep link). */
   highlight: Highlight | null
   /** Called after the User changed the Meeting (its title or a Speaker's name), to load it again. */
   onChanged: () => Promise<void>
-  onDelete(): Promise<void>
+  /** Opens the Ask pane. */
+  onAsk(): void
+  /** Set when the Meeting was opened from a Citation: goes back to the Questions. */
+  onBack?: () => void
 }): React.JSX.Element {
   const api = window.meetingCopilot
-  const searchHit = useRef<HTMLLIElement>(null)
-  const userNotes = useRef<HTMLElement>(null)
-  const highlightedSegmentId = highlight?.source === 'segment' ? highlight.segmentId : null
+  const scroller = useRef<HTMLElement>(null)
+  const tabList = useRef<HTMLDivElement>(null)
+  const tabButtons = useRef(new Map<DetailTab, HTMLButtonElement>())
+  const notesPanel = useRef<HTMLDivElement>(null)
+  const ids = useId()
+  const tabId = (tab: DetailTab): string => `${ids}-tab-${tab}`
+  const panelId = (tab: DetailTab): string => `${ids}-panel-${tab}`
 
-  useEffect(() => {
-    const target = highlight?.source === 'user-notes' ? userNotes : searchHit
-    target.current?.scrollIntoView({ block: 'center' })
-  }, [highlight, meeting.id])
+  const [tab, setTab] = useState<DetailTab>(() => rememberedTab(window.sessionStorage))
+  const [jumped, setJumped] = useState<{ segmentIds: number[]; serial: number } | null>(null)
+  const jumps = useRef(0)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [renaming, setRenaming] = useState(false)
 
-  // The Summary item whose evidence is highlighted, by position in the Summary that was shown
-  // when it was clicked: a refresh brings new objects, and a new Summary clears the highlight.
-  const [selection, setSelection] = useState<{ summaryCreatedAt: string; key: ItemKey } | null>(
-    null
-  )
   const [summaryError, setSummaryError] = useState<string | null>(null)
   // A Summary written before a Speaker rename or a User Notes edit doesn't reflect it until it is
   // regenerated. Remembered by the Summary's creation time, so a new Summary clears it.
@@ -94,20 +120,78 @@ export function MeetingView({
           notes: changedHere?.notes ?? false
         }
       : null
-  const selectedKey =
-    selection && selection.summaryCreatedAt === meeting.summary?.createdAt ? selection.key : null
-  const selectedItem = meeting.summary && selectedKey ? itemAt(meeting.summary, selectedKey) : null
-  const evidence = new Set(selectedItem?.evidenceSegmentIds)
   const colours = coloursOfTranscript(meeting.finalTranscript)
+  const ready = meeting.stage === 'ready'
 
-  function toggleEvidence(key: ItemKey, item: SummaryItem): void {
-    if (key === selectedKey) {
-      setSelection(null)
-      return
+  /** Shows a tab, remembered for this window; the new panel starts at its top. */
+  const selectTab = useCallback((next: DetailTab) => {
+    setTab(next)
+    rememberTab(window.sessionStorage, next)
+    const view = scroller.current
+    const tabs = tabList.current
+    if (view && tabs && view.scrollTop > tabs.offsetTop) view.scrollTop = tabs.offsetTop
+  }, [])
+
+  // The Final Transcript the latest jump reads, so `jumpTo` stays one stable function.
+  const transcript = useRef(meeting.finalTranscript)
+  transcript.current = meeting.finalTranscript
+
+  /**
+   * Jumps to the evidence: shows the Transcript, highlights the Segments and scrolls to the
+   * first one, which takes the focus. Summary timestamps call it; the Meeting ribbon (ticket 39)
+   * and deep links (ticket 47, through `highlight`) use it too. Does nothing when the transcript
+   * has nothing there.
+   */
+  const jumpTo = useCallback(
+    (target: JumpTarget) => {
+      const segmentIds = segmentsAt(transcript.current, target)
+      if (segmentIds.length === 0) return
+      selectTab('transcript')
+      setJumped({ segmentIds, serial: ++jumps.current })
+    },
+    [selectTab]
+  )
+
+  // After the Transcript is shown: bring the first highlighted Segment into view and focus it.
+  useEffect(() => {
+    if (!jumped) return
+    const first = document.getElementById(segmentElementId(jumped.segmentIds[0]))
+    first?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    first?.focus({ preventScroll: true })
+  }, [jumped])
+
+  // Opened from a search result, a Citation or a deep link: go there.
+  useEffect(() => {
+    if (!highlight) return
+    if (highlight.source === 'segment') jumpTo({ segmentIds: [highlight.segmentId] })
+    else if (highlight.source === 'time') jumpTo({ atMs: highlight.startMs })
+    else if (highlight.source === 'user-notes') {
+      selectTab('notes')
+      notesPanel.current?.scrollIntoView({ block: 'start' })
     }
-    setSelection({ summaryCreatedAt: meeting.summary!.createdAt, key })
-    const first = document.getElementById(segmentElementId(item.evidenceSegmentIds[0]))
-    first?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [highlight, jumpTo, selectTab])
+
+  // Cmd+1, Cmd+2 and Cmd+3 pick a tab from anywhere in the window. When the focus was in the
+  // panel being hidden, it moves to the new tab instead of getting lost.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      const next = tabOfShortcut(event)
+      if (!next) return
+      event.preventDefault()
+      const focusInPanel = document.activeElement?.closest('[role="tabpanel"]')
+      selectTab(next)
+      if (focusInPanel) tabButtons.current.get(next)?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectTab])
+
+  function onTabKeyDown(event: React.KeyboardEvent): void {
+    const next = tabAfterKey(tab, event.key)
+    if (!next) return
+    event.preventDefault()
+    selectTab(next)
+    tabButtons.current.get(next)?.focus()
   }
 
   /** Marks the Summary shown as not reflecting a change the User made since it was generated. */
@@ -140,455 +224,7 @@ export function MeetingView({
     }
   }
 
-  return (
-    <article>
-      <header className="detail-header">
-        <div className="detail-title">
-          <TitleEditor meeting={meeting} onSaved={onChanged} />
-          <DeleteMeeting onDelete={onDelete} />
-        </div>
-        <FolderPicker folder={meeting.folder} folders={folders} onMove={onMove} />
-        <p className="meeting-meta">
-          {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)} ·{' '}
-          {meeting.source === 'imported' ? 'Imported' : 'Recorded'} <StageBadge meeting={meeting} />
-          {meeting.audioKeptAt && <span className="audio-kept">Audio kept on this Mac</span>}
-        </p>
-        {meeting.stage === 'ready' && <ExportActions meeting={meeting} />}
-        {/* Only a recorded Meeting's audio is ever kept. */}
-        {meeting.stage === 'ready' && meeting.audioKeptAt && <Retranscribe meeting={meeting} />}
-      </header>
-
-      {meeting.stage === 'ready' && meeting.failureReason && (
-        <p className="error">
-          {meeting.failureReason.replace(/\.$/, '')}. The Final Transcript you see is the previous
-          one.
-        </p>
-      )}
-
-      {meeting.stage === 'failed' && (
-        <div className="meeting-problem">
-          <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
-          {/* A recorded Meeting keeps its audio when its Final Transcript fails. */}
-          {meeting.source === 'live' && <FinishMeeting meeting={meeting} label="Try again" />}
-        </div>
-      )}
-      {meeting.stage === 'interrupted' && (
-        <div className="meeting-problem">
-          <p className="error">
-            Interrupted: {meeting.failureReason}. Finish it from the audio saved so far, or delete
-            it.
-          </p>
-          <FinishMeeting meeting={meeting} label="Finish Meeting" />
-        </div>
-      )}
-      {meeting.stage === 'recording' && (
-        <p className="empty">Recording… The Final Transcript comes after the Meeting stops.</p>
-      )}
-      {meeting.stage === 'transcribing' && <p className="empty">Producing the Final Transcript…</p>}
-      {meeting.stage === 'separating-speakers' && <p className="empty">Telling Speakers apart…</p>}
-      {meeting.stage === 'summarizing' && <p className="empty">Generating the Summary…</p>}
-
-      {meeting.stage === 'ready' && meeting.summaryFailureReason && (
-        <div className="summary-failed">
-          <p role="alert" className="error">
-            Summary failed: {meeting.summaryFailureReason}
-          </p>
-          <button type="button" onClick={generateSummary}>
-            Generate Summary
-          </button>
-          {summaryError && <p className="error">{summaryError}</p>}
-        </div>
-      )}
-
-      {meeting.stage === 'ready' && summaryStaleness && (
-        <div className="summary-notice">
-          <p>Regenerate the Summary to use {missingFromSummary(summaryStaleness)}.</p>
-          <button type="button" onClick={generateSummary}>
-            Regenerate Summary
-          </button>
-        </div>
-      )}
-      {!meeting.summaryFailureReason && summaryError && <p className="error">{summaryError}</p>}
-
-      {meeting.summary && (
-        <SummaryView
-          summary={meeting.summary}
-          transcript={meeting.finalTranscript}
-          colours={colours}
-          selectedKey={selectedKey}
-          onSelect={toggleEvidence}
-        />
-      )}
-
-      {meeting.speakers.length > 0 && (
-        <SpeakersView
-          meetingId={meeting.id}
-          speakers={meeting.speakers}
-          colours={colours}
-          onRenamed={speakerRenamed}
-        />
-      )}
-
-      <section aria-labelledby="user-notes-heading" ref={userNotes}>
-        <h3 id="user-notes-heading">User Notes</h3>
-        {meeting.stage === 'recording' ? (
-          // One editor per Meeting at a time: the floating window's, until the Meeting stops.
-          <p className="empty">
-            Type them in the Provisional Transcript window while the Meeting records.
-          </p>
-        ) : (
-          <UserNotesField
-            key={meeting.id}
-            meetingId={meeting.id}
-            savedNotes={meeting.userNotes}
-            onSaved={() => markSummaryStale('notes')}
-          />
-        )}
-      </section>
-
-      {meeting.finalTranscript.length > 0 && (
-        <section>
-          <h3>Final Transcript</h3>
-          <ol className="transcript">
-            {meeting.finalTranscript.map((segment) => {
-              const isSearchHit = segment.id === highlightedSegmentId
-              return (
-                <li
-                  key={segment.id}
-                  id={segmentElementId(segment.id)}
-                  ref={isSearchHit ? searchHit : undefined}
-                  className={isSearchHit ? 'segment highlighted' : 'segment'}
-                  data-speaker-colour={colours.get(segment.speaker ?? '')}
-                  aria-current={isSearchHit || evidence.has(segment.id) ? 'true' : undefined}
-                >
-                  <time className="segment-time">{formatTimestamp(segment.startMs)}</time>
-                  <div>
-                    {segment.speaker && <span className="segment-speaker">{segment.speaker}</span>}
-                    <p className="segment-text">{segment.text}</p>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
-      {meeting.stage === 'ready' && meeting.finalTranscript.length === 0 && (
-        <p className="empty">No speech was found in this audio.</p>
-      )}
-    </article>
-  )
-}
-
-const segmentElementId = (id: number): string => `segment-${id}`
-
-/** What changed since the Summary shown was generated, which it doesn't reflect yet. */
-interface SummaryStaleness {
-  /** The Meeting was transcribed again. */
-  transcript: boolean
-  speakers: boolean
-  notes: boolean
-}
-
-/** What a stale Summary lacks, e.g. "the new Speaker names and your User Notes". */
-const missingFromSummary = ({ transcript, speakers, notes }: SummaryStaleness): string =>
-  [
-    transcript && 'the new Final Transcript',
-    speakers && 'the new Speaker names',
-    notes && 'your User Notes'
-  ]
-    .filter(Boolean)
-    .join(' and ')
-
-type SummaryListName = 'decisions' | 'actionItems' | 'openQuestions'
-/** Where an item sits in its Summary, e.g. "actionItems:1". */
-type ItemKey = `${SummaryListName}:${number}`
-
-const itemAt = (summary: Summary, key: ItemKey): SummaryItem | null => {
-  const [list, index] = key.split(':') as [SummaryListName, string]
-  return summary[list][Number(index)] ?? null
-}
-
-function TitleEditor({
-  meeting,
-  onSaved
-}: {
-  meeting: Meeting
-  onSaved: () => Promise<void>
-}): React.JSX.Element {
-  const api = window.meetingCopilot
-  const [draft, setDraft] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  function cancel(): void {
-    setDraft(null)
-    setError(null)
-  }
-
-  async function save(event?: React.FormEvent): Promise<void> {
-    event?.preventDefault()
-    if (draft === null) return
-    try {
-      await api.renameMeeting(meeting.id, draft)
-      cancel()
-      await onSaved()
-    } catch (failure) {
-      setError(errorText(failure))
-    }
-  }
-
-  if (draft === null) {
-    return (
-      <div className="title-row">
-        <h2>{meeting.title ?? UNTITLED}</h2>
-        <button type="button" className="link-button" onClick={() => setDraft(meeting.title ?? '')}>
-          Edit title
-        </button>
-      </div>
-    )
-  }
-  return (
-    <form className="title-row" onSubmit={save}>
-      <input
-        aria-label="Title"
-        className="title-input"
-        value={draft}
-        autoFocus
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === 'Escape' && cancel()}
-      />
-      <button type="submit" disabled={draft.trim() === ''}>
-        Save
-      </button>
-      <button type="button" onClick={cancel}>
-        Cancel
-      </button>
-      {error && <p className="error">{error}</p>}
-    </form>
-  )
-}
-
-/** The voices told apart in the Meeting, each renamable for this Meeting. */
-function SpeakersView({
-  meetingId,
-  speakers,
-  colours,
-  onRenamed
-}: {
-  meetingId: string
-  speakers: Speaker[]
-  /** The colours of the Meeting's Speakers, as its transcript shows them. */
-  colours: SpeakerColours
-  onRenamed: () => Promise<void>
-}): React.JSX.Element {
-  return (
-    <section aria-labelledby="speakers-heading" className="speakers">
-      <h3 id="speakers-heading">Speakers</h3>
-      <ul>
-        {speakers.map((speaker) => (
-          <li key={speaker.label}>
-            <span
-              className="speaker-dot"
-              aria-hidden="true"
-              data-speaker-colour={speakerColourOf(colours, speaker.name)}
-            />
-            <SpeakerEditor meetingId={meetingId} speaker={speaker} onRenamed={onRenamed} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function SpeakerEditor({
-  meetingId,
-  speaker,
-  onRenamed
-}: {
-  meetingId: string
-  speaker: Speaker
-  onRenamed: () => Promise<void>
-}): React.JSX.Element {
-  const api = window.meetingCopilot
-  const [draft, setDraft] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  function cancel(): void {
-    setDraft(null)
-    setError(null)
-  }
-
-  async function save(event: React.FormEvent): Promise<void> {
-    event.preventDefault()
-    try {
-      await api.renameSpeaker(meetingId, speaker.label, draft ?? '')
-      cancel()
-      await onRenamed()
-    } catch (failure) {
-      setError(errorText(failure))
-    }
-  }
-
-  if (draft === null) {
-    return (
-      <div className="speaker-row">
-        <span className="segment-speaker">{speaker.name}</span>
-        {speaker.name !== speaker.label && <span className="speaker-label">{speaker.label}</span>}
-        <button
-          type="button"
-          className="link-button"
-          aria-label={`Rename ${speaker.name}`}
-          onClick={() => setDraft(speaker.name)}
-        >
-          Rename
-        </button>
-      </div>
-    )
-  }
-  return (
-    <form className="speaker-row" onSubmit={save}>
-      <input
-        aria-label={`Name for ${speaker.label}`}
-        className="speaker-input"
-        value={draft}
-        placeholder={speaker.label}
-        autoFocus
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === 'Escape' && cancel()}
-      />
-      <button type="submit">Save</button>
-      <button type="button" onClick={cancel}>
-        Cancel
-      </button>
-      {error && <p className="error">{error}</p>}
-    </form>
-  )
-}
-
-function SummaryView({
-  summary,
-  transcript,
-  colours,
-  selectedKey,
-  onSelect
-}: {
-  summary: Summary
-  transcript: Segment[]
-  /** The colours of the Meeting's Speakers, for the owner chips. */
-  colours: SpeakerColours
-  selectedKey: ItemKey | null
-  onSelect: (key: ItemKey, item: SummaryItem) => void
-}): React.JSX.Element {
-  const startOf = new Map(transcript.map((s) => [s.id, s.startMs]))
-  const when = (item: SummaryItem): string =>
-    item.evidenceSegmentIds
-      .flatMap((id) => (startOf.has(id) ? [formatTimestamp(startOf.get(id)!)] : []))
-      .join(', ')
-
-  const itemButton = (
-    key: ItemKey,
-    item: SummaryItem,
-    details?: React.ReactNode
-  ): React.JSX.Element => (
-    <button
-      type="button"
-      className="summary-item"
-      aria-pressed={key === selectedKey}
-      onClick={() => onSelect(key, item)}
-    >
-      <span className="summary-item-text">{item.text}</span>
-      <span className="summary-item-meta">
-        {details}
-        <time>{when(item)}</time>
-      </span>
-    </button>
-  )
-
-  return (
-    <section className="summary">
-      <h3>Summary</h3>
-      <SummaryList
-        title="Decisions"
-        name="decisions"
-        items={summary.decisions}
-        empty="No Decisions were made."
-      >
-        {(key, item) => itemButton(key, item)}
-      </SummaryList>
-      <SummaryList
-        title="Action Items"
-        name="actionItems"
-        items={summary.actionItems}
-        empty="No Action Items were taken on."
-      >
-        {(key, item: ActionItem) =>
-          itemButton(
-            key,
-            item,
-            <>
-              {item.owner && (
-                <span className="owner" data-speaker-colour={speakerColourOf(colours, item.owner)}>
-                  {speakerShown(item.owner, transcript)}
-                </span>
-              )}
-              {item.dueDate && <span>Due {item.dueDate}</span>}
-            </>
-          )
-        }
-      </SummaryList>
-      <SummaryList
-        title="Open Questions"
-        name="openQuestions"
-        items={summary.openQuestions}
-        empty="No Open Questions were left."
-      >
-        {(key, item) => itemButton(key, item)}
-      </SummaryList>
-      <p className="meeting-meta">
-        Generated by {summary.model} via {providerLabel[summary.provider]} ·{' '}
-        {formatDate(summary.createdAt)}
-      </p>
-    </section>
-  )
-}
-
-function SummaryList<T extends SummaryItem>({
-  title,
-  name,
-  items,
-  empty,
-  children
-}: {
-  title: string
-  name: SummaryListName
-  items: T[]
-  empty: string
-  children: (key: ItemKey, item: T) => React.JSX.Element
-}): React.JSX.Element {
-  const headingId = `summary-${name}`
-  return (
-    <section aria-labelledby={headingId} className="summary-list">
-      <h4 id={headingId}>{title}</h4>
-      {items.length === 0 ? (
-        <p className="empty">{empty}</p>
-      ) : (
-        <ul>
-          {items.map((item, index) => (
-            <li key={index}>{children(`${name}:${index}`, item)}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/**
- * Export to a Markdown file, and copy the whole Meeting as context for an assistant, or its
- * Summary or Final Transcript alone, to the clipboard.
- */
-function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Element {
-  const api = window.meetingCopilot
-  const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null)
-
+  /** Runs a toolbar action and says what it did (nothing when it resolves null), or why not. */
   async function run(action: () => Promise<string | null>, failure: string): Promise<void> {
     setNotice(null)
     try {
@@ -617,30 +253,746 @@ function ExportActions({ meeting }: { meeting: MeetingDetail }): React.JSX.Eleme
       'Could not copy'
     )
 
+  /** "Transcribe Again…": asks with a native sheet, then the engine's stage events show it. */
+  const retranscribe = (): Promise<void> =>
+    run(async () => {
+      const confirmed = await api.confirm({
+        message: 'Transcribe this Meeting again?',
+        detail:
+          'It is transcribed again from its kept audio, with the current transcription model, Vocabulary and Speaker separation. Its Final Transcript is replaced; the names you gave Speakers stay with the Speakers still heard, and the Summary stays until you regenerate it.',
+        confirm: 'Transcribe Again'
+      })
+      if (confirmed) await api.retranscribeMeeting(meeting.id)
+      return null
+    }, 'Could not transcribe it again')
+
+  async function showMoreMenu(): Promise<void> {
+    const items: ContextMenuItem[] = [
+      { id: 'copy-summary', label: 'Copy Summary', enabled: ready && meeting.summary !== null },
+      {
+        id: 'copy-transcript',
+        label: 'Copy Final Transcript',
+        enabled: ready && meeting.finalTranscript.length > 0
+      },
+      { type: 'separator' },
+      { id: 'rename', label: 'Rename…' },
+      // Only a recorded Meeting's audio is ever kept.
+      ...(meeting.audioKeptAt
+        ? [{ id: 'retranscribe', label: 'Transcribe Again…', enabled: ready }]
+        : []),
+      { type: 'separator' },
+      { id: 'delete', label: 'Delete…' }
+    ]
+    const choice = await api.showContextMenu(items)
+    if (choice === 'copy-summary') await copy('summary', 'Summary copied')
+    else if (choice === 'copy-transcript') await copy('transcript', 'Final Transcript copied')
+    else if (choice === 'rename') setRenaming(true)
+    else if (choice === 'retranscribe') await retranscribe()
+    else if (choice === 'delete') {
+      setNotice(null)
+      const failure = await confirmAndDeleteMeeting(meeting)
+      if (failure) setNotice({ text: failure, failed: true })
+    }
+  }
+
   return (
-    <div className="export-actions">
-      <button type="button" onClick={exportFile}>
-        Export…
-      </button>
-      <button type="button" onClick={copyAsContext}>
-        Copy as context
-      </button>
-      {meeting.summary && (
-        <button type="button" onClick={() => copy('summary', 'Summary copied')}>
-          Copy Summary
-        </button>
-      )}
-      {meeting.finalTranscript.length > 0 && (
-        <button type="button" onClick={() => copy('transcript', 'Final Transcript copied')}>
-          Copy Final Transcript
-        </button>
-      )}
-      {notice && (
-        <p role={notice.failed ? 'alert' : 'status'} className={notice.failed ? 'error' : 'notice'}>
-          {notice.text}
+    <>
+      <header className="toolbar detail-toolbar">
+        {onBack && (
+          <button
+            type="button"
+            className="toolbar-button"
+            aria-label="Back to Questions"
+            onClick={onBack}
+          >
+            ‹ Questions
+          </button>
+        )}
+        <div className="toolbar-actions">
+          <button type="button" className="toolbar-button" onClick={onAsk}>
+            <AskIcon />
+            Ask
+          </button>
+          <button
+            type="button"
+            className="toolbar-button icon-only"
+            aria-label="Copy as context"
+            title="Copy as context"
+            disabled={!ready}
+            onClick={copyAsContext}
+          >
+            <CopyIcon />
+          </button>
+          <button
+            type="button"
+            className="toolbar-button icon-only"
+            aria-label="Export…"
+            title="Export…"
+            disabled={!ready}
+            onClick={exportFile}
+          >
+            <ExportIcon />
+          </button>
+          <button
+            type="button"
+            className="toolbar-button icon-only"
+            aria-label="More"
+            title="More"
+            aria-haspopup="menu"
+            onClick={() => void showMoreMenu()}
+          >
+            <MoreIcon />
+          </button>
+        </div>
+      </header>
+      <main className="detail" ref={scroller}>
+        <article>
+          <header className="detail-header">
+            {renaming ? (
+              <TitleForm meeting={meeting} onSaved={onChanged} onClose={() => setRenaming(false)} />
+            ) : (
+              <h2 className="detail-title" onDoubleClick={() => setRenaming(true)}>
+                {meeting.title ?? UNTITLED}
+              </h2>
+            )}
+            <div className="detail-meta">
+              <time dateTime={meeting.createdAt}>{formatDate(meeting.createdAt)}</time>
+              <span aria-hidden="true">·</span>
+              <span>{formatDuration(meeting.durationMs)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{meeting.source === 'imported' ? 'Imported' : 'Recorded'}</span>
+              {!ready && <StageBadge meeting={meeting} />}
+              {meeting.audioKeptAt && <span className="audio-kept">Audio kept on this Mac</span>}
+              <FolderChip folder={meeting.folder} folders={folders} onMove={onMove} />
+            </div>
+            {meeting.speakers.length > 0 && (
+              <SpeakerChips
+                meetingId={meeting.id}
+                speakers={meeting.speakers}
+                colours={colours}
+                onRenamed={speakerRenamed}
+              />
+            )}
+            {notice && (
+              <p
+                role={notice.failed ? 'alert' : 'status'}
+                className={notice.failed ? 'error detail-notice' : 'notice detail-notice'}
+              >
+                {notice.text}
+              </p>
+            )}
+          </header>
+
+          <MeetingProgress meeting={meeting} />
+
+          <div
+            className="detail-tabs"
+            role="tablist"
+            aria-label="Meeting"
+            ref={tabList}
+            onKeyDown={onTabKeyDown}
+          >
+            {DETAIL_TABS.map((each, index) => (
+              <button
+                key={each}
+                ref={(button) => {
+                  if (button) tabButtons.current.set(each, button)
+                  else tabButtons.current.delete(each)
+                }}
+                type="button"
+                role="tab"
+                id={tabId(each)}
+                aria-controls={panelId(each)}
+                aria-selected={each === tab}
+                aria-keyshortcuts={`Meta+${index + 1}`}
+                tabIndex={each === tab ? 0 : -1}
+                title={`${tabLabel[each]} (⌘${index + 1})`}
+                onClick={() => selectTab(each)}
+              >
+                {tabLabel[each]}
+              </button>
+            ))}
+          </div>
+
+          {/* Every panel stays mounted (hidden), so the User Notes keep what is being typed. */}
+          <div
+            role="tabpanel"
+            id={panelId('summary')}
+            aria-labelledby={tabId('summary')}
+            hidden={tab !== 'summary'}
+            className="detail-panel"
+          >
+            {meeting.stage === 'summarizing' && <p className="empty">Generating the Summary…</p>}
+            {ready && meeting.summaryFailureReason && (
+              <div className="summary-failed">
+                <p role="alert" className="error">
+                  Summary failed: {meeting.summaryFailureReason}
+                </p>
+                <button type="button" onClick={generateSummary}>
+                  Generate Summary
+                </button>
+                {summaryError && <p className="error">{summaryError}</p>}
+              </div>
+            )}
+            {ready && summaryStaleness && (
+              <div className="summary-notice">
+                <p>Regenerate the Summary to use {missingFromSummary(summaryStaleness)}.</p>
+                <button type="button" onClick={generateSummary}>
+                  Regenerate Summary
+                </button>
+              </div>
+            )}
+            {!meeting.summaryFailureReason && summaryError && (
+              <p className="error">{summaryError}</p>
+            )}
+            {meeting.summary ? (
+              <SummaryView
+                summary={meeting.summary}
+                transcript={meeting.finalTranscript}
+                colours={colours}
+                onJump={jumpTo}
+              />
+            ) : (
+              !meeting.summaryFailureReason &&
+              meeting.stage !== 'summarizing' && (
+                <p className="empty">
+                  {ready
+                    ? 'This Meeting has no Summary.'
+                    : 'The Summary comes once the Final Transcript is ready.'}
+                </p>
+              )
+            )}
+          </div>
+
+          <div
+            role="tabpanel"
+            id={panelId('notes')}
+            aria-labelledby={tabId('notes')}
+            hidden={tab !== 'notes'}
+            className="detail-panel"
+            ref={notesPanel}
+          >
+            {meeting.stage === 'recording' ? (
+              // One editor per Meeting at a time: the floating window's, until the Meeting stops.
+              <p className="empty">
+                Type them in the Provisional Transcript window while the Meeting records.
+              </p>
+            ) : (
+              <UserNotesField
+                key={meeting.id}
+                meetingId={meeting.id}
+                savedNotes={meeting.userNotes}
+                rows={12}
+                onSaved={() => markSummaryStale('notes')}
+              />
+            )}
+          </div>
+
+          <div
+            role="tabpanel"
+            id={panelId('transcript')}
+            aria-labelledby={tabId('transcript')}
+            hidden={tab !== 'transcript'}
+            className="detail-panel"
+          >
+            {meeting.finalTranscript.length > 0 ? (
+              <TranscriptView
+                transcript={meeting.finalTranscript}
+                colours={colours}
+                highlighted={new Set(jumped?.segmentIds)}
+              />
+            ) : (
+              <p className="empty">
+                {ready
+                  ? 'No speech was found in this audio.'
+                  : meeting.stage === 'recording'
+                    ? 'The Final Transcript comes after the Meeting stops.'
+                    : 'No Final Transcript yet.'}
+              </p>
+            )}
+          </div>
+        </article>
+      </main>
+    </>
+  )
+}
+
+const segmentElementId = (id: number): string => `segment-${id}`
+
+/**
+ * Whether this page can show popovers in the top layer (Chromium can; jsdom, used by the tests,
+ * hides a `popover` element without being able to show it). Without it, the popover is a plain
+ * box positioned under its time.
+ */
+const canPopover = typeof HTMLElement.prototype.showPopover === 'function'
+
+const reducedMotion = (): boolean =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** Where the Meeting is in its pipeline, and what went wrong: above the tabs, whichever is open. */
+function MeetingProgress({ meeting }: { meeting: MeetingDetail }): React.JSX.Element | null {
+  switch (meeting.stage) {
+    case 'ready':
+      return meeting.failureReason ? (
+        <p className="error meeting-progress">
+          {meeting.failureReason.replace(/\.$/, '')}. The Final Transcript you see is the previous
+          one.
         </p>
-      )}
+      ) : null
+    case 'failed':
+      return (
+        <div className="meeting-problem">
+          <p className="error">This Meeting failed: {meeting.failureReason ?? 'unknown reason'}</p>
+          {/* A recorded Meeting keeps its audio when its Final Transcript fails. */}
+          {meeting.source === 'live' && <FinishMeeting meeting={meeting} label="Try again" />}
+        </div>
+      )
+    case 'interrupted':
+      return (
+        <div className="meeting-problem">
+          <p className="error">
+            Interrupted: {meeting.failureReason}. Finish it from the audio saved so far, or delete
+            it.
+          </p>
+          <FinishMeeting meeting={meeting} label="Finish Meeting" />
+        </div>
+      )
+    case 'recording':
+      return (
+        <p className="empty meeting-progress">
+          Recording… The Final Transcript comes after the Meeting stops.
+        </p>
+      )
+    case 'transcribing':
+      return <p className="empty meeting-progress">Producing the Final Transcript…</p>
+    case 'separating-speakers':
+      return <p className="empty meeting-progress">Telling Speakers apart…</p>
+    case 'summarizing':
+      return null
+  }
+}
+
+/** What changed since the Summary shown was generated, which it doesn't reflect yet. */
+interface SummaryStaleness {
+  /** The Meeting was transcribed again. */
+  transcript: boolean
+  speakers: boolean
+  notes: boolean
+}
+
+/** What a stale Summary lacks, e.g. "the new Speaker names and your User Notes". */
+const missingFromSummary = ({ transcript, speakers, notes }: SummaryStaleness): string =>
+  [
+    transcript && 'the new Final Transcript',
+    speakers && 'the new Speaker names',
+    notes && 'your User Notes'
+  ]
+    .filter(Boolean)
+    .join(' and ')
+
+/** The title being renamed in place: Return saves, Escape or clicking elsewhere leaves it. */
+function TitleForm({
+  meeting,
+  onSaved,
+  onClose
+}: {
+  meeting: Meeting
+  onSaved: () => Promise<void>
+  onClose(): void
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(meeting.title ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(event: React.FormEvent): Promise<void> {
+    event.preventDefault()
+    try {
+      await window.meetingCopilot.renameMeeting(meeting.id, draft)
+      onClose()
+      await onSaved()
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  return (
+    <form className="title-form" onSubmit={save}>
+      <input
+        aria-label="Title"
+        className="title-input"
+        value={draft}
+        autoFocus
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => event.key === 'Escape' && onClose()}
+        onBlur={onClose}
+      />
+      {error && <p className="error">{error}</p>}
+    </form>
+  )
+}
+
+/** The Folder the Meeting is in, as a pop-up chip: a native menu moves it to another or none. */
+function FolderChip({
+  folder,
+  folders,
+  onMove
+}: {
+  folder: Meeting['folder']
+  folders: Folder[]
+  onMove(folderId: string | null): Promise<void>
+}): React.JSX.Element {
+  const [error, setError] = useState<string | null>(null)
+  const current = folder?.id ?? null
+  const name = folder?.name ?? 'No Folder'
+
+  async function pick(): Promise<void> {
+    setError(null)
+    const moved = folderChoice(
+      await window.meetingCopilot.showContextMenu(folderMenu(folders, current))
+    )
+    if (!moved || moved.folderId === current) return
+    try {
+      await onMove(moved.folderId)
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="chip folder-chip"
+        aria-label={`Folder: ${name}`}
+        aria-haspopup="menu"
+        onClick={() => void pick()}
+      >
+        <FolderIcon />
+        {name}
+        <ChevronDownIcon />
+      </button>
+      {error && <p className="error">Could not move this Meeting: {error}</p>}
+    </>
+  )
+}
+
+/** The voices told apart in the Meeting, as chips in their colours; a click renames one. */
+function SpeakerChips({
+  meetingId,
+  speakers,
+  colours,
+  onRenamed
+}: {
+  meetingId: string
+  speakers: Speaker[]
+  /** The colours of the Meeting's Speakers, as its transcript shows them. */
+  colours: SpeakerColours
+  onRenamed: () => Promise<void>
+}): React.JSX.Element {
+  const [renaming, setRenaming] = useState<string | null>(null)
+  return (
+    <ul className="speaker-chips" aria-label="Speakers">
+      {speakers.map((speaker) => (
+        <li key={speaker.label}>
+          {speaker.label === renaming ? (
+            <SpeakerForm
+              meetingId={meetingId}
+              speaker={speaker}
+              onRenamed={onRenamed}
+              onClose={() => setRenaming(null)}
+            />
+          ) : (
+            <button
+              type="button"
+              className="chip speaker-chip"
+              aria-label={`Rename ${speaker.name}`}
+              title={speaker.name === speaker.label ? 'Rename' : `${speaker.label} · Rename`}
+              onClick={() => setRenaming(speaker.label)}
+            >
+              <span
+                className="speaker-dot"
+                aria-hidden="true"
+                data-speaker-colour={speakerColourOf(colours, speaker.name)}
+              />
+              {speaker.name}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A Speaker's name being edited in its chip: Return saves, Escape or clicking elsewhere leaves it. */
+function SpeakerForm({
+  meetingId,
+  speaker,
+  onRenamed,
+  onClose
+}: {
+  meetingId: string
+  speaker: Speaker
+  onRenamed: () => Promise<void>
+  onClose(): void
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(speaker.name)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(event: React.FormEvent): Promise<void> {
+    event.preventDefault()
+    try {
+      await window.meetingCopilot.renameSpeaker(meetingId, speaker.label, draft)
+      onClose()
+      await onRenamed()
+    } catch (failure) {
+      setError(errorText(failure))
+    }
+  }
+
+  return (
+    <form className="speaker-form" onSubmit={save}>
+      <input
+        aria-label={`Name for ${speaker.label}`}
+        className="speaker-input"
+        value={draft}
+        placeholder={speaker.label}
+        autoFocus
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => event.key === 'Escape' && onClose()}
+        onBlur={onClose}
+      />
+      {error && <p className="error">{error}</p>}
+    </form>
+  )
+}
+
+/** The Summary as a typeset list: Decisions, Action Items and Open Questions. */
+function SummaryView({
+  summary,
+  transcript,
+  colours,
+  onJump
+}: {
+  summary: Summary
+  transcript: Segment[]
+  /** The colours of the Meeting's Speakers, for the owner chips and the evidence. */
+  colours: SpeakerColours
+  onJump(target: JumpTarget): void
+}): React.JSX.Element {
+  const evidence = (item: SummaryItem): React.JSX.Element => (
+    <Evidence
+      cited={citedSegments(transcript, item.evidenceSegmentIds)}
+      colours={colours}
+      onJump={onJump}
+    />
+  )
+
+  return (
+    <div className="summary">
+      <SummaryList title="Decisions" name="decisions" empty="No Decisions were made.">
+        {summary.decisions.map((item, index) => (
+          <SummaryEntry key={index} text={item.text} evidence={evidence(item)} />
+        ))}
+      </SummaryList>
+      <SummaryList title="Action Items" name="actionItems" empty="No Action Items were taken on.">
+        {summary.actionItems.map((item, index) => (
+          <SummaryEntry
+            key={index}
+            text={item.text}
+            evidence={evidence(item)}
+            details={
+              (item.owner || item.dueDate) && (
+                <>
+                  {item.owner && (
+                    <span
+                      className="owner"
+                      data-speaker-colour={speakerColourOf(colours, item.owner)}
+                    >
+                      {speakerShown(item.owner, transcript)}
+                    </span>
+                  )}
+                  {item.dueDate && <span>Due {item.dueDate}</span>}
+                </>
+              )
+            }
+          />
+        ))}
+      </SummaryList>
+      <SummaryList title="Open Questions" name="openQuestions" empty="No Open Questions were left.">
+        {summary.openQuestions.map((item, index) => (
+          <SummaryEntry key={index} text={item.text} evidence={evidence(item)} />
+        ))}
+      </SummaryList>
+      <p className="summary-source">
+        Generated by {summary.model} via {providerLabel[summary.provider]} ·{' '}
+        {formatDate(summary.createdAt)}
+      </p>
     </div>
+  )
+}
+
+function SummaryList({
+  title,
+  name,
+  empty,
+  children
+}: {
+  title: string
+  name: string
+  empty: string
+  children: React.JSX.Element[]
+}): React.JSX.Element {
+  const headingId = `summary-${name}`
+  return (
+    <section aria-labelledby={headingId} className="summary-list">
+      <h3 id={headingId}>{title}</h3>
+      {children.length === 0 ? <p className="empty">{empty}</p> : <ul>{children}</ul>}
+    </section>
+  )
+}
+
+function SummaryEntry({
+  text,
+  details,
+  evidence
+}: {
+  text: string
+  details?: React.ReactNode
+  evidence: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <li className="summary-item">
+      <p className="summary-item-text">{text}</p>
+      {evidence}
+      {details && <p className="summary-item-meta">{details}</p>}
+    </li>
+  )
+}
+
+/**
+ * When a claim was said: its first cited Segment's time (and how many more). Hovering or
+ * focusing it opens a popover with the cited Segments (text, Speaker, time); clicking it jumps to
+ * them in the Transcript. Nothing for a claim whose Segments the transcript no longer has.
+ */
+function Evidence({
+  cited,
+  colours,
+  onJump
+}: {
+  cited: Segment[]
+  colours: SpeakerColours
+  onJump(target: JumpTarget): void
+}): React.JSX.Element | null {
+  const [open, setOpen] = useState(false)
+  const popover = useRef<HTMLDivElement>(null)
+  const id = useId()
+  // CSS anchor positioning ties the popover to its button; the name must be a dashed ident.
+  const anchor = `--evidence${id.replace(/[^\w-]/g, '')}`
+
+  useEffect(() => {
+    // In the top layer, so the pane's scrolling never clips it.
+    if (open && canPopover) popover.current?.showPopover()
+  }, [open])
+
+  if (cited.length === 0) return null
+  const times = cited.map((s) => formatTimestamp(s.startMs))
+
+  return (
+    <span
+      className="evidence"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className="evidence-time"
+        style={{ anchorName: anchor } as React.CSSProperties}
+        aria-label={`Show in the Transcript: ${times.join(', ')}`}
+        aria-describedby={open ? id : undefined}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+        onClick={() => {
+          setOpen(false)
+          onJump({ segmentIds: cited.map((s) => s.id) })
+        }}
+      >
+        <time>{times[0]}</time>
+        {cited.length > 1 && <span className="evidence-more">+{cited.length - 1}</span>}
+        <span aria-hidden="true"> ↗</span>
+      </button>
+      {open && (
+        <div
+          ref={popover}
+          id={id}
+          role="tooltip"
+          popover={canPopover ? 'manual' : undefined}
+          className="evidence-popover"
+          style={{ positionAnchor: anchor } as React.CSSProperties}
+        >
+          <ol>
+            {cited.map((segment) => (
+              <li key={segment.id} data-speaker-colour={colours.get(segment.speaker ?? '')}>
+                <p className="evidence-who">
+                  <span className="evidence-speaker">{segment.speaker ?? 'Unknown Speaker'}</span>
+                  <time>{formatTimestamp(segment.startMs)}</time>
+                </p>
+                <p className="evidence-text">{segment.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="evidence-hint">Click to show it in the Transcript</p>
+        </div>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The Final Transcript as Turns: the Speaker's colour bar, their name in Headline weight and the
+ * Turn's time in the margin. Each Segment can be highlighted and focused by a jump.
+ */
+function TranscriptView({
+  transcript,
+  colours,
+  highlighted
+}: {
+  transcript: Segment[]
+  colours: SpeakerColours
+  highlighted: ReadonlySet<number>
+}): React.JSX.Element {
+  return (
+    <ol className="transcript" aria-label="Final Transcript">
+      {groupTurns(transcript).map((turn) => (
+        <li
+          key={turn.segments[0].id}
+          className="turn"
+          data-speaker-colour={colours.get(turn.speaker ?? '')}
+        >
+          <time className="turn-time">{formatTimestamp(turn.startMs)}</time>
+          <div className="turn-body">
+            {turn.speaker && <span className="segment-speaker">{turn.speaker}</span>}
+            <p className="turn-text">
+              {turn.segments.map((segment, index) => (
+                <Fragment key={segment.id}>
+                  {index > 0 && ' '}
+                  <span
+                    id={segmentElementId(segment.id)}
+                    className="segment"
+                    tabIndex={-1}
+                    title={formatTimestamp(segment.startMs)}
+                    aria-current={highlighted.has(segment.id) ? 'true' : undefined}
+                  >
+                    {segment.text}
+                  </span>
+                </Fragment>
+              ))}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -664,98 +1016,5 @@ function FinishMeeting({ meeting, label }: { meeting: Meeting; label: string }):
       </button>
       {error && <p className="error">{error}</p>}
     </>
-  )
-}
-
-/**
- * "Transcribe again…" asks for confirmation, then has the engine transcribe the Meeting again
- * from its kept audio; the engine's stage events show the progress.
- */
-function Retranscribe({ meeting }: { meeting: Meeting }): React.JSX.Element {
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function confirm(): Promise<void> {
-    setError(null)
-    setConfirming(false)
-    try {
-      await window.meetingCopilot.retranscribeMeeting(meeting.id)
-    } catch (failure) {
-      setError(`Could not transcribe it again: ${errorText(failure)}`)
-    }
-  }
-
-  if (!confirming) {
-    return (
-      <div className="retranscribe">
-        <button type="button" onClick={() => setConfirming(true)}>
-          Transcribe again…
-        </button>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-      </div>
-    )
-  }
-  return (
-    <div
-      className="retranscribe confirm"
-      role="alertdialog"
-      aria-label="Transcribe this Meeting again?"
-    >
-      <p>
-        Transcribe this Meeting again from its kept audio, with the current transcription model,
-        Vocabulary and Speaker separation? Its Final Transcript is replaced; the names you gave
-        Speakers stay with the Speakers still heard, and the Summary stays until you regenerate it.
-      </p>
-      <button type="button" onClick={confirm}>
-        Transcribe again
-      </button>
-      <button type="button" onClick={() => setConfirming(false)}>
-        Cancel
-      </button>
-    </div>
-  )
-}
-
-/** "Delete…" asks for confirmation before deleting the Meeting for good. */
-function DeleteMeeting({ onDelete }: { onDelete(): Promise<void> }): React.JSX.Element {
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function confirm(): Promise<void> {
-    setError(null)
-    try {
-      await onDelete()
-    } catch (failure) {
-      setError(errorText(failure))
-      setConfirming(false)
-    }
-  }
-
-  if (!confirming) {
-    return (
-      <div className="delete-meeting">
-        <button type="button" className="danger" onClick={() => setConfirming(true)}>
-          Delete…
-        </button>
-        {error && <p className="error">Could not delete this Meeting: {error}</p>}
-      </div>
-    )
-  }
-  return (
-    <div className="delete-meeting confirm" role="alertdialog" aria-label="Delete this Meeting?">
-      <p>
-        Delete this Meeting, its transcript and everything produced from it? This cannot be undone.
-      </p>
-      <button type="button" className="danger" onClick={confirm}>
-        Delete Meeting
-      </button>
-      <button type="button" onClick={() => setConfirming(false)}>
-        Cancel
-      </button>
-    </div>
   )
 }

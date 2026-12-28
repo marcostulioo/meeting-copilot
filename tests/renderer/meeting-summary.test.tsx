@@ -68,38 +68,35 @@ async function open(meeting: MeetingDetail): Promise<MeetingDetail> {
   return meeting
 }
 
-const segmentRow = (text: string): HTMLElement => screen.getByText(text).closest('li')!
+/** A Summary item, by its text. */
+const item = (text: string): HTMLElement => detail().getByText(text).closest('li')!
 const highlighted = (): string[] =>
-  [...document.querySelectorAll('.transcript [aria-current="true"]')].map(
-    (li) => li.querySelector('.segment-text')!.textContent!
-  )
+  [...document.querySelectorAll('.transcript [aria-current="true"]')].map((s) => s.textContent!)
 
 describe('the Summary in a Meeting', () => {
   test('shows its Decisions, Action Items with owner and due date, and Open Questions', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
     const decisions = screen.getByRole('region', { name: 'Decisions' })
-    expect(within(decisions).getByRole('button', { name: /Lançar na sexta/ })).toBeInTheDocument()
+    expect(within(decisions).getByText('Lançar na sexta')).toBeInTheDocument()
     const actionItems = screen.getByRole('region', { name: 'Action Items' })
-    const releaseNotes = within(actionItems).getByRole('button', {
-      name: /Preparar o release notes/
-    })
+    const releaseNotes = item('Preparar o release notes')
     expect(releaseNotes).toHaveTextContent('Ana')
     expect(releaseNotes).toHaveTextContent('Due quinta')
-    const support = within(actionItems).getByRole('button', { name: /Avisar o suporte/ })
-    expect(support).not.toHaveTextContent('Due')
+    expect(within(actionItems).getByText('Avisar o suporte').closest('li')).not.toHaveTextContent(
+      'Due'
+    )
     const questions = screen.getByRole('region', { name: 'Open Questions' })
-    expect(
-      within(questions).getByRole('button', { name: /O suporte estará pronto/ })
-    ).toBeInTheDocument()
+    expect(within(questions).getByText('O suporte estará pronto?')).toBeInTheDocument()
   })
 
   test('shows when each item was said, from its evidence', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
-    expect(decision).toHaveTextContent('0:04, 0:14')
-    expect(screen.getByRole('button', { name: /Avisar o suporte/ })).toHaveTextContent('1:05')
+    expect(within(item('Lançar na sexta')).getByRole('button')).toHaveAccessibleName(
+      'Show in the Transcript: 0:04, 0:14'
+    )
+    expect(within(item('Avisar o suporte')).getByRole('button')).toHaveTextContent('1:05')
   })
 
   test('says which model and provider generated it', async () => {
@@ -145,80 +142,26 @@ describe('the Summary in a Meeting', () => {
 })
 
 describe('jumping to the evidence', () => {
-  test('clicking an item highlights its evidence Segments and scrolls to the first one', async () => {
+  test('clicking when an item was said highlights its evidence and scrolls to the first Segment', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
-    await userEvent.click(decision)
+    await userEvent.click(within(item('Lançar na sexta')).getByRole('button'))
 
     expect(highlighted()).toEqual(['Decidimos lançar na sexta.', 'Confirmado, sexta então.'])
-    expect(decision).toHaveAttribute('aria-pressed', 'true')
-    expect(scrolledTo).toEqual([segmentRow('Decidimos lançar na sexta.')])
+    expect(scrolledTo).toEqual([screen.getByText('Decidimos lançar na sexta.')])
   })
 
-  test('clicking another item moves the highlight to its evidence', async () => {
-    await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-
-    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Preparar o release notes/ }))
-
-    expect(highlighted()).toEqual(['A Ana prepara o release notes até quinta.'])
-    expect(detail().getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-  })
-
-  test('clicking the selected item again clears the highlight', async () => {
-    await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-    const question = screen.getByRole('button', { name: /O suporte estará pronto/ })
-
-    await userEvent.click(question)
-    await userEvent.click(question)
-
-    expect(highlighted()).toEqual([])
-  })
-
-  test('the highlight survives the Meeting being refreshed, e.g. after a title edit', async () => {
-    await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
-
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' 2{Enter}')
-    await screen.findByRole('heading', { level: 2, name: 'Lançamento 2' })
-
-    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
-    expect(decision).toHaveAttribute('aria-pressed', 'true')
-    expect(highlighted()).toEqual(['Decidimos lançar na sexta.', 'Confirmado, sexta então.'])
-    await userEvent.click(decision)
-    expect(highlighted()).toEqual([])
-  })
-
-  test('a new Summary clears the highlight of the previous one', async () => {
+  test('the jump works from the Transcript of a Summary regenerated since', async () => {
     const meeting = await open(
       aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() })
     )
-    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
 
     api.save({ ...meeting, summary: summary({ createdAt: '2026-12-21T10:00:00.000Z' }) })
     act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' }))
+    await waitFor(() => expect(detail().getByText('Lançar na sexta')).toBeInTheDocument())
 
-    await waitFor(() => expect(highlighted()).toEqual([]))
-    expect(detail().getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-  })
-
-  test('opening another Meeting starts with nothing highlighted', async () => {
-    api.save(aMeeting({ title: 'Outra', finalTranscript: transcript, summary: summary() }))
-    await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
-
-    await userEvent.click(screen.getByRole('button', { name: /Outra/ }))
-    await screen.findByRole('heading', { level: 2, name: 'Outra' })
-
-    expect(highlighted()).toEqual([])
+    await userEvent.click(within(item('Preparar o release notes')).getByRole('button'))
+    expect(highlighted()).toEqual(['A Ana prepara o release notes até quinta.'])
   })
 })
 
@@ -294,13 +237,19 @@ describe('when the Summary failed', () => {
   })
 })
 
-describe('editing the title', () => {
-  test('the User can rename the Meeting, and the list follows', async () => {
+describe('renaming the Meeting', () => {
+  async function rename(): Promise<HTMLElement> {
+    api.chooseFromMenu('rename')
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    return screen.getByRole('textbox', { name: 'Title' })
+  }
+
+  test('More › Rename… edits the title in place, and the list follows', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    const field = screen.getByRole('textbox', { name: 'Title' })
+    const field = await rename()
     expect(field).toHaveValue('Lançamento')
+    expect(field).toHaveFocus()
     await userEvent.clear(field)
     await userEvent.type(field, 'Release da sexta{Enter}')
 
@@ -311,30 +260,22 @@ describe('editing the title', () => {
     expect(await screen.findByRole('button', { name: /Release da sexta/ })).toBeInTheDocument()
   })
 
-  test('an untitled Meeting starts the edit from an empty field and saves with the button', async () => {
+  test('an untitled Meeting starts the edit from an empty field', async () => {
     await open(aMeeting({ title: null, finalTranscript: transcript }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    const field = screen.getByRole('textbox', { name: 'Title' })
+    const field = await rename()
     expect(field).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    await userEvent.type(field, 'Planejamento')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.type(field, 'Planejamento{Enter}')
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Planejamento' })
     ).toBeInTheDocument()
   })
 
-  test.each([
-    ['Cancel', async () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
-    ['Escape', async () => userEvent.keyboard('{Escape}')]
-  ])('%s leaves the title as it was', async (_how, cancel) => {
+  test('Escape leaves the title as it was', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript }))
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' editado')
 
-    await cancel()
+    await userEvent.type(await rename(), ' editado{Escape}')
 
     expect(screen.getByRole('heading', { level: 2, name: 'Lançamento' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument()
@@ -344,8 +285,7 @@ describe('editing the title', () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript }))
     api.renameWillThrow(new Error('A Meeting title cannot be blank'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '{Enter}')
+    await userEvent.type(await rename(), '{Enter}')
 
     expect(await screen.findByText('A Meeting title cannot be blank')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument()
@@ -355,8 +295,7 @@ describe('editing the title', () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript }))
     api.renameWillThrow('IPC channel closed')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.type(await rename(), '{Enter}')
 
     expect(await screen.findByText('IPC channel closed')).toBeInTheDocument()
   })

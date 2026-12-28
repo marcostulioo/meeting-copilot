@@ -1,5 +1,5 @@
 /**
- * The few sidebar icons, drawn like SF Symbols (a 1.5 px stroke in the text colour) since a
+ * The few sidebar and toolbar icons, drawn like SF Symbols (a 1.5 px stroke in the text colour) since a
  * web page cannot use the system's symbols. Decorative: the label next to each names it.
  */
 function Icon({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -45,5 +45,36 @@ export const FolderIcon = (): React.JSX.Element => (
 export const PlusIcon = (): React.JSX.Element => (
   <Icon>
     <path d="M8 3v10M3 8h10" />
+  </Icon>
+)
+
+/** Two overlapping sheets: copy. */
+export const CopyIcon = (): React.JSX.Element => (
+  <Icon>
+    <rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.5" />
+    <path d="M10.75 5.25v-2c0-.6-.4-1-1-1h-6.5c-.6 0-1 .4-1 1v6.5c0 .6.4 1 1 1h2" />
+  </Icon>
+)
+
+/** An arrow out of a tray: export (SF Symbols' square.and.arrow.up). */
+export const ExportIcon = (): React.JSX.Element => (
+  <Icon>
+    <path d="M8 1.75v8M5 4.5 8 1.5l3 3" />
+    <path d="M5.5 7H4c-.6 0-1 .4-1 1v5.25c0 .6.4 1 1 1h8c.6 0 1-.4 1-1V8c0-.6-.4-1-1-1h-1.5" />
+  </Icon>
+)
+
+/** Three dots in a circle: more actions. */
+export const MoreIcon = (): React.JSX.Element => (
+  <Icon>
+    <circle cx="8" cy="8" r="6.25" />
+    <path d="M5 8h.01M8 8h.01M11 8h.01" strokeWidth="2" />
+  </Icon>
+)
+
+/** A small downward chevron after a pop-up button's label. */
+export const ChevronDownIcon = (): React.JSX.Element => (
+  <Icon>
+    <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
   </Icon>
 )

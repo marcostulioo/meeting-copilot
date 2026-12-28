@@ -79,10 +79,10 @@ describe('Speaker colours in a Meeting', () => {
     expect(colourOfSegment('Hum.')).toBeNull()
   })
 
-  test('the Speakers section shows each Speaker in the colour of their turns', async () => {
+  test('the Speaker chips show each Speaker in the colour of their turns', async () => {
     await openMeeting()
 
-    const speakers = within(screen.getByRole('region', { name: 'Speakers' }))
+    const speakers = within(screen.getByRole('list', { name: 'Speakers' }))
     expect(
       speakers
         .getAllByRole('listitem')

@@ -29,10 +29,15 @@ const summary: Summary = {
 const planning = (overrides: Partial<MeetingDetail> = {}): MeetingDetail =>
   aMeeting({ title: 'Planejamento', finalTranscript: transcript, summary, ...overrides })
 
+/** Opens a Meeting on its Notes tab (remembered for the next Meeting opened). */
 async function openMeeting(title: string): Promise<void> {
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(title) }))
   await screen.findByRole('heading', { level: 2, name: title })
+  await userEvent.click(screen.getByRole('tab', { name: 'Notes' }))
 }
+
+const showSummary = (): Promise<void> =>
+  userEvent.click(screen.getByRole('tab', { name: 'Summary' }))
 
 const notesField = (): HTMLElement => screen.getByRole('textbox', { name: 'User Notes' })
 
@@ -42,7 +47,7 @@ describe('User Notes in the Meeting detail', () => {
     render(<HistoryWindow />)
     await openMeeting('Planejamento')
 
-    expect(screen.getByRole('heading', { name: 'User Notes' })).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Notes' })).toContainElement(notesField())
     expect(notesField()).toHaveValue('Cobrar a Ana.')
     await userEvent.type(notesField(), ' E o Rui.')
 
@@ -97,6 +102,7 @@ describe('User Notes in the Meeting detail', () => {
     expect(screen.queryByRole('button', { name: 'Regenerate Summary' })).not.toBeInTheDocument()
 
     await userEvent.type(notesField(), 'O prazo é o mais importante.')
+    await showSummary()
 
     expect(
       await screen.findByText('Regenerate the Summary to use your User Notes.')
@@ -115,6 +121,7 @@ describe('User Notes in the Meeting detail', () => {
     await userEvent.clear(name)
     await userEvent.type(name, 'Rui{Enter}')
     await userEvent.type(notesField(), 'Rui assume o deploy.')
+    await showSummary()
 
     expect(
       await screen.findByText(

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Folder, FolderRef } from '../../engine/types'
+import type { Folder } from '../../engine/types'
 import { errorText } from './format'
 import { FolderIcon, PlusIcon } from './icons'
 
@@ -234,46 +234,5 @@ function NameForm({
       </div>
       {error && <p className="error">{error}</p>}
     </form>
-  )
-}
-
-/** The Folder a Meeting is in, as a menu that moves it to another one or to none. */
-export function FolderPicker({
-  folder,
-  folders,
-  onMove
-}: {
-  folder: FolderRef | null
-  folders: Folder[]
-  onMove(folderId: string | null): Promise<void>
-}): React.JSX.Element {
-  const [error, setError] = useState<string | null>(null)
-
-  async function move(value: string): Promise<void> {
-    setError(null)
-    try {
-      await onMove(value === '' ? null : value)
-    } catch (failure) {
-      setError(errorText(failure))
-    }
-  }
-
-  return (
-    <div className="folder-picker">
-      <span aria-hidden="true">Folder</span>
-      <select
-        aria-label="Folder"
-        value={folder?.id ?? ''}
-        onChange={(event) => void move(event.target.value)}
-      >
-        <option value="">No Folder</option>
-        {folders.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </select>
-      {error && <p className="error">Could not move this Meeting: {error}</p>}
-    </div>
   )
 }

@@ -298,56 +298,7 @@ kbd {
   border-color: currentColor;
 }
 
-.detail {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-8) var(--space-6);
-}
-
-.detail-header {
-  margin-bottom: var(--space-5);
-}
-
-/* The Meeting title: Large Title. */
-.detail-header h2 {
-  font: var(--font-large-title);
-}
-
-.detail .empty,
-.detail .error {
-  padding: 0;
-}
-
-/* Transcript and Summary text stay under ~75 characters per line. */
-.segment-text,
-.summary-item-text,
-.user-notes,
-.ask-entry {
-  max-width: 75ch;
-}
-
-.transcript {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.segment {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: var(--space-3);
-  padding: 6px 0;
-}
-
-.segment.highlighted,
-.segment[aria-current='true'] {
-  background: var(--accent-tint);
-  border-radius: var(--radius-row);
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 6px var(--space-2);
-}
-
+/* Transcript text in every window (the Meeting detail's layout is in detail.css). */
 .segment-time {
   color: var(--secondary-label);
   font: var(--font-callout);
@@ -360,129 +311,19 @@ kbd {
   font-weight: 600;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-1);
+/* Reading text stays under ~75 characters per line. */
+.segment-text,
+.ask-entry {
+  max-width: 75ch;
 }
 
-.title-row .error {
-  flex-basis: 100%;
-}
-
-.title-input {
-  flex: 1;
-  min-width: 200px;
-}
-
-input.title-input {
-  font: var(--font-title-3);
-}
-
-.summary-failed,
-.summary-notice,
-.meeting-problem {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-5);
-}
-
-.summary {
-  margin-bottom: var(--space-6);
-}
-
-.summary-list h4 {
-  margin: var(--space-3) 0 var(--space-1);
-}
-
-.summary-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.summary-item {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  min-height: 0;
-  text-align: left;
-  white-space: normal;
-  border: 1px solid transparent;
-  background: none;
-  box-shadow: none;
-  border-radius: var(--radius-row);
-  padding: 6px 10px;
-}
-
-.summary-item:hover {
-  background: var(--hover-fill);
-}
-
-.summary-item[aria-pressed='true'] {
-  background: var(--accent-tint);
-  border-color: var(--accent);
-}
-
-.summary-item-meta {
-  display: flex;
-  gap: var(--space-2);
-  color: var(--secondary-label);
-  font: var(--font-callout);
-  font-variant-numeric: tabular-nums;
-}
-
-.summary-item-meta .owner {
-  font-weight: 600;
-}
-
-.detail-title {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.delete-meeting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-/* Confirmations and notices: a grouped box, no coloured frame. */
-.delete-meeting.confirm,
-.retranscribe.confirm,
-.folder-actions.confirm,
+/* Notices and confirmations: a grouped box, no coloured frame. */
 .interrupted,
 .context-copy,
 .ask-setup {
   background: var(--group-background);
   border: 1px solid var(--separator);
   border-radius: var(--radius-group);
-}
-
-.delete-meeting.confirm {
-  max-width: 360px;
-  padding: 10px var(--space-3);
-}
-
-.retranscribe {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.retranscribe.confirm {
-  max-width: 520px;
-  padding: 10px var(--space-3);
 }
 
 .auto-export label {
@@ -503,67 +344,6 @@ input.title-input {
 
 .auto-export .error {
   margin: var(--space-1) 0 0;
-}
-
-.export-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.export-actions p {
-  font: var(--font-callout);
-}
-
-.export-actions .notice {
-  color: var(--secondary-label);
-  word-break: break-all;
-}
-
-.audio-kept {
-  margin-left: var(--space-2);
-  font: var(--font-callout);
-  color: var(--secondary-label);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-2);
-}
-
-/* Speakers of a Meeting */
-
-.speakers {
-  margin-bottom: var(--space-6);
-}
-
-.speakers ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-}
-
-.speaker-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.speaker-row .error {
-  flex-basis: 100%;
-}
-
-.speaker-label {
-  color: var(--secondary-label);
-  font: var(--font-callout);
-}
-
-.speaker-input {
-  width: 160px;
 }
 
 /* Meetings Meeting Copilot quit before finishing: shown above the list until each is handled. */
@@ -684,23 +464,6 @@ input.title-input {
   margin-left: 6px;
 }
 
-/* The Folder menu of a Meeting (the sidebar's Folders are in history.css). */
-
-.folder-picker {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: var(--space-1) 0;
-  color: var(--secondary-label);
-  font: var(--font-callout);
-}
-
-.folder-picker select {
-  min-height: var(--control-height-small);
-  padding: 0 6px;
-}
-
 .meeting-item[draggable='true'] {
   -webkit-user-drag: element;
 }
@@ -782,10 +545,6 @@ input.title-input {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-.detail .back {
-  margin-bottom: var(--space-3);
 }
 
 /* Reduced motion: nothing animates. */

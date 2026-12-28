@@ -1,7 +1,8 @@
 /*
  * Speaker colours (ticket 40). Elements carry `data-speaker-colour` ("me" or 1…5, from
  * speaker-colours.ts); this sheet turns it into --speaker-colour from the token palette and
- * paints the Transcript bars, the owner chips, the Speakers dots and the floating window's bars.
+ * paints the Transcript bars, the owner chips, the Speaker chips' dots, the evidence popover's bars
+ * and the floating window's bars.
  * Names stay in the label colour: the palette keeps 3:1 for marks, not 4.5:1 for text.
  */
 
@@ -24,17 +25,27 @@
   --speaker-colour: var(--speaker-5);
 }
 
-/* Final Transcript: a colour bar on the left of each turn, the name in Headline weight. */
-.segment > div {
+/* Final Transcript: a colour bar on the left of each Turn, the name in Headline weight. */
+.turn-body {
   border-left: 3px solid transparent;
   padding-left: var(--space-2);
 }
-.segment[data-speaker-colour] > div {
+.turn[data-speaker-colour] > .turn-body {
   border-left-color: var(--speaker-colour);
 }
-.segment .segment-speaker {
+.turn .segment-speaker {
+  display: block;
   font: var(--font-headline);
   font-weight: 600;
+}
+
+/* A claim's evidence popover: the same bar beside each cited Segment. */
+.evidence-popover li {
+  border-left: 3px solid var(--separator);
+  padding-left: var(--space-2);
+}
+.evidence-popover li[data-speaker-colour] {
+  border-left-color: var(--speaker-colour);
 }
 
 /* Floating window: the same bar, thinner. */
@@ -73,12 +84,7 @@
   background: var(--speaker-colour);
 }
 
-/* Speakers section: a dot before each name. */
-.speakers li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+/* Speaker chips in the detail header: a dot before each name. */
 .speaker-dot {
   display: inline-block;
 }

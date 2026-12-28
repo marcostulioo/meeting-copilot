@@ -57,20 +57,20 @@ describe('Speakers in a Meeting', () => {
     expect(speakerOf('Bom dia, vamos revisar o cronograma.')).toBe('Speaker 1')
     expect(speakerOf('Eu termino a integração até sexta.')).toBe('Speaker 2')
     expect(speakerOf('Hum.')).toBeNull()
-    const speakers = screen.getByRole('region', { name: 'Speakers' })
+    const speakers = screen.getByRole('list', { name: 'Speakers' })
     expect(
       within(speakers)
         .getAllByRole('listitem')
         .map((li) => li.textContent)
-    ).toEqual([expect.stringContaining('Speaker 1'), expect.stringContaining('Speaker 2')])
+    ).toEqual(['Speaker 1', 'Speaker 2'])
   })
 
-  test('has no Speakers section when no voice was told apart', async () => {
+  test('has no Speaker chips when no voice was told apart', async () => {
     await open(
       aMeeting({ title: 'Sem vozes', finalTranscript: [segment(1, null, 'Olá a todos.')] })
     )
 
-    expect(screen.queryByRole('region', { name: 'Speakers' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Speakers' })).not.toBeInTheDocument()
   })
 
   test('renaming a Speaker shows the name on all of their Segments', async () => {
@@ -78,6 +78,7 @@ describe('Speakers in a Meeting', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Rename Speaker 1' }))
     const input = screen.getByRole('textbox', { name: 'Name for Speaker 1' })
+    expect(input).toHaveValue('Speaker 1')
     await userEvent.clear(input)
     await userEvent.type(input, 'Luciana{Enter}')
 
@@ -85,8 +86,11 @@ describe('Speakers in a Meeting', () => {
     expect(speakerOf('Bom dia, vamos revisar o cronograma.')).toBe('Luciana')
     expect(speakerOf('Ótimo, obrigado.')).toBe('Luciana')
     expect(speakerOf('Eu termino a integração até sexta.')).toBe('Speaker 2')
-    const speakers = screen.getByRole('region', { name: 'Speakers' })
-    expect(within(speakers).getByText('Speaker 1', { exact: false })).toBeInTheDocument()
+    // The chip still says which voice it was.
+    expect(screen.getByRole('button', { name: 'Rename Luciana' })).toHaveAttribute(
+      'title',
+      'Speaker 1 · Rename'
+    )
     await expect(api.getMeeting(meeting.id)).resolves.toMatchObject({
       speakers: [
         { label: 'Speaker 1', name: 'Luciana' },
@@ -95,12 +99,13 @@ describe('Speakers in a Meeting', () => {
     })
   })
 
-  test('cancelling, or pressing Escape, keeps the old name', async () => {
+  test('clicking elsewhere, or pressing Escape, keeps the old name', async () => {
     await open(aMeeting({ title: 'Cronograma', finalTranscript: transcript }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Rename Speaker 2' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Name for Speaker 2' }), 'Rocko')
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('heading', { level: 2, name: 'Cronograma' }))
+    expect(screen.queryByRole('textbox', { name: 'Name for Speaker 2' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Rename Speaker 2' }))
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Name for Speaker 2' }),

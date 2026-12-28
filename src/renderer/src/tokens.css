@@ -41,6 +41,9 @@
    */
   --hud-background: rgb(246 246 246 / 0.72);
   --hud-opaque: #ececec;
+  /* Popovers (a claim's evidence): opaque, lifted by a shadow, like an NSPopover. */
+  --popover-background: #ffffff;
+  --popover-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.16);
   /* Grouped rows (Settings sections, notices) and text fields. */
   --group-background: rgb(0 0 0 / 0.03);
   --field-background: #ffffff;
@@ -129,6 +132,8 @@
     --sidebar-opaque: #2e2e30;
     --hud-background: rgb(36 36 36 / 0.55);
     --hud-opaque: #2b2b2b;
+    --popover-background: #2c2c2e;
+    --popover-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 8px 24px rgb(0 0 0 / 0.5);
     --group-background: rgb(255 255 255 / 0.04);
     --field-background: rgb(255 255 255 / 0.06);
     --control-background: rgb(255 255 255 / 0.12);

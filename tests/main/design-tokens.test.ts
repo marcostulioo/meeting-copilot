@@ -10,8 +10,16 @@ const token = (mode: Mode, name: string): string => {
   return value
 }
 
-/** The opaque surfaces text and controls sit on: the content pane, window chrome and sidebar. */
-const surfaces = ['--content-background', '--window-background', '--sidebar-opaque']
+/**
+ * The opaque surfaces text and controls sit on: the content pane, window chrome, sidebar and
+ * popovers.
+ */
+const surfaces = [
+  '--content-background',
+  '--window-background',
+  '--sidebar-opaque',
+  '--popover-background'
+]
 
 describe('design tokens', () => {
   it('uses the purple accent of the plan in light and dark', () => {
@@ -47,11 +55,15 @@ describe('design tokens', () => {
   })
 
   it.each(modes)(
-    'keeps every Speaker colour at 3:1 on the sidebar and the content pane in %s',
+    'keeps every Speaker colour at 3:1 on the sidebar, the content pane and popovers in %s',
     (mode) => {
       const speakers = ['--speaker-me', ...[1, 2, 3, 4, 5].map((n) => `--speaker-${n}`)]
       for (const speaker of speakers) {
-        for (const surface of ['--content-background', '--sidebar-opaque']) {
+        for (const surface of [
+          '--content-background',
+          '--sidebar-opaque',
+          '--popover-background'
+        ]) {
           expect(
             contrast(token(mode, speaker), token(mode, surface)),
             `${speaker} on ${surface}`
@@ -121,13 +133,17 @@ describe('design tokens', () => {
     }
   })
 
-  it.each(['styles.css', 'speakers.css', 'history.css', 'settings.css', 'floating.css'])(
-    'leaves no literal colour in the component styles (%s): they all come from tokens',
-    (file) => {
-      const styles = rendererCss(file).replace(/\/\*[\s\S]*?\*\//g, '')
-      expect(styles.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([])
-      expect(styles.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([])
-      expect(styles.match(/:\s*(?:white|black)\b/gi) ?? []).toEqual([])
-    }
-  )
+  it.each([
+    'styles.css',
+    'speakers.css',
+    'history.css',
+    'detail.css',
+    'settings.css',
+    'floating.css'
+  ])('leaves no literal colour in the component styles (%s): they all come from tokens', (file) => {
+    const styles = rendererCss(file).replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(styles.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([])
+    expect(styles.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([])
+    expect(styles.match(/:\s*(?:white|black)\b/gi) ?? []).toEqual([])
+  })
 })

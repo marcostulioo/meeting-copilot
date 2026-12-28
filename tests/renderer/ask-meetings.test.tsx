@@ -91,7 +91,7 @@ describe('asking about recent Meetings', () => {
     )
 
     await screen.findByRole('heading', { name: 'Sprint planning' })
-    const segment = screen.getByText('Eu corrijo o login até quarta-feira.').closest('li')!
+    const segment = screen.getByText('Eu corrijo o login até quarta-feira.')
     expect(segment).toHaveAttribute('aria-current', 'true')
   })
 
@@ -107,12 +107,12 @@ describe('asking about recent Meetings', () => {
     await ask('Segunda pergunta?')
     await within(answers()).findByText('Resposta a: Segunda pergunta?')
 
-    // A Citation opens the Meeting; "Back to Questions" shows them again.
+    // A Citation opens the Meeting; "‹ Questions" in the toolbar shows them again.
     await userEvent.click(
       within(answers()).getAllByRole('button', { name: /Open “Sprint planning”/ })[0]
     )
     await screen.findByRole('heading', { name: 'Sprint planning' })
-    await userEvent.click(screen.getByRole('button', { name: '← Back to Questions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Questions' }))
 
     const questions = [...answers().querySelectorAll('.question')].map((q) => q.textContent)
     expect(questions).toEqual(['Segunda pergunta?', 'Primeira pergunta?'])

@@ -131,15 +131,14 @@ describe('live Meetings in the history window', () => {
     render(<HistoryWindow />)
     await userEvent.click(await screen.findByRole('button', { name: /Client call/ }))
 
-    const speakers = await screen.findByRole('region', { name: 'Speakers' })
+    const speakers = await screen.findByRole('list', { name: 'Speakers' })
     expect(within(speakers).getByRole('button', { name: 'Rename Speaker 1' })).toBeInTheDocument()
     expect(within(speakers).queryByRole('button', { name: 'Rename Me' })).not.toBeInTheDocument()
 
     await userEvent.click(within(speakers).getByRole('button', { name: 'Rename Others' }))
     const input = screen.getByRole('textbox', { name: 'Name for Others' })
     await userEvent.clear(input)
-    await userEvent.type(input, 'Ana')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.type(input, 'Ana{Enter}')
 
     const theirs = within((await screen.findByText('Pode ser.')).closest('li')!)
     expect(await theirs.findByText('Ana')).toBeInTheDocument()

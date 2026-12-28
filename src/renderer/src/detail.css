@@ -1,0 +1,405 @@
+/*
+ * The Meeting detail (ticket 38): its toolbar actions, the title and metadata chips, the
+ * Summary / Notes / Transcript tabs, the Summary's typeset list with evidence popovers and the
+ * Transcript's Turns. Loaded after history.css. Tokens only (tokens.css), never a literal colour
+ * (a test checks it); Speaker colours come from speakers.css.
+ */
+
+.detail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-8) var(--space-6);
+}
+
+.detail .empty,
+.detail .error {
+  padding: 0;
+}
+
+/* Toolbar row: Ask with its label, then icon buttons, as in a macOS unified toolbar. */
+
+.detail-toolbar .toolbar-actions {
+  gap: var(--space-1);
+}
+
+.toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.toolbar-button .icon {
+  flex: none;
+}
+
+.toolbar-button.icon-only {
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+/* Title and metadata */
+
+.detail-header {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.detail-title {
+  max-width: 75ch;
+  font: var(--font-large-title);
+  overflow-wrap: anywhere;
+}
+
+.title-form {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: 75ch;
+}
+
+input.title-input {
+  width: 100%;
+  min-height: 32px;
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  font: var(--font-large-title);
+}
+
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-kept {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-pill);
+}
+
+/* Chips that act: the Folder pop-up and each Speaker (rename). Base .chip is in history.css. */
+.folder-chip,
+.speaker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--label);
+}
+
+.folder-chip:hover,
+.speaker-chip:hover {
+  background: var(--hover-fill);
+}
+
+.folder-chip .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.folder-chip .icon:last-child {
+  width: 10px;
+  height: 10px;
+  color: var(--secondary-label);
+}
+
+.speaker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.speaker-form {
+  display: grid;
+  gap: 2px;
+}
+
+input.speaker-input {
+  width: 160px;
+  min-height: var(--control-height-small);
+  font: var(--font-callout);
+}
+
+.detail-notice {
+  font: var(--font-callout);
+}
+
+.detail-notice.notice {
+  color: var(--secondary-label);
+  word-break: break-all;
+}
+
+.meeting-progress {
+  margin-bottom: var(--space-3);
+}
+
+.meeting-problem,
+.summary-failed,
+.summary-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Tabs: text tabs with an accent underline, kept in view while the panel scrolls under them. */
+
+.detail-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-5);
+  margin: 0 calc(-1 * var(--space-8)) var(--space-4);
+  padding: 0 var(--space-8);
+  background: var(--content-background);
+  border-bottom: 1px solid var(--separator);
+}
+
+.detail-tabs [role='tab'] {
+  position: relative;
+  min-height: 32px;
+  padding: 0 2px;
+  color: var(--secondary-label);
+  font: var(--font-headline);
+  background: none;
+  border: none;
+  border-radius: var(--radius-small);
+  box-shadow: none;
+}
+
+.detail-tabs [role='tab']:hover,
+.detail-tabs [role='tab'][aria-selected='true'] {
+  color: var(--label);
+}
+
+.detail-tabs [role='tab']:active:not(:disabled) {
+  background: none;
+}
+
+.detail-tabs [role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.detail-tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Summary: a typeset list, not cards. The time of each claim sits in the right margin. */
+
+.summary {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.summary-list h3 {
+  margin-bottom: var(--space-2);
+}
+
+.summary-list ul {
+  display: grid;
+  gap: var(--space-2);
+  max-width: calc(75ch + 96px);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.summary-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  align-items: baseline;
+}
+
+.summary-item::marker {
+  color: var(--tertiary-label);
+}
+
+.summary-item-text {
+  grid-column: 1;
+  max-width: 75ch;
+}
+
+.summary-item-meta {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--secondary-label);
+  font: var(--font-callout);
+}
+
+.evidence {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+}
+
+.evidence-time {
+  min-height: 0;
+  padding: 1px 6px;
+  color: var(--accent);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: none;
+  border-radius: var(--radius-small);
+  box-shadow: none;
+}
+
+.evidence-time:hover,
+.evidence-time:active:not(:disabled) {
+  background: var(--accent-tint);
+}
+
+.evidence-more {
+  margin-left: 2px;
+  color: var(--secondary-label);
+}
+
+/* The evidence popover: under its time, opaque, lifted by a shadow. */
+.evidence-popover {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 3;
+  width: min(360px, 70vw);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--label);
+  text-align: left;
+  white-space: normal;
+  background: var(--popover-background);
+  border: none;
+  border-radius: var(--radius-group);
+  box-shadow: var(--popover-shadow);
+}
+
+/* Shown as a popover (top layer), it is tied to its time by CSS anchor positioning and flips
+   above it when there is no room below. */
+.evidence-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: var(--space-1) 0;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline;
+}
+
+.evidence-popover ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.evidence-speaker {
+  font: var(--font-headline);
+}
+
+.evidence-who time {
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+}
+
+.evidence-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.evidence-hint {
+  margin-top: var(--space-2);
+  color: var(--secondary-label);
+  font: var(--font-caption);
+}
+
+.summary-source {
+  margin-top: var(--space-1);
+  color: var(--secondary-label);
+  font: var(--font-callout);
+}
+
+/* Notes: User Notes as a plain editor. */
+
+.detail-panel .user-notes {
+  max-width: 75ch;
+}
+
+/* Transcript: Turns with the time in the margin; a jump tints the Segments it lands on. */
+
+.transcript {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.turn-time {
+  padding-top: 1px;
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-body {
+  max-width: 75ch;
+}
+
+.segment {
+  border-radius: var(--radius-small);
+  transition: background-color var(--duration-short) var(--ease);
+}
+
+.segment[aria-current='true'] {
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 2px var(--accent-tint);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Focused by a jump: the tint shows where; the ring only for keyboard focus. */
+.segment:focus {
+  outline: none;
+}
+
+.segment:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+}

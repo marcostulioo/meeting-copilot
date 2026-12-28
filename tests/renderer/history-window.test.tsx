@@ -69,7 +69,8 @@ describe('history window', () => {
       await userEvent.click(await screen.findByRole('button', { name: /Sprint planning/ }))
 
       expect(await screen.findByRole('heading', { name: 'Sprint planning' })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Final Transcript' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: 'Transcript' }))
+      expect(screen.getByRole('list', { name: 'Final Transcript' })).toBeInTheDocument()
       const first = within(screen.getByText('Bom dia a todos.').closest('li')!)
       expect(first.getByText('0:00')).toBeInTheDocument()
       const second = within(screen.getByText('Vamos falar do produto.').closest('li')!)

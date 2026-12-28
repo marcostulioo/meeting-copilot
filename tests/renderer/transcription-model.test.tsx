@@ -109,38 +109,51 @@ async function open(meeting: MeetingDetail): Promise<MeetingDetail> {
 }
 
 describe('re-transcribing a Meeting', () => {
-  test('asks first, then transcribes it again and shows the progress', async () => {
+  /** Opens the More menu, choosing `choice` in it (null: dismissed), and returns its items. */
+  async function moreMenu(choice: string | null = null) {
+    api.chooseFromMenu(choice)
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    return api.contextMenus.at(-1)!
+  }
+
+  test('asks first with a native sheet, then transcribes it again and shows the progress', async () => {
     const meeting = await open(keptMeeting())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
-    const confirm = screen.getByRole('alertdialog', { name: 'Transcribe this Meeting again?' })
-    expect(confirm).toHaveTextContent(/current transcription model, Vocabulary/)
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Transcribe again' }))
+    await moreMenu('retranscribe')
 
+    expect(api.confirmations).toEqual([
+      expect.objectContaining({
+        message: 'Transcribe this Meeting again?',
+        detail: expect.stringMatching(/current transcription model, Vocabulary/),
+        confirm: 'Transcribe Again'
+      })
+    ])
     expect(api.retranscribeRequests).toEqual([meeting.id])
     expect(await screen.findByText('Producing the Final Transcript…')).toBeInTheDocument()
   })
 
   test('canceling keeps the Meeting as it is', async () => {
     await open(keptMeeting())
+    api.confirmWill(false)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await moreMenu('retranscribe')
 
     expect(api.retranscribeRequests).toEqual([])
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   test('is not offered when the audio was not kept', async () => {
     await open(keptMeeting({ audioKeptAt: null }))
 
-    expect(screen.queryByRole('button', { name: 'Transcribe again…' })).not.toBeInTheDocument()
+    const items = await moreMenu()
+    expect(items).not.toContainEqual(expect.objectContaining({ id: 'retranscribe' }))
   })
 
   test('is not offered while the Meeting is being worked on', async () => {
     await open(keptMeeting({ stage: 'summarizing' }))
 
-    expect(screen.queryByRole('button', { name: 'Transcribe again…' })).not.toBeInTheDocument()
+    const items = await moreMenu()
+    expect(items).toContainEqual({ id: 'retranscribe', label: 'Transcribe Again…', enabled: false })
   })
 
   test('shows why the engine refused it', async () => {
@@ -149,8 +162,7 @@ describe('re-transcribing a Meeting', () => {
       new Error("This Meeting's audio was not kept, so it cannot be transcribed again.")
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again' }))
+    await moreMenu('retranscribe')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Could not transcribe it again: This Meeting's audio was not kept, so it cannot be transcribed again."
@@ -203,8 +215,7 @@ describe('re-transcribing a Meeting', () => {
 
   test('the new Final Transcript appears once the engine is done', async () => {
     const meeting = await open(keptMeeting())
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again…' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Transcribe again' }))
+    await moreMenu('retranscribe')
     await screen.findByText('Producing the Final Transcript…')
 
     api.save({

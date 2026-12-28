@@ -11,6 +11,7 @@ import {
   formatTimestamp,
   UNTITLED
 } from './format'
+import { confirmAndDeleteMeeting, folderChoice, folderMenu } from './meeting-actions'
 import { StageBadge } from './MeetingView'
 import { coloursOfSpeakers } from './speaker-colours'
 
@@ -164,9 +165,6 @@ function SpeakerDots({ meeting }: { meeting: MeetingListItem }): React.JSX.Eleme
   )
 }
 
-/** Ids of the Meeting menu's items; moving carries the Folder ("move:" alone is no Folder). */
-const MOVE = 'move:'
-
 async function showMeetingMenu(
   meeting: MeetingListItem,
   folders: Folder[],
@@ -174,27 +172,20 @@ async function showMeetingMenu(
   startRenaming: () => void
 ): Promise<void> {
   const api = window.meetingCopilot
-  const current = meeting.folder?.id ?? ''
+  const current = meeting.folder?.id ?? null
   const items: ContextMenuItem[] = [
     { id: 'rename', label: 'Rename…' },
-    {
-      label: 'Move to Folder',
-      submenu: [
-        { id: MOVE, label: 'No Folder', checked: current === '' },
-        ...(folders.length > 0 ? [{ type: 'separator' } as const] : []),
-        ...folders.map((f) => ({ id: MOVE + f.id, label: f.name, checked: current === f.id }))
-      ]
-    },
+    { label: 'Move to Folder', submenu: folderMenu(folders, current) },
     // Only a ready Meeting has a Final Transcript to copy.
     { id: 'copy-as-context', label: 'Copy as Context', enabled: meeting.stage === 'ready' },
     { type: 'separator' },
     { id: 'delete', label: 'Delete…' }
   ]
   const choice = await api.showContextMenu(items)
+  const moved = folderChoice(choice)
   if (choice === 'rename') startRenaming()
-  else if (choice?.startsWith(MOVE)) {
-    const folderId = choice.slice(MOVE.length) || null
-    if (folderId !== (meeting.folder?.id ?? null)) await actions.move(meeting.id, folderId)
+  else if (moved) {
+    if (moved.folderId !== current) await actions.move(meeting.id, moved.folderId)
   } else if (choice === 'copy-as-context') {
     try {
       const fit = await api.copyMeetingsAsContext([meeting.id])
@@ -203,20 +194,8 @@ async function showMeetingMenu(
       actions.notify({ text: `Could not copy: ${errorText(error)}`, failed: true })
     }
   } else if (choice === 'delete') {
-    const title = meeting.title ?? UNTITLED
-    const confirmed = await api.confirm({
-      message: `Delete “${title}”?`,
-      detail: 'Its transcript and everything produced from it are deleted. This cannot be undone.',
-      confirm: 'Delete Meeting'
-    })
-    if (!confirmed) return
-    // The engine's "meeting-deleted" event takes it off the list (and closes it if open).
-    await api.deleteMeeting(meeting.id).catch((error: unknown) =>
-      actions.notify({
-        text: `Could not delete “${title}”: ${errorText(error)}`,
-        failed: true
-      })
-    )
+    const failure = await confirmAndDeleteMeeting(meeting)
+    if (failure) actions.notify({ text: failure, failed: true })
   }
 }
 

@@ -28,6 +28,12 @@ const listTitle = (): string =>
   within(screen.getByRole('region', { name: 'Meeting list' })).getByRole('heading', { level: 1 })
     .textContent!
 
+/** Picks a Folder in the open Meeting's Folder chip (its native menu answers `choice`). */
+async function moveWithChip(current: string, choice: string): Promise<void> {
+  api.chooseFromMenu(choice)
+  await userEvent.click(screen.getByRole('button', { name: `Folder: ${current}` }))
+}
+
 describe('Folders in the history', () => {
   test('lists the Folders with their Meeting counts and filters the history by one', async () => {
     const clients = api.saveFolder('Clients')
@@ -147,7 +153,7 @@ describe('Folders in the history', () => {
     await userEvent.type(name, 'Customers{Enter}')
 
     expect(await findFolder(/Customers\s*1/)).toBeVisible()
-    expect(screen.getByRole('combobox', { name: 'Folder' })).toHaveDisplayValue('Customers')
+    expect(screen.getByRole('button', { name: 'Folder: Customers' })).toBeVisible()
   })
 
   test('Escape leaves a Folder name unchanged', async () => {
@@ -209,24 +215,22 @@ describe('Folders in the history', () => {
     expect(folderButton(/Clients/)).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('moves the open Meeting to a Folder, to another and out of it from its Folder menu', async () => {
+  test('moves the open Meeting to a Folder, to another and out of it from its Folder chip', async () => {
     api.saveFolder('Clients')
     api.saveFolder('Hiring')
     const meeting = api.save(aMeeting({ title: 'Kickoff Acme' }))
     render(<HistoryWindow />)
     await open(meeting)
-    const menu = screen.getByRole('combobox', { name: 'Folder' })
-    expect(menu).toHaveDisplayValue('No Folder')
 
-    await userEvent.selectOptions(menu, 'Clients')
+    await moveWithChip('No Folder', 'move:folder-1')
     expect(await findFolder(/Clients\s*1/)).toBeVisible()
-    expect(menu).toHaveDisplayValue('Clients')
+    expect(screen.getByRole('button', { name: 'Folder: Clients' })).toBeVisible()
 
-    await userEvent.selectOptions(menu, 'Hiring')
+    await moveWithChip('Clients', 'move:folder-2')
     expect(await findFolder(/Hiring\s*1/)).toBeVisible()
     expect(folderButton(/Clients/)).toHaveTextContent('0')
 
-    await userEvent.selectOptions(menu, 'No Folder')
+    await moveWithChip('Hiring', 'move:')
     expect(await findFolder(/Hiring\s*0/)).toBeVisible()
     expect(api.moves.map((m) => m.folderId)).toEqual(['folder-1', 'folder-2', null])
   })
@@ -238,7 +242,7 @@ describe('Folders in the history', () => {
     await userEvent.click(await findFolder(/Clients/))
     await open(meeting)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Folder' }), 'No Folder')
+    await moveWithChip('Clients', 'move:')
 
     expect(await screen.findByText('No Meetings in Clients yet.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Kickoff Acme' })).toBeVisible()
@@ -251,10 +255,10 @@ describe('Folders in the history', () => {
     await open(meeting)
     api.foldersWillThrow(new Error('database is locked'))
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Folder' }), 'Clients')
+    await moveWithChip('No Folder', 'move:folder-1')
 
     expect(await screen.findByText('Could not move this Meeting: database is locked')).toBeVisible()
-    expect(screen.getByRole('combobox', { name: 'Folder' })).toHaveDisplayValue('No Folder')
+    expect(screen.getByRole('button', { name: 'Folder: No Folder' })).toBeVisible()
   })
 
   test('moves a Meeting dragged from the list onto a Folder or onto “No Folder”', async () => {

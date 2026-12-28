@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
@@ -144,9 +144,11 @@ describe('searching Meetings', () => {
     await userEvent.click(await screen.findByRole('button', { name: /at 1:23/ }))
 
     await screen.findByRole('heading', { name: 'Sprint planning' })
-    const segment = screen.getByText('Precisamos fechar o orçamento do trimestre.').closest('li')!
+    expect(screen.getByRole('tab', { name: 'Transcript' })).toHaveAttribute('aria-selected', 'true')
+    const segment = screen.getByText('Precisamos fechar o orçamento do trimestre.')
     expect(segment).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByText('Bom dia a todos.').closest('li')).not.toHaveAttribute('aria-current')
+    await waitFor(() => expect(segment).toHaveFocus())
+    expect(screen.getByText('Bom dia a todos.')).not.toHaveAttribute('aria-current')
     expect(scrolled).toEqual([segment])
   })
 
@@ -171,14 +173,15 @@ describe('searching Meetings', () => {
     await userEvent.click(await screen.findByRole('button', { name: /in the User Notes/ }))
 
     await screen.findByRole('heading', { name: 'Sprint planning' })
-    expect(scrolled).toEqual([screen.getByRole('region', { name: 'User Notes' })])
+    expect(screen.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
+    expect(scrolled).toEqual([screen.getByRole('tabpanel', { name: 'Notes' })])
 
     // Clicking the same hit again, after scrolling away, scrolls back.
     await userEvent.click(screen.getByRole('button', { name: /in the User Notes/ }))
     expect(scrolled).toHaveLength(2)
-    expect(
-      screen.getByText('Precisamos fechar o orçamento do trimestre.').closest('li')
-    ).not.toHaveAttribute('aria-current')
+    expect(screen.getByText('Precisamos fechar o orçamento do trimestre.')).not.toHaveAttribute(
+      'aria-current'
+    )
   })
 
   test('opening a title hit highlights no Segment', async () => {
@@ -198,7 +201,7 @@ describe('searching Meetings', () => {
     await userEvent.click(await screen.findByRole('button', { name: /in the title/ }))
 
     await screen.findByRole('heading', { name: 'Sprint planning' })
-    expect(screen.getByText('Bom dia a todos.').closest('li')).not.toHaveAttribute('aria-current')
+    expect(screen.getByText('Bom dia a todos.')).not.toHaveAttribute('aria-current')
   })
 
   test('goes back to the list of Meetings when the search is cleared', async () => {

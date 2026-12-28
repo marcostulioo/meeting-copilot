@@ -41,6 +41,16 @@ async function open(meeting: MeetingDetail): Promise<MeetingDetail> {
   return meeting
 }
 
+/** Chooses an item of the detail's More menu. */
+async function fromMoreMenu(id: string): Promise<void> {
+  api.chooseFromMenu(id)
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+}
+
+/** Whether an item of the last More menu could be chosen. */
+const moreItem = (label: string) =>
+  api.contextMenus.at(-1)!.find((item) => 'label' in item && item.label === label)
+
 describe('exporting a Meeting', () => {
   test('saves it where the User chose and says where', async () => {
     const meeting = await open(summarized())
@@ -75,11 +85,13 @@ describe('exporting a Meeting', () => {
     )
   })
 
-  test('is not offered while the Meeting is still being transcribed', async () => {
+  test('waits for the Meeting to be transcribed', async () => {
     await open(aMeeting({ title: 'Em andamento', stage: 'transcribing' }))
 
-    expect(screen.queryByRole('button', { name: 'Export…' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy Final Transcript' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export…' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(moreItem('Copy Final Transcript')).toMatchObject({ enabled: false })
+    expect(moreItem('Copy Summary')).toMatchObject({ enabled: false })
   })
 })
 
@@ -87,7 +99,7 @@ describe('copying a Meeting', () => {
   test('puts the Summary on the clipboard', async () => {
     const meeting = await open(summarized())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy Summary' }))
+    await fromMoreMenu('copy-summary')
 
     expect(await screen.findByRole('status')).toHaveTextContent('Summary copied')
     expect(api.clipboard).toEqual([{ meetingId: meeting.id, part: 'summary' }])
@@ -96,7 +108,7 @@ describe('copying a Meeting', () => {
   test('puts the Final Transcript on the clipboard', async () => {
     const meeting = await open(summarized())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy Final Transcript' }))
+    await fromMoreMenu('copy-transcript')
 
     expect(await screen.findByRole('status')).toHaveTextContent('Final Transcript copied')
     expect(api.clipboard).toEqual([{ meetingId: meeting.id, part: 'transcript' }])
@@ -104,17 +116,18 @@ describe('copying a Meeting', () => {
 
   test('offers only what the Meeting has', async () => {
     await open(summarized({ summary: null }))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
 
-    expect(screen.queryByRole('button', { name: 'Copy Summary' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy Final Transcript' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
+    expect(moreItem('Copy Summary')).toMatchObject({ enabled: false })
+    expect(moreItem('Copy Final Transcript')).toMatchObject({ enabled: true })
+    expect(screen.getByRole('button', { name: 'Export…' })).toBeEnabled()
   })
 
   test('shows why copying failed', async () => {
     await open(summarized())
     api.copyWillThrow(new Error('This Meeting has no Summary to copy'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy Summary' }))
+    await fromMoreMenu('copy-summary')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not copy: This Meeting has no Summary to copy'
