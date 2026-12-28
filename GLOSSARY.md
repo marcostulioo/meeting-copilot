@@ -46,6 +46,10 @@ _Avoid_: them, remote side
 Text the User types during or after a Meeting, used as extra context for its Summary.
 _Avoid_: annotations, comments
 
+**Marked moment**:
+A line "★ Marked at <time>" the User adds to a Meeting's User Notes while it records (the Mark button or its global shortcut), the time being where the Meeting was. The Summary weighs what was said around it; like any User Note it is context, never evidence.
+_Avoid_: bookmark, highlight, flag
+
 **Vocabulary**:
 Names and terms the User registers so transcription spells them correctly; given to Whisper as its initial prompt, first terms first, as many as fit.
 _Avoid_: dictionary, glossary (as a synonym)
