@@ -1,6 +1,7 @@
 import { DEFAULT_CONTEXT_TOKEN_BUDGET } from './markdown-export'
 import { DEFAULT_CALL_APPS, parseCallApps } from './call-apps'
 import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
+import { parseCustomInstructions, parseSummaryTemplateId } from './summary-templates'
 import type { Settings, VectorRetentionDays } from './types'
 import { parseTranscriptionModel } from './transcription-models'
 import { parseUserName } from './user-name'
@@ -22,7 +23,9 @@ export const DEFAULT_SETTINGS: Settings = {
   stopWhenCallEnds: false,
   callApps: [...DEFAULT_CALL_APPS],
   vectorRetentionDays: 30,
-  userName: ''
+  userName: '',
+  defaultSummaryTemplate: 'default',
+  customSummaryInstructions: ''
 }
 
 /** How long search by meaning covers a Meeting, in days. */
@@ -131,7 +134,9 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     }
     return value as VectorRetentionDays
   },
-  userName: parseUserName
+  userName: parseUserName,
+  defaultSummaryTemplate: parseSummaryTemplateId,
+  customSummaryInstructions: parseCustomInstructions
 }
 
 /** Validates a change to Settings as a whole: one bad value refuses all of it. */

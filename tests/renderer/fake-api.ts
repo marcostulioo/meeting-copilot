@@ -15,10 +15,12 @@ import type {
   Segment,
   Settings,
   SettingsState,
+  SummaryTemplateId,
   TranscriptionModel,
   TrashedMeeting
 } from '../../src/engine/types'
 import { summaryPreview } from '../../src/engine/meeting-preview'
+import { SUMMARY_TEMPLATES } from '../../src/engine/summary-templates'
 import type {
   AssistantConfig,
   CallDetectionStatus,
@@ -156,6 +158,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     ],
     vectorRetentionDays: 30,
     userName: '',
+    defaultSummaryTemplate: 'default',
+    customSummaryInstructions: '',
+    summaryTemplates: SUMMARY_TEMPLATES.map((template) => ({ ...template })),
     openRouterApiKey: 'missing'
   }
   /**
@@ -166,6 +171,9 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   /** Every change the window asked for, in order. */
   readonly settingsChanges: Partial<Settings>[] = []
   private updateSettingsFailure: unknown
+  /** Every Summary template the User picked for a Meeting, in order. */
+  readonly summaryTemplateChanges: { meetingId: string; template: SummaryTemplateId }[] = []
+  private summaryTemplateFailure: unknown
   private apiKeyFailure: unknown
   /** How many times the User asked to open the Settings window. */
   openSettingsCount = 0
@@ -285,7 +293,14 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   importWillReturn(result: Partial<ImportResult>): void {
     this.nextImport = async () => {
       for (const meeting of result.imported ?? []) {
-        this.save({ ...meeting, finalTranscript: [], speakers: [], summary: null, userNotes: '' })
+        this.save({
+          ...meeting,
+          finalTranscript: [],
+          speakers: [],
+          summary: null,
+          userNotes: '',
+          summaryTemplate: null
+        })
       }
       return { imported: result.imported ?? [], failed: result.failed ?? [] }
     }
@@ -648,6 +663,23 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   async regenerateSummary(id: string): Promise<void> {
     if (this.regenerateFailure !== undefined) throw this.regenerateFailure
     this.regenerateRequests.push(id)
+  }
+
+  /** Like the engine: refuses "custom" while the custom instructions are blank. */
+  async setSummaryTemplate(meetingId: string, template: SummaryTemplateId): Promise<void> {
+    if (this.summaryTemplateFailure !== undefined) throw this.summaryTemplateFailure
+    if (template === 'custom' && this.settings.customSummaryInstructions === '') {
+      throw new Error('Write your custom instructions in Settings › Summary first')
+    }
+    const meeting = this.meetings.get(meetingId)
+    if (!meeting) throw new Error(`Meeting not found: ${meetingId}`)
+    this.summaryTemplateChanges.push({ meetingId, template })
+    this.meetings.set(meetingId, { ...meeting, summaryTemplate: template })
+  }
+
+  /** Makes the next template picks fail, as when the engine refuses one. */
+  summaryTemplateWillThrow(error: unknown): void {
+    this.summaryTemplateFailure = error
   }
 
   /** Like the engine: the Meeting moves to transcribing and "meeting-stage-changed" says so. */
@@ -1031,6 +1063,7 @@ export function aMeeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail 
     finalTranscript: [],
     summary: null,
     userNotes: '',
+    summaryTemplate: null,
     ...overrides
   }
 }

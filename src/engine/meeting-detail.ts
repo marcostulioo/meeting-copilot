@@ -21,7 +21,8 @@ export function readMeetingDetail(store: Store, id: string): MeetingDetail | und
       finalTranscript: store.getFinalTranscript(id),
       speakers: nameableSpeakers(store, id),
       summary: store.getSummary(id),
-      userNotes: store.getUserNotes(id)
+      userNotes: store.getUserNotes(id),
+      summaryTemplate: store.getSummaryTemplate(id)
     }
   )
 }

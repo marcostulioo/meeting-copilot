@@ -8,7 +8,8 @@ import type {
   Segment,
   Speaker,
   Summary,
-  SummaryItem
+  SummaryItem,
+  SummaryTemplateId
 } from '../../engine/types'
 import type { ContextMenuItem } from '../../shared/ipc'
 import { canPopover, reducedMotion } from './browser-support'
@@ -41,6 +42,7 @@ import {
   speakerShown,
   type SpeakerColours
 } from './speaker-colours'
+import { SummaryTemplatePicker, templateName, useTemplateChoices } from './SummaryTemplatePicker'
 import { groupTurns } from './transcript-turns'
 import { UserNotesField } from './UserNotesField'
 
@@ -107,23 +109,51 @@ export function MeetingView({
   // A Summary written before a Speaker rename or a User Notes edit doesn't reflect it until it is
   // regenerated. Remembered by the Summary's creation time, so a new Summary clears it.
   const [staleness, setStaleness] = useState<
-    ({ summaryCreatedAt: string } & Omit<SummaryStaleness, 'transcript'>) | null
+    ({ summaryCreatedAt: string } & Omit<SummaryStaleness, 'transcript' | 'template'>) | null
   >(null)
   const changedHere =
     meeting.summary !== null && staleness?.summaryCreatedAt === meeting.summary.createdAt
       ? staleness
       : null
+  const templateChoices = useTemplateChoices()
+  const [templateError, setTemplateError] = useState<string | null>(null)
+  // The template the next Summary uses: the Meeting's own, else the default in Settings.
+  const nextTemplate: SummaryTemplateId | null =
+    meeting.summaryTemplate ?? templateChoices?.defaultTemplate ?? null
+  // A template picked since the Summary was made, which it does not use yet.
+  const pickedTemplate =
+    meeting.summary &&
+    meeting.summaryTemplate &&
+    meeting.summaryTemplate !== meeting.summary.template
+      ? meeting.summaryTemplate
+      : null
   // The engine marks a Summary stale when the Meeting was transcribed again after it.
   const summaryStaleness: SummaryStaleness | null =
-    meeting.summary && (meeting.summary.stale || changedHere)
+    meeting.summary && (meeting.summary.stale || changedHere || pickedTemplate)
       ? {
           transcript: meeting.summary.stale,
           speakers: changedHere?.speakers ?? false,
-          notes: changedHere?.notes ?? false
+          notes: changedHere?.notes ?? false,
+          template:
+            pickedTemplate &&
+            (templateChoices ? templateName(templateChoices, pickedTemplate) : pickedTemplate)
         }
       : null
   const colours = coloursOfTranscript(meeting.finalTranscript)
   const ready = meeting.stage === 'ready'
+  // Generate after a failure, Regenerate when the Summary lacks something; none otherwise.
+  const summaryAction = !ready
+    ? null
+    : meeting.summaryFailureReason
+      ? 'Generate Summary'
+      : summaryStaleness
+        ? 'Regenerate Summary'
+        : null
+  // A ready Meeting with something to summarize can pick the template of its next Summary.
+  const picker =
+    ready && meeting.finalTranscript.length > 0 && templateChoices && nextTemplate
+      ? { choices: templateChoices, value: nextTemplate }
+      : null
 
   /** Shows a tab, remembered for this window; the new panel starts at its top. */
   const selectTab = useCallback((next: DetailTab) => {
@@ -214,6 +244,17 @@ export function MeetingView({
   async function speakerRenamed(): Promise<void> {
     markSummaryStale('speakers')
     await onChanged()
+  }
+
+  /** Keeps the template the User picked for the Meeting's next Summary. */
+  async function pickTemplate(template: SummaryTemplateId): Promise<void> {
+    setTemplateError(null)
+    try {
+      await api.setSummaryTemplate(meeting.id, template)
+      await onChanged()
+    } catch (error) {
+      setTemplateError(errorText(error))
+    }
   }
 
   async function generateSummary(): Promise<void> {
@@ -439,27 +480,37 @@ export function MeetingView({
           >
             {meeting.stage === 'summarizing' && <p className="empty">Generating the Summary…</p>}
             {ready && meeting.summaryFailureReason && (
-              <div className="summary-failed">
-                <p role="alert" className="error">
-                  Summary failed: {meeting.summaryFailureReason}
-                </p>
-                <button type="button" onClick={generateSummary}>
-                  Generate Summary
-                </button>
-                {summaryError && <p className="error">{summaryError}</p>}
-              </div>
+              <p role="alert" className="error summary-failed">
+                Summary failed: {meeting.summaryFailureReason}
+              </p>
             )}
             {ready && summaryStaleness && (
-              <div className="summary-notice">
-                <p>Regenerate the Summary to use {missingFromSummary(summaryStaleness)}.</p>
-                <button type="button" onClick={generateSummary}>
-                  Regenerate Summary
-                </button>
+              <p className="summary-notice">
+                Regenerate the Summary to use {missingFromSummary(summaryStaleness)}.
+              </p>
+            )}
+            {(picker || summaryAction) && (
+              <div className="summary-actions">
+                {picker && (
+                  <SummaryTemplatePicker
+                    choices={picker.choices}
+                    value={picker.value}
+                    onPick={(template) => void pickTemplate(template)}
+                  />
+                )}
+                {summaryAction && (
+                  <button type="button" onClick={generateSummary}>
+                    {summaryAction}
+                  </button>
+                )}
               </div>
             )}
-            {!meeting.summaryFailureReason && summaryError && (
-              <p className="error">{summaryError}</p>
+            {templateError && (
+              <p role="alert" className="error">
+                {templateError}
+              </p>
             )}
+            {summaryError && <p className="error">{summaryError}</p>}
             {meeting.summary ? (
               <SummaryView
                 summary={meeting.summary}
@@ -583,14 +634,17 @@ interface SummaryStaleness {
   transcript: boolean
   speakers: boolean
   notes: boolean
+  /** The name of a Summary template picked since, e.g. "Stand-up"; null when none was. */
+  template: string | null
 }
 
 /** What a stale Summary lacks, e.g. "the new Speaker names and your User Notes". */
-const missingFromSummary = ({ transcript, speakers, notes }: SummaryStaleness): string =>
+const missingFromSummary = ({ transcript, speakers, notes, template }: SummaryStaleness): string =>
   [
     transcript && 'the new Final Transcript',
     speakers && 'the new Speaker names',
-    notes && 'your User Notes'
+    notes && 'your User Notes',
+    template && `the ${template} template`
   ]
     .filter(Boolean)
     .join(' and ')

@@ -23,6 +23,7 @@ const summary: Summary = {
   provider: 'openrouter',
   model: 'deepseek/deepseek-v4.1-flash',
   createdAt: '2026-12-20T15:30:00.000Z',
+  template: 'default',
   stale: false
 }
 

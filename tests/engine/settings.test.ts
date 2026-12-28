@@ -41,6 +41,9 @@ describe('Settings', () => {
       knownCallApps: KNOWN_CALL_APPS,
       vectorRetentionDays: 30,
       userName: '',
+      defaultSummaryTemplate: 'default',
+      customSummaryInstructions: '',
+      summaryTemplates: expect.any(Array),
       openRouterApiKey: 'missing'
     })
   })

@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import type { Settings, SettingsState, VectorRetentionDays } from '../../engine/types'
+import type {
+  Settings,
+  SettingsState,
+  SummaryTemplateId,
+  VectorRetentionDays
+} from '../../engine/types'
 import { ApiKeySetting } from './ApiKeySetting'
 import { AutoExportSetting } from './AutoExportSetting'
 import { CallDetectionSetting } from './CallDetectionSetting'
@@ -345,7 +350,63 @@ export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element
           )}
         </SettingField>
       </SettingGroup>
+
+      <SummaryTemplateSettings settings={settings} onSaved={onSaved} />
     </>
+  )
+}
+
+/** The longest custom instructions the engine accepts (MAX_CUSTOM_INSTRUCTIONS_LENGTH). */
+const MAX_CUSTOM_INSTRUCTIONS_LENGTH = 2_000
+
+/**
+ * Summary templates: the one new Meetings are summarized with, and the User's own instructions
+ * for the Custom template. A Meeting can pick another next to its Regenerate button.
+ */
+function SummaryTemplateSettings({ settings, onSaved }: PaneProps): React.JSX.Element {
+  const save = useSave(onSaved)
+  const template = useApply(onSaved)
+  const customReady = settings.customSummaryInstructions !== ''
+  const chosen = settings.summaryTemplates.find((t) => t.id === settings.defaultSummaryTemplate)
+
+  return (
+    <SettingGroup title="Template">
+      <SettingField
+        label="Default template"
+        status={template.status}
+        hint={`${chosen ? `${chosen.description} ` : ''}Used for new Meetings; a Meeting can pick another next to Regenerate in its Summary.`}
+      >
+        {(control) => (
+          <select
+            {...control}
+            value={settings.defaultSummaryTemplate}
+            onChange={(event) =>
+              void template.apply({
+                defaultSummaryTemplate: event.target.value as SummaryTemplateId
+              })
+            }
+          >
+            {settings.summaryTemplates.map((each) => {
+              const unwritten = each.id === 'custom' && !customReady
+              return (
+                <option key={each.id} value={each.id} disabled={unwritten}>
+                  {unwritten ? `${each.name} (write the instructions below first)` : each.name}
+                </option>
+              )
+            })}
+          </select>
+        )}
+      </SettingField>
+      <TextSetting
+        label="Custom instructions"
+        multiline
+        rows={4}
+        value={settings.customSummaryInstructions}
+        placeholder="e.g. Focus on risks to the deadline and who raised them."
+        onCommit={(text) => save({ customSummaryInstructions: text })}
+        hint={`What the Custom template asks for, up to ${MAX_CUSTOM_INSTRUCTIONS_LENGTH.toLocaleString('en-US')} characters. They shape what the Summary looks for and how it reads; every item still cites what was said.`}
+      />
+    </SettingGroup>
   )
 }
 

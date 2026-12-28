@@ -17,8 +17,9 @@ import type {
   SearchHit,
   Segment,
   Settings,
-  TrashedMeeting,
-  SettingsState
+  SettingsState,
+  SummaryTemplateId,
+  TrashedMeeting
 } from '../engine/types'
 import type { DeepLinkRefusal } from '../engine/deep-link'
 import type { DownloadProgress, SetupStatus } from '../setup/types'
@@ -51,6 +52,7 @@ export const IpcChannel = {
   retranscribeMeeting: 'meetings:retranscribe',
   importAudioFiles: 'meetings:import-audio-files',
   regenerateSummary: 'meetings:regenerate-summary',
+  setSummaryTemplate: 'meetings:set-summary-template',
   renameMeeting: 'meetings:rename',
   exportMeeting: 'meetings:export',
   copyMeetingText: 'meetings:copy-text',
@@ -237,6 +239,11 @@ export interface MeetingCopilotApi {
   importAudioFiles(): Promise<ImportResult>
   /** Generates the Meeting's Summary again; progress arrives as engine events. */
   regenerateSummary(id: string): Promise<void>
+  /**
+   * Picks the Summary template of the Meeting's next Summary; the engine refuses an unknown one,
+   * and "custom" while the custom instructions in Settings are blank.
+   */
+  setSummaryTemplate(meetingId: string, template: SummaryTemplateId): Promise<void>
   /** Sets the title the User chose; the engine refuses a blank one. */
   renameMeeting(id: string, title: string): Promise<void>
   /**

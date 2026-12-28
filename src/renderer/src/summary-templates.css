@@ -1,0 +1,33 @@
+/* Summary templates (ticket 44): the per-Meeting template menu at the top of the Summary tab,
+   with Generate / Regenerate Summary beside it when there is one to press. */
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.summary-template {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.summary-template label {
+  color: var(--secondary-label);
+  font: var(--font-callout);
+}
+
+.summary-template select {
+  font: var(--font-callout);
+  min-height: 0;
+  padding: 2px var(--space-2);
+}
+
+/* The notices above the menu read as one block with it. */
+.detail-panel .summary-notice,
+.detail-panel .summary-failed {
+  margin-bottom: var(--space-2);
+}

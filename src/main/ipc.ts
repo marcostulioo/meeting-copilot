@@ -65,6 +65,9 @@ export function registerIpc(
     engine.retranscribeMeeting(id)
   )
   ipcMain.handle(IpcChannel.regenerateSummary, (_event, id: string) => engine.regenerateSummary(id))
+  ipcMain.handle(IpcChannel.setSummaryTemplate, (_event, meetingId: string, template) =>
+    engine.setSummaryTemplate(meetingId, template)
+  )
   ipcMain.handle(IpcChannel.renameMeeting, (_event, id: string, title: string) => {
     engine.renameMeeting(id, title)
     onMeetingRenamed()

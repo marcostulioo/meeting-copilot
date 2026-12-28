@@ -49,6 +49,8 @@ const api: MeetingCopilotApi = {
   retranscribeMeeting: (id) => ipcRenderer.invoke(IpcChannel.retranscribeMeeting, id),
   importAudioFiles: () => ipcRenderer.invoke(IpcChannel.importAudioFiles),
   regenerateSummary: (id) => ipcRenderer.invoke(IpcChannel.regenerateSummary, id),
+  setSummaryTemplate: (meetingId, template) =>
+    ipcRenderer.invoke(IpcChannel.setSummaryTemplate, meetingId, template),
   renameMeeting: (id, title) => ipcRenderer.invoke(IpcChannel.renameMeeting, id, title),
   exportMeeting: (id) => ipcRenderer.invoke(IpcChannel.exportMeeting, id),
   copyMeetingText: (id, part) => ipcRenderer.invoke(IpcChannel.copyMeetingText, id, part),

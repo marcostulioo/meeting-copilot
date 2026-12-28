@@ -178,6 +178,34 @@ export interface Settings {
    * the label "Me". Blank ("", the default) shows "Me". One line, at most 60 characters.
    */
   userName: string
+  /**
+   * The Summary template a Meeting is summarized with until the User picks another for it ("default"
+   * until changed). A Meeting keeps the template of its last Summary, so changing this only
+   * affects Meetings not summarized yet.
+   */
+  defaultSummaryTemplate: SummaryTemplateId
+  /**
+   * The User's own instructions for a Summary: what the "custom" template asks the model for.
+   * Blank ("", the default) leaves the "custom" template with nothing to add. At most 2,000
+   * characters.
+   */
+  customSummaryInstructions: string
+}
+
+/**
+ * A Summary template: what shapes the instructions of a Meeting's Summary prompt (never its
+ * fields, its evidence rules or where it is sent). "custom" uses the User's own instructions.
+ */
+export type SummaryTemplateId =
+  'default' | 'one-on-one' | 'stand-up' | 'client-call' | 'interview' | 'custom'
+
+/** A Summary template as the app lists it. */
+export interface SummaryTemplate {
+  id: SummaryTemplateId
+  /** e.g. "Stand-up". */
+  name: string
+  /** One line on what it is for. */
+  description: string
 }
 
 /** The choices of `Settings.vectorRetentionDays`. */
@@ -223,6 +251,8 @@ export interface SettingsState extends Settings {
   transcriptionModels: TranscriptionModel[]
   /** The call apps Meeting Copilot knows by name (the ones `callApps` starts with). */
   knownCallApps: KnownCallApp[]
+  /** Every Summary template, in the order the app lists them: built-in ones, then "custom". */
+  summaryTemplates: SummaryTemplate[]
 }
 
 /** An app whose use of the microphone means a call, known by its macOS bundle id. */
@@ -259,6 +289,8 @@ export interface Summary {
   model: string
   /** ISO 8601 timestamp of when it was generated. */
   createdAt: string
+  /** The Summary template it was generated with ("default" for one made before templates). */
+  template: SummaryTemplateId
   /**
    * True once the Meeting was transcribed again after it was generated: it was made from the
    * previous Final Transcript (its evidence moved to the new Segments it overlaps) until the User
@@ -291,6 +323,11 @@ export interface MeetingDetail extends Meeting {
    * the Final Transcript as context for the Summary, never as its evidence.
    */
   userNotes: string
+  /**
+   * The Summary template its next Summary uses: the one the User picked for it, else the one of
+   * its last Summary; null when it has neither (the default template in Settings applies).
+   */
+  summaryTemplate: SummaryTemplateId | null
 }
 
 /**

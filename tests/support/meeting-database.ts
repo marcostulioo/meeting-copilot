@@ -114,7 +114,8 @@ export async function writeMeetings(
             openQuestions: (meeting.summary.openQuestions ?? []).map(item),
             provider: 'openrouter',
             model: 'fake/model-1',
-            createdAt: meeting.createdAt.toISOString()
+            createdAt: meeting.createdAt.toISOString(),
+            template: 'default'
           },
           meeting.title ?? '',
           'portuguese'

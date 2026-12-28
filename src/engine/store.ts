@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { carrySpeakerNames, moveEvidence, type LabeledSegment } from './retranscription'
 import { toExcerpt, toMatchQuery, MATCH_END, MATCH_START } from './search-query'
+import { storedSummaryTemplateId } from './summary-templates'
 import type { CarriedWord } from './transcriber'
 import { USER_SPEAKER, userSpeakerName } from './user-name'
 import type {
@@ -17,7 +18,8 @@ import type {
   Segment,
   Speaker,
   Summary,
-  SummaryItem
+  SummaryItem,
+  SummaryTemplateId
 } from './types'
 
 /** The database's file name, in the app's data folder. */
@@ -223,6 +225,14 @@ const migrations: string[] = [
   `
   ALTER TABLE meetings ADD COLUMN trashed_at TEXT;
   CREATE INDEX meetings_by_trashed_at ON meetings(trashed_at);
+  `,
+  // Summary templates (ticket 44): the template a Meeting's next Summary uses (NULL: the default
+  // in Settings) and the one each Summary was made with. Summaries made before templates used
+  // the default prompt, and their Meetings keep it.
+  `
+  ALTER TABLE meetings ADD COLUMN summary_template TEXT;
+  ALTER TABLE summaries ADD COLUMN template TEXT NOT NULL DEFAULT 'default';
+  UPDATE meetings SET summary_template = 'default' WHERE id IN (SELECT meeting_id FROM summaries);
   `
 ]
 
@@ -287,6 +297,7 @@ interface SummaryRow {
   created_at: string
   items: string
   stale: 0 | 1
+  template: string
 }
 
 /** The part of a Summary stored as JSON. */
@@ -609,7 +620,8 @@ export class Store {
 
   /**
    * Stores the Meeting's Summary (replacing any earlier one), its main language and, unless
-   * the User has edited the title, the generated title. Clears any earlier failure.
+   * the User has edited the title, the generated title. Clears any earlier failure. The
+   * Summary's template becomes the Meeting's, so its next Summary uses it too.
    */
   saveSummary(
     id: string,
@@ -625,17 +637,24 @@ export class Store {
     this.transaction(() => {
       this.db
         .prepare(
-          `INSERT OR REPLACE INTO summaries (meeting_id, provider, model, created_at, items)
-           VALUES (?, ?, ?, ?, ?)`
+          `INSERT OR REPLACE INTO summaries (meeting_id, provider, model, created_at, items, template)
+           VALUES (?, ?, ?, ?, ?, ?)`
         )
-        .run(id, summary.provider, summary.model, summary.createdAt, JSON.stringify(items))
+        .run(
+          id,
+          summary.provider,
+          summary.model,
+          summary.createdAt,
+          JSON.stringify(items),
+          summary.template
+        )
       this.db
         .prepare(
           `UPDATE meetings SET summary_failure_reason = NULL, main_language = ?,
-             title = CASE WHEN title_edited THEN title ELSE ? END
+             title = CASE WHEN title_edited THEN title ELSE ? END, summary_template = ?
            WHERE id = ?`
         )
-        .run(mainLanguage, title, id)
+        .run(mainLanguage, title, summary.template, id)
     })
   }
 
@@ -714,7 +733,7 @@ export class Store {
   getSummary(id: string): Summary | null {
     const row = this.db
       .prepare(
-        'SELECT provider, model, created_at, items, stale FROM summaries WHERE meeting_id = ?'
+        'SELECT provider, model, created_at, items, stale, template FROM summaries WHERE meeting_id = ?'
       )
       .get(id) as unknown as SummaryRow | undefined
     if (!row) return null
@@ -724,8 +743,27 @@ export class Store {
       provider: row.provider,
       model: row.model,
       createdAt: row.created_at,
+      template: storedSummaryTemplateId(row.template) ?? 'default',
       stale: row.stale === 1
     }
+  }
+
+  /**
+   * The Summary template the Meeting's next Summary uses, as stored: null when none was picked
+   * or summarized with (or the stored one is no longer known).
+   */
+  getSummaryTemplate(id: string): SummaryTemplateId | null {
+    const row = this.db.prepare('SELECT summary_template FROM meetings WHERE id = ?').get(id) as
+      { summary_template: string | null } | undefined
+    return storedSummaryTemplateId(row?.summary_template)
+  }
+
+  /** Sets the Summary template of the Meeting's next Summary; false when there is no such Meeting. */
+  setSummaryTemplate(id: string, template: SummaryTemplateId): boolean {
+    const result = this.db
+      .prepare('UPDATE meetings SET summary_template = ? WHERE id = ?')
+      .run(template, id)
+    return result.changes > 0
   }
 
   /**

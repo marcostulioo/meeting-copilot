@@ -27,6 +27,7 @@ const aSummary = (text: string, evidence: number): Summary => ({
   provider: 'openrouter',
   model: 'x/y',
   createdAt: '2026-01-05T10:00:00.000Z',
+  template: 'default',
   stale: false
 })
 
@@ -46,6 +47,7 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   speakers: [],
   summary: null,
   userNotes: '',
+  summaryTemplate: null,
   ...overrides
 })
 

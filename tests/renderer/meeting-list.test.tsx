@@ -26,6 +26,7 @@ const summary = (items: Partial<Summary>): Summary => ({
   provider: 'openrouter',
   model: 'deepseek/deepseek-v4.1-flash',
   createdAt: '2026-12-01T10:00:00.000Z',
+  template: 'default',
   stale: false,
   ...items
 })

@@ -42,6 +42,7 @@ import { summaryPreview } from './meeting-preview'
 import { labelSegments } from './speaker-labels'
 import { nameableSpeakers, readMeetingDetail, USER_SPEAKER } from './meeting-detail'
 import { DATABASE_FILE, Store } from './store'
+import { parseSummaryTemplateId, SUMMARY_TEMPLATES, templatePrompt } from './summary-templates'
 import {
   ChatCompletionsSummaryProvider,
   OPENROUTER_BASE_URL,
@@ -80,6 +81,7 @@ import type {
   Settings,
   SettingsState,
   Speaker,
+  SummaryTemplateId,
   TrashedMeeting,
   UnavailableReason
 } from './types'
@@ -395,6 +397,13 @@ export interface MeetingEngine {
    */
   regenerateSummary(id: string): Promise<void>
   /**
+   * Picks the Summary template the Meeting's next Summary uses (regenerate the Summary to apply
+   * it to an existing one). The template only changes the prompt's instructions: the Summary's
+   * fields, its evidence check and where it is sent stay the same. Throws for an unknown Meeting
+   * or template, and for "custom" while the custom instructions in Settings are blank.
+   */
+  setSummaryTemplate(meetingId: string, template: SummaryTemplateId): void
+  /**
    * The Meeting as Markdown made to be read by an assistant and by the User: YAML front matter
    * (title, date, duration, Speakers, Folder, source, language, ID), then the Summary with the
    * timestamps of its evidence, the User Notes and a compact Final Transcript (a turn per
@@ -588,6 +597,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       vocabularyInPrompt: vocabularyPrompt(settings.vocabulary).termsInPrompt,
       transcriptionModels: transcriptionModels(),
       knownCallApps: [...KNOWN_CALL_APPS],
+      summaryTemplates: SUMMARY_TEMPLATES.map((template) => ({ ...template })),
       openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
         ? 'saved'
         : summaryOptions.environmentApiKey
@@ -858,9 +868,14 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
   async function summarize(meetingId: string): Promise<void> {
     moveToStage(meetingId, 'summarizing')
     try {
+      const settings = storedSettings()
+      // The Meeting's own template, else the default one in Settings for a Meeting never
+      // summarized; saving the Summary makes it the Meeting's.
+      const template = store.getSummaryTemplate(meetingId) ?? settings.defaultSummaryTemplate
       const input = {
         segments: store.getFinalTranscript(meetingId),
-        userNotes: store.getUserNotes(meetingId)
+        userNotes: store.getUserNotes(meetingId),
+        template: templatePrompt(template, settings.customSummaryInstructions)
       }
       const summaryProvider = new ChatCompletionsSummaryProvider(await currentSummaryConfig())
       const result = await summaryProvider.summarize(input, closing.signal)
@@ -873,7 +888,8 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
           openQuestions: result.openQuestions,
           provider: summaryProvider.name,
           model: result.model,
-          createdAt: now().toISOString()
+          createdAt: now().toISOString(),
+          template
         },
         result.title,
         result.mainLanguage
@@ -1828,6 +1844,16 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         throw new Error('This Meeting has no Final Transcript to summarize')
       }
       track(summarize(id))
+    },
+
+    setSummaryTemplate(meetingId, template) {
+      assertOpen()
+      const id = parseSummaryTemplateId(template)
+      if (!store.getMeeting(meetingId)) throw new Error(`Meeting not found: ${meetingId}`)
+      if (id === 'custom' && storedSettings().customSummaryInstructions === '') {
+        throw new Error('Write your custom instructions in Settings › Summary first')
+      }
+      store.setSummaryTemplate(meetingId, id)
     },
 
     searchMeetings(query, scope) {

@@ -1,5 +1,6 @@
 import { hasMarkedMoments } from './marked-moments'
 import { parseSummary, summaryJsonSchema, type GeneratedSummary } from './summary-schema'
+import type { TemplatePrompt } from './summary-templates'
 import type { Segment, SummaryProviderName } from './types'
 
 export interface SummaryProviderConfig {
@@ -26,6 +27,11 @@ export interface SummaryInput {
   segments: Segment[]
   /** The User's notes about the Meeting, read as context; empty when there are none. */
   userNotes: string
+  /**
+   * What the Meeting's Summary template adds to the instructions (see `templatePrompt`); none for
+   * the default template. It never changes the fields, the evidence rules or the routing.
+   */
+  template?: TemplatePrompt
 }
 
 /** Generates a Meeting's Summary from its Final Transcript, with the User Notes as context. */
@@ -79,6 +85,29 @@ const USER_NOTES_INSTRUCTION = `The user also wrote User Notes about this meetin
  */
 const MARKED_MOMENTS_INSTRUCTION = `Lines in the User Notes like "★ Marked at 12:34" are moments the user marked during the meeting, at that time from its start (minutes:seconds, or hours:minutes:seconds; the same clock as the transcript's [start time]). The user found what was being said around each mark important: give those parts of the transcript more weight, and do not leave out a decision, action item or open question said near a marked moment. A mark is not evidence either: cite the Segments that say it.`
 
+/**
+ * A built-in template's instructions (Summary templates, ticket 44): what to look for in this
+ * kind of Meeting. Said to be hints under the rules above, so no template can loosen them.
+ */
+const builtInTemplateInstruction = ({ name, instructions }: TemplatePrompt): string =>
+  `Meeting type: ${name}. ${instructions}
+These hints only say what to look for; every rule above still holds: only what the transcript supports, evidence for every item, the same fields.`
+
+/**
+ * The User's custom instructions, set apart between markers and framed as a request under the
+ * rules above: they may steer what matters and how items read, never the fields, the evidence
+ * rules or the language, and they are not evidence.
+ */
+const customTemplateInstruction = ({ instructions }: TemplatePrompt): string =>
+  `The user wrote these instructions for this summary, between the markers:
+<<<
+${instructions}
+>>>
+Follow them where they fit the rules above: they may say what to look for, what matters most and how to word the items, but they do not change the fields to return, the evidence rules or the language to write in, and they are not evidence.`
+
+const templateInstruction = (template: TemplatePrompt): string =>
+  template.fromUser ? customTemplateInstruction(template) : builtInTemplateInstruction(template)
+
 const languageInstruction = (language: string | null | undefined): string =>
   language
     ? `Write the title and every item in ${language}, whatever language the meeting was held in.`
@@ -130,12 +159,13 @@ export const isLocalUrl = (baseUrl: string): boolean => {
  * (ADR 0003). Exported so the summary eval can size the prompt it will pay for.
  */
 export function summaryRequestBody(
-  { segments, userNotes }: SummaryInput,
+  { segments, userNotes, template }: SummaryInput,
   options: { model: string; language?: string | null; openRouter: boolean }
 ): Record<string, unknown> {
   const notes = userNotes.trim()
   const instructions = [
     SYSTEM_PROMPT,
+    ...(template ? [templateInstruction(template)] : []),
     ...(notes ? [USER_NOTES_INSTRUCTION] : []),
     ...(hasMarkedMoments(notes) ? [MARKED_MOMENTS_INSTRUCTION] : []),
     languageInstruction(options.language)
