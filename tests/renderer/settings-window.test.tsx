@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
 import { SettingsWindow } from '../../src/renderer/src/SettingsWindow'
 import { FakeMeetingCopilotApi } from './fake-api'
 
@@ -267,16 +266,7 @@ describe('the Vocabulary in Settings', () => {
   })
 })
 
-describe('opening Settings from the history window', () => {
-  test('the Settings button opens the Settings window', async () => {
-    const user = userEvent.setup()
-    render(<HistoryWindow />)
-
-    await user.click(screen.getByRole('button', { name: 'Settings…' }))
-
-    expect(api.openSettingsCount).toBe(1)
-  })
-
+describe('recording permissions in Settings', () => {
   test('explains how to allow recording, with a link to each System Settings pane', async () => {
     const user = userEvent.setup()
     render(<SettingsWindow />)

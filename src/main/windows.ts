@@ -1,5 +1,6 @@
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { join } from 'node:path'
+import { IpcChannel, type HistoryCommand } from '../shared/ipc'
 import { windowChrome, type WindowKind } from './window-chrome'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
@@ -76,11 +77,23 @@ function openWindow(
 export function openHistoryWindow(): BrowserWindow {
   return openWindow('history', {
     title: 'Meeting Copilot',
-    width: 1000,
-    height: 700,
-    minWidth: 720,
+    width: 1120,
+    height: 720,
+    // The sidebar, the Meeting list and the detail at their minimum widths (see Panes.tsx).
+    minWidth: 760,
     minHeight: 480
   })
+}
+
+/**
+ * Opens (or focuses) the history window and has it run an app menu command. A window still
+ * loading gets it once its page has loaded (its preload holds it until the page listens).
+ */
+export function sendHistoryCommand(command: HistoryCommand): void {
+  const window = openHistoryWindow()
+  const send = (): void => window.webContents.send(IpcChannel.historyCommand, command)
+  if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send)
+  else send()
 }
 
 /**

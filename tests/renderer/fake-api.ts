@@ -8,17 +8,21 @@ import type {
   Folder,
   FolderRef,
   FolderScope,
-  Meeting,
   MeetingDetail,
+  MeetingListItem,
   SearchHit,
   Segment,
   Settings,
   SettingsState,
   TranscriptionModel
 } from '../../src/engine/types'
+import { summaryPreview } from '../../src/engine/meeting-preview'
 import type {
   AssistantConfig,
   CallDetectionStatus,
+  Confirmation,
+  ContextMenuItem,
+  HistoryCommand,
   ImportResult,
   MeetingCopilotApi,
   ShortcutStatus
@@ -363,13 +367,65 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     return (this.meetings.get(meetingId)?.folder?.id ?? null) === scope.folderId
   }
 
-  async listMeetings(scope?: FolderScope): Promise<Meeting[]> {
+  async listMeetings(scope?: FolderScope): Promise<MeetingListItem[]> {
     return [...this.meetings.values()]
       .filter((meeting) => this.inScope(meeting.id, scope))
-      .map(
-        ({ finalTranscript: _, speakers: __, summary: ___, userNotes: ____, ...meeting }) => meeting
-      )
+      .map(({ finalTranscript, speakers, summary, userNotes: _, ...meeting }) => {
+        // As the engine lists them: every Speaker heard, in order, as the User named them.
+        const names = new Map(speakers.map((s) => [s.label, s.name]))
+        const heard = [...finalTranscript]
+          .sort((a, b) => a.startMs - b.startMs)
+          .flatMap((s) => (s.speaker ? [s.speaker] : []))
+        return {
+          ...meeting,
+          preview: summaryPreview(summary),
+          speakers: [...new Set(heard)].map((label) => ({
+            label,
+            name: names.get(label) ?? label
+          }))
+        }
+      })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  /** Every context menu the window showed, in order. */
+  readonly contextMenus: ContextMenuItem[][] = []
+  private menuChoices: (string | null)[] = []
+
+  /** What the User picks in the next context menus, in order (null: dismissed). */
+  chooseFromMenu(...ids: (string | null)[]): void {
+    this.menuChoices.push(...ids)
+  }
+
+  async showContextMenu(items: ContextMenuItem[]): Promise<string | null> {
+    this.contextMenus.push(items)
+    return this.menuChoices.shift() ?? null
+  }
+
+  /** Every confirmation sheet the window showed, in order. */
+  readonly confirmations: Confirmation[] = []
+  private confirmAnswer = true
+
+  /** Whether the User goes ahead in the next confirmation sheets (yes by default). */
+  confirmWill(answer: boolean): void {
+    this.confirmAnswer = answer
+  }
+
+  async confirm(confirmation: Confirmation): Promise<boolean> {
+    this.confirmations.push(confirmation)
+    return this.confirmAnswer
+  }
+
+  private readonly historyListeners = new Set<(command: HistoryCommand) => void>()
+
+  /** The User picks an app menu command the history window runs (e.g. File › Import Audio…). */
+  command(command: HistoryCommand): void {
+    for (const listener of this.historyListeners) listener(command)
+  }
+
+  onHistoryCommand(listener: (command: HistoryCommand) => void): () => void {
+    this.historyListeners.add(listener)
+    return () => this.historyListeners.delete(listener)
   }
 
   async getMeeting(id: string): Promise<MeetingDetail | undefined> {

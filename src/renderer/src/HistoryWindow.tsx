@@ -3,22 +3,26 @@ import type {
   Citation,
   Folder,
   FolderScope,
-  Meeting,
   MeetingDetail,
+  MeetingListItem,
   SearchHit,
   SearchMatch
 } from '../../engine/types'
 import { AskPanel, type AskedQuestion } from './AskPanel'
 import { ContextCopyPanel } from './ContextCopyPanel'
-import { FolderList, MEETING_DRAG_TYPE } from './Folders'
+import { FolderList, useMeetingDrop } from './Folders'
 import { InterruptedMeetings } from './InterruptedMeetings'
-import { errorText, formatDate, formatDuration, formatTimestamp, UNTITLED } from './format'
-import { MeetingView, StageBadge, type Highlight } from './MeetingView'
+import { errorText, UNTITLED } from './format'
+import { AskIcon, RecentIcon } from './icons'
+import { MeetingList, SearchResults } from './MeetingList'
+import { MeetingView, type Highlight } from './MeetingView'
+import { PaneDivider, usePaneWidths } from './Panes'
+import { PANES } from './pane-widths'
 
 export function HistoryWindow(): React.JSX.Element {
   // Read on render rather than at import time, so tests can install a fake preload API.
   const api = window.meetingCopilot
-  const [allMeetings, setAllMeetings] = useState<Meeting[]>([])
+  const [allMeetings, setAllMeetings] = useState<MeetingListItem[]>([])
   // The Meetings the list shows: all of them (undefined), a Folder's or those in none. Every
   // Meeting carries its Folder, so the list is filtered here, with no IPC call per Folder.
   const [scope, setScope] = useState<FolderScope | undefined>()
@@ -31,6 +35,11 @@ export function HistoryWindow(): React.JSX.Element {
   const [detail, setDetail] = useState<MeetingDetail | undefined>()
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  // What a Meeting's context menu last did (or why it failed), shown above the list.
+  const [listNotice, setListNotice] = useState<{ text: string; failed: boolean } | null>(null)
+  // The "New Folder" name field in the sidebar (also opened from the app menu).
+  const [creatingFolder, setCreatingFolder] = useState(false)
+  const panes = usePaneWidths()
   const [exportFailure, setExportFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   // "Copy as context…": while on, ready Meetings in the list get a checkbox.
@@ -197,6 +206,25 @@ export function HistoryWindow(): React.JSX.Element {
     setTicked(next)
   }
 
+  function startSelecting(): void {
+    // Ticks must stay in view: search results have no checkboxes.
+    setQuery('')
+    setSelecting(true)
+  }
+
+  // The app menu's File commands (Settings… opens its window from the main process).
+  const commands = useRef({ importAudio, startSelecting })
+  commands.current = { importAudio, startSelecting }
+  useEffect(
+    () =>
+      api.onHistoryCommand((command) => {
+        if (command === 'import-audio') void commands.current.importAudio()
+        else if (command === 'new-folder') setCreatingFolder(true)
+        else commands.current.startSelecting()
+      }),
+    [api]
+  )
+
   /** Shows a Meeting, scrolled to where a search hit matched (the top for a title or none). */
   function open(meetingId: string, match: SearchMatch | null): void {
     setSelectedId(meetingId)
@@ -247,48 +275,114 @@ export function HistoryWindow(): React.JSX.Element {
     )
   }
 
+  const inFolder = scope?.folderId != null
+  const listTitle = inFolder ? folderNameIn(scope, folders) : 'Recent'
+  const noFolderDrop = useMeetingDrop((meetingId) => void dropMeeting(meetingId, null))
+  const { widths } = panes
+
   return (
-    <div className="layout">
+    <div
+      className="layout"
+      style={
+        {
+          '--sidebar-width': `${widths.sidebar}px`,
+          '--list-width': `${widths.list}px`
+        } as React.CSSProperties
+      }
+    >
       <aside className="sidebar">
         {/* The window buttons sit in this row of the hidden title bar; it moves the window. */}
         <div className="toolbar" />
-        <header className="sidebar-header">
+        <nav className="sidebar-scroll" aria-label="Sidebar">
+          <ul className="sidebar-list">
+            <li>
+              <button
+                type="button"
+                className={!inFolder && !askOpen ? 'sidebar-item selected' : 'sidebar-item'}
+                aria-pressed={!inFolder}
+                onClick={() => {
+                  setScope(undefined)
+                  setAskOpen(false)
+                }}
+              >
+                <RecentIcon />
+                <span className="sidebar-label">Recent</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className={askOpen ? 'sidebar-item selected' : 'sidebar-item'}
+                aria-pressed={askOpen}
+                onClick={() => setAskOpen(true)}
+              >
+                <AskIcon />
+                <span className="sidebar-label">Ask</span>
+              </button>
+            </li>
+            {/* Ticket 46 adds Trash here. */}
+          </ul>
+          <FolderList
+            folders={folders}
+            selectedId={inFolder && !askOpen ? scope.folderId : null}
+            creating={creatingFolder}
+            onCreatingChange={setCreatingFolder}
+            onSelect={(folderId) => {
+              setScope({ folderId })
+              setAskOpen(false)
+            }}
+            onChanged={refreshSelected}
+            onDeleted={(folderId) => {
+              if (scope?.folderId === folderId) setScope(undefined)
+            }}
+            onMove={dropMeeting}
+          />
+        </nav>
+      </aside>
+      <PaneDivider
+        label="Resize the sidebar"
+        width={widths.sidebar}
+        min={PANES.sidebar.min}
+        max={panes.max.sidebar}
+        left={widths.sidebar}
+        onResize={(width) => panes.resize('sidebar', width)}
+        onCommit={panes.save}
+      />
+      <section className="list-pane" aria-label="Meeting list">
+        <header className="toolbar">
+          <h1>{listTitle}</h1>
+          <div className="toolbar-actions">
+            {!selecting && (
+              <button type="button" className="toolbar-button" onClick={startSelecting}>
+                Copy as context…
+              </button>
+            )}
+          </div>
+        </header>
+        <div className="list-filters">
           <input
             type="search"
-            className="search"
             aria-label="Search Meetings"
             placeholder={searchPlaceholder(scope, folders)}
             disabled={selecting}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <div className="sidebar-tools">
-            <button type="button" className="ask-open" onClick={() => setAskOpen(true)}>
-              Ask…
-            </button>
-            {!selecting && (
+          {!inFolder && (
+            <div className="chips">
               <button
                 type="button"
-                className="context-copy-open"
-                onClick={() => {
-                  // Ticks must stay in view: search results have no checkboxes.
-                  setQuery('')
-                  setSelecting(true)
-                }}
+                className={['chip', noFolderDrop.over && 'drop-target'].filter(Boolean).join(' ')}
+                aria-pressed={scope?.folderId === null}
+                onClick={() => setScope(scope ? undefined : { folderId: null })}
+                {...noFolderDrop.handlers}
               >
-                Copy as context…
+                No Folder
               </button>
-            )}
-          </div>
-        </header>
-        <div className="sidebar-scroll">
-          <FolderList
-            folders={folders}
-            scope={scope}
-            onSelect={setScope}
-            onChanged={refreshSelected}
-            onMove={dropMeeting}
-          />
+            </div>
+          )}
+        </div>
+        <div className="list-scroll">
           {selecting && (
             <ContextCopyPanel
               meetings={readyMeetings}
@@ -305,57 +399,56 @@ export function HistoryWindow(): React.JSX.Element {
           {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
           {importError && <p className="error">{importError}</p>}
           {exportFailure && <p className="error">{exportFailure}</p>}
+          {listNotice && (
+            <p
+              role={listNotice.failed ? 'alert' : 'status'}
+              className={listNotice.failed ? 'error' : 'notice'}
+            >
+              {listNotice.text}
+            </p>
+          )}
           {searching && searchError && <p className="error">Search failed: {searchError}</p>}
           {searching ? (
             hits && <SearchResults query={query} hits={hits} onOpen={open} />
           ) : meetings.length === 0 ? (
-            <p className="empty">{emptyListText(scope, folders)}</p>
+            <div className="empty-list">
+              <p className="empty">{emptyListText(scope, folders)}</p>
+              {allMeetings.length === 0 && (
+                <button type="button" onClick={importAudio}>
+                  Import audio…
+                </button>
+              )}
+            </div>
           ) : (
-            <ul className="meeting-list" aria-label="Meetings">
-              {meetings.map((meeting) => (
-                <li key={meeting.id} className={selecting ? 'selectable' : undefined}>
-                  {selecting && meeting.stage === 'ready' && (
-                    <input
-                      type="checkbox"
-                      aria-label={meeting.title ?? UNTITLED}
-                      checked={ticked.has(meeting.id)}
-                      onChange={() => toggle(meeting.id)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    className={meeting.id === selectedId ? 'meeting-item selected' : 'meeting-item'}
-                    onClick={() => open(meeting.id, null)}
-                    draggable
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData(MEETING_DRAG_TYPE, meeting.id)
-                      event.dataTransfer.effectAllowed = 'move'
-                    }}
-                  >
-                    <span className="meeting-title">{meeting.title ?? UNTITLED}</span>
-                    <span className="meeting-meta">
-                      {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)}
-                    </span>
-                    <StageBadge meeting={meeting} />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <MeetingList
+              meetings={meetings}
+              folders={folders}
+              selectedId={selectedId}
+              selecting={selecting}
+              ticked={ticked}
+              onToggle={toggle}
+              onOpen={(meetingId) => open(meetingId, null)}
+              actions={{
+                move: dropMeeting,
+                renamed: refreshSelected,
+                notify: setListNotice
+              }}
+            />
           )}
         </div>
-      </aside>
+      </section>
+      <PaneDivider
+        label="Resize the Meeting list"
+        width={widths.list}
+        min={PANES.list.min}
+        max={panes.max.list}
+        left={widths.sidebar + widths.list}
+        onResize={(width) => panes.resize('list', width)}
+        onCommit={panes.save}
+      />
       <div className="content">
-        <header className="toolbar">
-          <h1>Meetings</h1>
-          <div className="toolbar-actions">
-            <button type="button" onClick={importAudio}>
-              Import audio…
-            </button>
-            <button type="button" onClick={() => void api.openSettings()}>
-              Settings…
-            </button>
-          </div>
-        </header>
+        {/* Ticket 38 puts the Meeting's actions in this row. */}
+        <header className="toolbar" />
         <main className="detail">
           {askOpen ? (
             <AskPanel
@@ -409,58 +502,8 @@ function searchPlaceholder(scope: FolderScope | undefined, folders: Folder[]): s
 }
 
 function emptyListText(scope: FolderScope | undefined, folders: Folder[]): string {
-  if (!scope) return 'No Meetings yet. Import an mp3, m4a or wav file to start.'
+  if (!scope)
+    return 'No Meetings yet. Import an mp3, m4a or wav file to start, or record one from the menu bar.'
   if (scope.folderId === null) return 'Every Meeting is in a Folder.'
   return `No Meetings in ${folderNameIn(scope, folders)} yet.`
-}
-
-/** Where a hit matched, as the result says it. */
-function hitPlace(match: SearchMatch): string {
-  switch (match.source) {
-    case 'title':
-      return 'in the title'
-    case 'user-notes':
-      return 'in the User Notes'
-    case 'segment':
-      return `at ${formatTimestamp(match.startMs)}`
-  }
-}
-
-function SearchResults({
-  query,
-  hits,
-  onOpen
-}: {
-  query: string
-  hits: SearchHit[]
-  onOpen(meetingId: string, match: SearchMatch): void
-}): React.JSX.Element {
-  if (hits.length === 0) return <p className="empty">No Meetings match “{query.trim()}”.</p>
-  return (
-    <ul className="meeting-list" aria-label="Search results">
-      {hits.map((hit) => {
-        const segmentId = hit.match.source === 'segment' ? hit.match.segmentId : null
-        return (
-          <li key={`${hit.meetingId}:${hit.match.source}:${segmentId ?? ''}`}>
-            <button
-              type="button"
-              className="meeting-item"
-              onClick={() => onOpen(hit.meetingId, hit.match)}
-            >
-              <span className="meeting-title">{hit.meetingTitle ?? UNTITLED}</span>
-              <span className="meeting-meta">
-                {formatDate(hit.meetingCreatedAt)} · {hitPlace(hit.match)}
-                {hit.byMeaning && ' · similar meaning'}
-              </span>
-              <span className="excerpt">
-                {hit.excerpt.map((part, index) =>
-                  part.matched ? <mark key={index}>{part.text}</mark> : part.text
-                )}
-              </span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
-  )
 }

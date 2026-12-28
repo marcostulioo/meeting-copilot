@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EngineEvent } from '../engine/types'
 import type { DownloadProgress } from '../setup/types'
-import { IpcChannel, type MeetingCopilotApi } from '../shared/ipc'
+import { IpcChannel, type HistoryCommand, type MeetingCopilotApi } from '../shared/ipc'
+
+// The app menu can send a command while the history window is still loading (File › Import
+// Audio… with no window open): commands that arrive before the page subscribes wait here.
+const historyListeners = new Set<(command: HistoryCommand) => void>()
+const pendingHistoryCommands: HistoryCommand[] = []
+ipcRenderer.on(IpcChannel.historyCommand, (_event: IpcRendererEvent, command: HistoryCommand) => {
+  if (historyListeners.size === 0) pendingHistoryCommands.push(command)
+  for (const listener of historyListeners) listener(command)
+})
 
 const api: MeetingCopilotApi = {
   listMeetings: (scope) => ipcRenderer.invoke(IpcChannel.listMeetings, scope),
@@ -42,8 +51,7 @@ const api: MeetingCopilotApi = {
   resumeShortcut: () => ipcRenderer.invoke(IpcChannel.resumeShortcut),
   renameSpeaker: (meetingId, label, name) =>
     ipcRenderer.invoke(IpcChannel.renameSpeaker, meetingId, label, name),
-  setUserNotes: (meetingId, notes) =>
-    ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),
+  setUserNotes: (meetingId, notes) => ipcRenderer.invoke(IpcChannel.setUserNotes, meetingId, notes),
   stopMeeting: (meetingId) => ipcRenderer.invoke(IpcChannel.stopMeeting, meetingId),
   getProvisionalTranscript: (meetingId) =>
     ipcRenderer.invoke(IpcChannel.getProvisionalTranscript, meetingId),
@@ -54,6 +62,13 @@ const api: MeetingCopilotApi = {
       listener(progress)
     ipcRenderer.on(IpcChannel.setupProgress, forward)
     return () => ipcRenderer.off(IpcChannel.setupProgress, forward)
+  },
+  showContextMenu: (items) => ipcRenderer.invoke(IpcChannel.showContextMenu, items),
+  confirm: (confirmation) => ipcRenderer.invoke(IpcChannel.confirm, confirmation),
+  onHistoryCommand(listener) {
+    historyListeners.add(listener)
+    for (const command of pendingHistoryCommands.splice(0)) listener(command)
+    return () => historyListeners.delete(listener)
   },
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>

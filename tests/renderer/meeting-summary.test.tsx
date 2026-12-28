@@ -20,6 +20,9 @@ afterEach(() => {
   delete (Element.prototype as Partial<Element>).scrollIntoView
 })
 
+/** The Meeting shown (its row in the list previews the same first Decision). */
+const detail = () => within(screen.getByRole('main'))
+
 const segment = (id: number, startMs: number, text: string): Segment => ({
   id,
   channel: null,
@@ -94,7 +97,7 @@ describe('the Summary in a Meeting', () => {
   test('shows when each item was said, from its evidence', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    const decision = screen.getByRole('button', { name: /Lançar na sexta/ })
+    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
     expect(decision).toHaveTextContent('0:04, 0:14')
     expect(screen.getByRole('button', { name: /Avisar o suporte/ })).toHaveTextContent('1:05')
   })
@@ -145,7 +148,7 @@ describe('jumping to the evidence', () => {
   test('clicking an item highlights its evidence Segments and scrolls to the first one', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    const decision = screen.getByRole('button', { name: /Lançar na sexta/ })
+    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
     await userEvent.click(decision)
 
     expect(highlighted()).toEqual(['Decidimos lançar na sexta.', 'Confirmado, sexta então.'])
@@ -156,11 +159,11 @@ describe('jumping to the evidence', () => {
   test('clicking another item moves the highlight to its evidence', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
 
-    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
     await userEvent.click(screen.getByRole('button', { name: /Preparar o release notes/ }))
 
     expect(highlighted()).toEqual(['A Ana prepara o release notes até quinta.'])
-    expect(screen.getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
+    expect(detail().getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
       'aria-pressed',
       'false'
     )
@@ -178,13 +181,13 @@ describe('jumping to the evidence', () => {
 
   test('the highlight survives the Meeting being refreshed, e.g. after a title edit', async () => {
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit title' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' 2{Enter}')
     await screen.findByRole('heading', { level: 2, name: 'Lançamento 2' })
 
-    const decision = screen.getByRole('button', { name: /Lançar na sexta/ })
+    const decision = detail().getByRole('button', { name: /Lançar na sexta/ })
     expect(decision).toHaveAttribute('aria-pressed', 'true')
     expect(highlighted()).toEqual(['Decidimos lançar na sexta.', 'Confirmado, sexta então.'])
     await userEvent.click(decision)
@@ -195,13 +198,13 @@ describe('jumping to the evidence', () => {
     const meeting = await open(
       aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() })
     )
-    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
 
     api.save({ ...meeting, summary: summary({ createdAt: '2026-12-21T10:00:00.000Z' }) })
     act(() => api.emit({ type: 'meeting-stage-changed', meetingId: meeting.id, stage: 'ready' }))
 
     await waitFor(() => expect(highlighted()).toEqual([]))
-    expect(screen.getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
+    expect(detail().getByRole('button', { name: /Lançar na sexta/ })).toHaveAttribute(
       'aria-pressed',
       'false'
     )
@@ -210,7 +213,7 @@ describe('jumping to the evidence', () => {
   test('opening another Meeting starts with nothing highlighted', async () => {
     api.save(aMeeting({ title: 'Outra', finalTranscript: transcript, summary: summary() }))
     await open(aMeeting({ title: 'Lançamento', finalTranscript: transcript, summary: summary() }))
-    await userEvent.click(screen.getByRole('button', { name: /Lançar na sexta/ }))
+    await userEvent.click(detail().getByRole('button', { name: /Lançar na sexta/ }))
 
     await userEvent.click(screen.getByRole('button', { name: /Outra/ }))
     await screen.findByRole('heading', { level: 2, name: 'Outra' })

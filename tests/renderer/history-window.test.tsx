@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { HistoryWindow } from '../../src/renderer/src/HistoryWindow'
@@ -20,7 +20,7 @@ describe('history window', () => {
     expect(screen.getByRole('button', { name: 'Import audio…' })).toBeInTheDocument()
   })
 
-  test('lists each Meeting with its title, duration and stage', async () => {
+  test('lists each Meeting with its title, duration and stage until it is ready', async () => {
     api.save(aMeeting({ title: 'Sprint planning', durationMs: 83_000, stage: 'ready' }))
     api.save(aMeeting({ title: null, durationMs: null, stage: 'transcribing' }))
 
@@ -35,7 +35,7 @@ describe('history window', () => {
     expect(within(items[0]).getByText('Transcribing')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('Sprint planning')
     expect(items[1]).toHaveTextContent('1:23')
-    expect(within(items[1]).getByText('Ready')).toBeInTheDocument()
+    expect(within(items[1]).queryByText('Ready')).not.toBeInTheDocument()
     expect(screen.queryByText(/No Meetings yet/)).not.toBeInTheDocument()
   })
 
@@ -200,9 +200,11 @@ describe('history window', () => {
 
       expect(await screen.findByText('Bom dia.')).toBeInTheDocument()
       expect(screen.queryByText('Producing the Final Transcript…')).not.toBeInTheDocument()
-      expect(
-        await within(screen.getByRole('button', { name: /Planning/ })).findByText('Ready')
-      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('button', { name: /Planning/ })).queryByText('Transcribing')
+        ).not.toBeInTheDocument()
+      )
     })
 
     test('updates another Meeting in the list without leaving the open one', async () => {

@@ -211,47 +211,7 @@ kbd {
   margin-left: auto;
 }
 
-/* History window: the sidebar on the window's material, the content pane opaque. */
-
-.layout {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  height: 100vh;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--sidebar-background);
-  border-right: 1px solid var(--separator);
-}
-
-/* The window buttons take the left of the sidebar's toolbar row. */
-.sidebar > .toolbar {
-  padding-left: var(--window-buttons-inset);
-}
-
-.sidebar-header {
-  display: grid;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-3);
-}
-
-.sidebar-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.sidebar-tools {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.search {
-  width: 100%;
-}
+/* History window: the three panes are laid out in history.css; the content pane is opaque. */
 
 .content {
   display: flex;
@@ -901,11 +861,6 @@ input.title-input {
   margin: var(--space-1) 0 0;
 }
 
-.sidebar-scroll > .error,
-.sidebar-scroll > .empty {
-  padding: 0 var(--space-4);
-}
-
 /* Floating Provisional Transcript window, on the HUD material. */
 
 .live {
@@ -1080,104 +1035,7 @@ input.title-input {
   margin-left: 6px;
 }
 
-/* Folders (sidebar filter, drop targets) and the Folder menu of a Meeting. */
-
-.folders {
-  padding: 0 var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--separator);
-  margin-bottom: var(--space-2);
-}
-
-.folder-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.folder-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 28px;
-  text-align: left;
-  background: none;
-  border: 1px solid transparent;
-  box-shadow: none;
-  border-radius: var(--radius-row);
-  padding: 0 var(--space-3);
-}
-
-.folder-item:hover {
-  background: var(--hover-fill);
-}
-
-.folder-item.selected {
-  background: var(--selected-fill);
-}
-
-.folder-item.drop-target {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-}
-
-/* Dragging over a Folder's name or count must not count as leaving the Folder (no flicker). */
-.folder-item > * {
-  pointer-events: none;
-}
-
-.folder-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.folder-count {
-  color: var(--secondary-label);
-  font: var(--font-callout);
-  font-variant-numeric: tabular-nums;
-}
-
-.folders .link-button {
-  padding: 2px var(--space-3);
-}
-
-.folder-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.folder-actions.confirm {
-  display: grid;
-  gap: 6px;
-  margin: 6px var(--space-1) 0;
-  padding: var(--space-2) 10px;
-}
-
-.folder-actions.confirm button {
-  justify-self: start;
-}
-
-.folder-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px var(--space-1) 0;
-  flex-basis: 100%;
-}
-
-.folder-form .search {
-  flex: 1 1 100%;
-}
-
-.folders .error {
-  flex-basis: 100%;
-  margin: var(--space-1) 0 0;
-  padding: 0 var(--space-1);
-  font: var(--font-callout);
-}
+/* The Folder menu of a Meeting (the sidebar's Folders are in history.css). */
 
 .folder-picker {
   display: flex;

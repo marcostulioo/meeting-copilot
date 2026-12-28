@@ -215,7 +215,7 @@ describe('the auto-export control in the Settings window', () => {
 
   test('is no longer in the history window', async () => {
     render(<HistoryWindow />)
-    await screen.findByRole('button', { name: 'Settings…' })
+    await screen.findByText(/No Meetings yet/)
 
     expect(screen.queryByRole('checkbox', { name: /Export each Meeting/ })).not.toBeInTheDocument()
   })

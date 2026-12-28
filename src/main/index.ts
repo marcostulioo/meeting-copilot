@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, Menu } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMeetingEngine, type MeetingEngine } from '../engine'
@@ -8,6 +8,7 @@ import type { Recorder } from '../recorder/recorder'
 import models from '../shared/models.json'
 import { startDiarizationUtilityProcess } from './diarization-process'
 import { startEmbeddingUtilityProcess } from './embedding-process'
+import { appMenuTemplate } from './app-menu'
 import { registerIpc } from './ipc'
 import { startMenuBar } from './menu-bar'
 import { safeStorageEncryptor } from './secret-encryptor'
@@ -15,7 +16,9 @@ import { registerSetupIpc, setupStatus } from './setup'
 import {
   isAppWindowOpen,
   openHistoryWindow,
+  openSettingsWindow,
   openSetupWindow,
+  sendHistoryCommand,
   showProvisionalTranscriptWindow
 } from './windows'
 
@@ -95,6 +98,15 @@ void app.whenReady().then(() => {
   callDetection = menuBar.callDetection
   registerIpc(engine, recorder, menuBar.shortcut, callDetection)
   registerSetupIpc(engine, modelsDir)
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      appMenuTemplate(
+        app.name,
+        { openSettings: () => void openSettingsWindow(), historyCommand: sendHistoryCommand },
+        { dev: !app.isPackaged }
+      )
+    )
+  )
   if (!setupStatus(engine, modelsDir).ready) openSetupWindow()
   else if (opensHistoryAtLaunch(engine.listMeetings())) openHistoryWindow()
   // Whatever starts a live Meeting (menu bar, shortcut), its Provisional Transcript window opens.

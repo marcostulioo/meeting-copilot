@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
 import { join } from 'node:path'
 import {
   IMPORTABLE_EXTENSIONS,
@@ -15,7 +15,14 @@ import type { Recorder } from '../recorder/recorder'
 import type { GlobalShortcut } from '../recorder/global-shortcut'
 import { privacySettingsUrl } from '../recorder/warnings'
 import { assistantConfig, locationWarning } from '../mcp/config'
-import { IpcChannel, type AssistantConfig, type ImportResult } from '../shared/ipc'
+import {
+  IpcChannel,
+  type AssistantConfig,
+  type Confirmation,
+  type ContextMenuItem,
+  type ImportResult
+} from '../shared/ipc'
+import { contextMenuTemplate } from './context-menu'
 import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
@@ -26,7 +33,7 @@ export function registerIpc(
   callDetection: CallDetection
 ): void {
   ipcMain.handle(IpcChannel.listMeetings, (_event, scope?: FolderScope) =>
-    engine.listMeetings(scope)
+    engine.listMeetingItems(scope)
   )
   ipcMain.handle(IpcChannel.getMeeting, (_event, id: string) => engine.getMeeting(id))
   ipcMain.handle(IpcChannel.searchMeetings, (_event, query: string, scope?: FolderScope) =>
@@ -172,6 +179,33 @@ export function registerIpc(
       ? await dialog.showOpenDialog(parent, options)
       : await dialog.showOpenDialog(options)
     return canceled || filePaths.length === 0 ? null : filePaths[0]
+  })
+
+  ipcMain.handle(
+    IpcChannel.showContextMenu,
+    (event, items: ContextMenuItem[]) =>
+      new Promise<string | null>((resolve) => {
+        const menu = Menu.buildFromTemplate(contextMenuTemplate(items, resolve))
+        const window = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        // The menu closes before the chosen item's click runs: answer null only after it, so a
+        // choice wins (a settled promise ignores the later null).
+        menu.popup({ window, callback: () => setTimeout(() => resolve(null), 0) })
+      })
+  )
+  ipcMain.handle(IpcChannel.confirm, async (event, confirmation: Confirmation) => {
+    const options: Electron.MessageBoxOptions = {
+      type: 'warning',
+      message: confirmation.message,
+      detail: confirmation.detail,
+      buttons: [confirmation.confirm, 'Cancel'],
+      defaultId: 0,
+      cancelId: 1
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    const { response } = parent
+      ? await dialog.showMessageBox(parent, options)
+      : await dialog.showMessageBox(options)
+    return response === 0
   })
 
   engine.subscribe((engineEvent) => {

@@ -1,0 +1,313 @@
+/*
+ * The history window's three panes: the sidebar on the window's material, the Meeting list and
+ * the detail, opaque. Loaded after styles.css. Like it, only tokens (tokens.css), never a literal
+ * colour (a test checks it). Pane widths come from Panes.tsx as --sidebar-width and --list-width.
+ */
+
+.layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) var(--list-width) minmax(0, 1fr);
+  height: 100vh;
+}
+
+/* Sidebar: Recent, Ask, then the Folders. */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--sidebar-background);
+  border-right: 1px solid var(--separator);
+}
+
+/* The window buttons take the left of the sidebar's toolbar row. */
+.sidebar > .toolbar {
+  padding-left: var(--window-buttons-inset);
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-2) var(--space-4);
+}
+
+.sidebar-list {
+  display: grid;
+  gap: 1px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  text-align: left;
+  color: var(--label);
+  background: none;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: var(--radius-row);
+}
+
+.sidebar-item:hover {
+  background: var(--hover-fill);
+}
+
+.sidebar-item.selected,
+.sidebar-item.selected:active:not(:disabled) {
+  background: var(--selected-fill);
+}
+
+.sidebar-item.drop-target {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+/* Dragging over a Folder's icon, name or count must not count as leaving it (no flicker). */
+.sidebar-item > * {
+  pointer-events: none;
+}
+
+/* Sidebar icons take the accent, as macOS sidebars do. */
+.sidebar-item .icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.sidebar-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-count {
+  color: var(--secondary-label);
+  font: var(--font-callout);
+}
+
+.sidebar-heading {
+  margin: var(--space-4) var(--space-2) var(--space-1);
+  color: var(--secondary-label);
+  font: var(--font-caption);
+  font-weight: 600;
+}
+
+.sidebar-item.new-folder,
+.sidebar-item.new-folder .icon {
+  color: var(--secondary-label);
+}
+
+.folder-form {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-1);
+}
+
+.folder-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.folders .error {
+  padding: var(--space-1) var(--space-2);
+  font: var(--font-callout);
+}
+
+/* Meeting list: a toolbar with the list's name, the search and filter, the grouped rows. */
+
+.list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--content-background);
+  border-right: 1px solid var(--separator);
+}
+
+.toolbar-button {
+  min-height: var(--control-height-small);
+  padding: 0 var(--space-2);
+  color: var(--accent);
+  font: var(--font-callout);
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.toolbar-button:hover {
+  background: var(--hover-fill);
+}
+
+.list-filters {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--separator);
+}
+
+.list-filters input[type='search'] {
+  width: 100%;
+}
+
+.chips {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.chip {
+  min-height: var(--control-height-small);
+  padding: 0 var(--space-2);
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  background: none;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-pressed='true']:active:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-tint);
+  border-color: transparent;
+}
+
+.chip.drop-target {
+  border-color: var(--accent);
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.list-scroll > .error,
+.list-scroll > .notice {
+  margin: var(--space-2) var(--space-4) 0;
+  font: var(--font-callout);
+}
+
+.list-scroll > .notice {
+  color: var(--secondary-label);
+}
+
+.empty-list {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+/* Day headings stay in view while their Meetings scroll under them. */
+.day-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--content-background);
+}
+
+.day-group h2 {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--secondary-label);
+  font: var(--font-caption);
+  font-weight: 600;
+}
+
+.meeting-list .meeting-item {
+  gap: 3px;
+}
+
+.meeting-row-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.meeting-row-line .meeting-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meeting-duration,
+.meeting-when {
+  flex: none;
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  font-variant-numeric: tabular-nums;
+}
+
+.meeting-when {
+  margin-left: auto;
+}
+
+.meeting-preview {
+  overflow: hidden;
+  color: var(--secondary-label);
+  font: var(--font-callout);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The dots' colours come from speakers.css. */
+.speaker-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.meeting-rename {
+  flex: 1;
+  padding: var(--space-1);
+}
+
+.meeting-rename input {
+  width: 100%;
+}
+
+/* Pane dividers: a wide grip over the pane border that turns accent on hover or focus. */
+
+.pane-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 9px;
+  margin-left: -5px;
+  cursor: col-resize;
+  -webkit-app-region: no-drag;
+}
+
+.pane-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--duration-short) var(--ease);
+}
+
+.pane-divider:hover::after,
+.pane-divider:focus-visible::after {
+  background: var(--accent);
+}
+
+.pane-divider:focus-visible {
+  outline: none;
+}

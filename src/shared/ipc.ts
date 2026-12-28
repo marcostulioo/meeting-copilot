@@ -11,6 +11,7 @@ import type {
   FolderScope,
   Meeting,
   MeetingDetail,
+  MeetingListItem,
   SearchHit,
   Segment,
   Settings,
@@ -69,6 +70,9 @@ export const IpcChannel = {
   getSetupStatus: 'setup:get-status',
   downloadModels: 'setup:download-models',
   setupProgress: 'setup:progress',
+  showContextMenu: 'menu:show-context-menu',
+  confirm: 'dialog:confirm',
+  historyCommand: 'history:command',
   engineEvent: 'engine:event'
 } as const
 
@@ -111,6 +115,35 @@ export interface CallDetectionStatus {
   recentMicrophoneApps: AudioApp[]
 }
 
+/**
+ * An item of a native context menu the renderer asks the main process to show. The main process
+ * only draws it and answers with the `id` of the item the User chose; what that does is the
+ * renderer's decision.
+ */
+export type ContextMenuItem =
+  | { type: 'separator' }
+  | {
+      type?: 'item'
+      /** Answered when chosen; items with a submenu have none. */
+      id?: string
+      label: string
+      enabled?: boolean
+      /** Shows a check mark, e.g. the Folder a Meeting is in. */
+      checked?: boolean
+      submenu?: ContextMenuItem[]
+    }
+
+/** A question the main process asks as a native sheet on the window, e.g. before a delete. */
+export interface Confirmation {
+  message: string
+  detail: string
+  /** The label of the button that goes ahead, e.g. "Delete Meeting". */
+  confirm: string
+}
+
+/** What the app menu asks the history window to do (Settings… opens its window directly). */
+export type HistoryCommand = 'import-audio' | 'new-folder' | 'copy-as-context'
+
 export interface ImportResult {
   imported: Meeting[]
   /** Files the engine refused, with the reason. */
@@ -118,8 +151,11 @@ export interface ImportResult {
 }
 
 export interface MeetingCopilotApi {
-  /** All Meetings, or those in one Folder (or in none) when given a scope. */
-  listMeetings(scope?: FolderScope): Promise<Meeting[]>
+  /**
+   * All Meetings, or those in one Folder (or in none) when given a scope, each with a one-line
+   * Summary preview and its Speakers for the Meeting list.
+   */
+  listMeetings(scope?: FolderScope): Promise<MeetingListItem[]>
   getMeeting(id: string): Promise<MeetingDetail | undefined>
   /** Searches all Meetings, or those in one Folder (or in none) when given a scope. */
   searchMeetings(query: string, scope?: FolderScope): Promise<SearchHit[]>
@@ -229,6 +265,18 @@ export interface MeetingCopilotApi {
   downloadModels(): Promise<SetupStatus>
   /** Returns a function that unsubscribes. */
   onSetupProgress(listener: (progress: DownloadProgress) => void): () => void
+  /**
+   * Shows a native context menu at the pointer; resolves with the `id` of the item the User
+   * chose, or null when they dismissed it.
+   */
+  showContextMenu(items: ContextMenuItem[]): Promise<string | null>
+  /** Asks the User to confirm as a native sheet; resolves with whether they went ahead. */
+  confirm(confirmation: Confirmation): Promise<boolean>
+  /**
+   * The app menu's commands for the history window (Import Audio…, New Folder, Copy as
+   * Context…). Returns a function that unsubscribes.
+   */
+  onHistoryCommand(listener: (command: HistoryCommand) => void): () => void
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }

@@ -136,7 +136,7 @@ describe('copying several Meetings as context', () => {
     transcribed('Daily', new Date(2026, 11, 2, 9, 0))
     const renewal = transcribed('Renewal', new Date(2026, 11, 3, 9, 0), { folder: clients })
     render(<HistoryWindow />)
-    const folders = screen.getByRole('navigation', { name: 'Folders' })
+    const folders = screen.getByRole('navigation', { name: 'Sidebar' })
     await userEvent.click(await within(folders).findByRole('button', { name: /Clients/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Copy as context…' }))
 

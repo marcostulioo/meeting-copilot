@@ -54,12 +54,13 @@ const answered = (claims: { text: string; citations: Citation[] }[]): Answer => 
 })
 
 async function openAsk(): Promise<void> {
-  await userEvent.click(await screen.findByRole('button', { name: 'Ask…' }))
+  const sidebar = await screen.findByRole('navigation', { name: 'Sidebar' })
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Ask' }))
 }
 
 async function ask(question: string): Promise<void> {
   await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), question)
-  await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+  await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' }))
 }
 
 const answers = () => screen.getByRole('list', { name: 'Questions and Answers' })
@@ -176,7 +177,7 @@ describe('asking about recent Meetings', () => {
       api.answerWith(async () => ({ kind: 'unavailable', reason }))
       render(<HistoryWindow />)
       await userEvent.click(
-        await within(screen.getByRole('navigation', { name: 'Folders' })).findByRole('button', {
+        await within(screen.getByRole('navigation', { name: 'Sidebar' })).findByRole('button', {
           name: /Clients/
         })
       )
@@ -221,7 +222,7 @@ describe('asking about recent Meetings', () => {
     planning({ folder: clients })
     render(<HistoryWindow />)
     await userEvent.click(
-      await within(screen.getByRole('navigation', { name: 'Folders' })).findByRole('button', {
+      await within(screen.getByRole('navigation', { name: 'Sidebar' })).findByRole('button', {
         name: /Clients/
       })
     )
@@ -246,7 +247,7 @@ describe('asking about recent Meetings', () => {
     expect(within(answers()).getByRole('status')).toHaveTextContent(
       'Looking through your recent Meetings…'
     )
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' })).toBeDisabled()
     await act(async () => held.release())
     expect(
       await within(answers()).findByText(
@@ -285,7 +286,7 @@ describe('asking about recent Meetings', () => {
         'Questions are answered by the Summary provider. Add an OpenRouter API key in Settings, or choose Ollama, to ask.'
       )
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
     expect(api.openSettingsCount).toBe(1)
 
@@ -293,7 +294,7 @@ describe('asking about recent Meetings', () => {
     api.settings = { ...api.settings, openRouterApiKey: 'saved' }
     await act(async () => window.dispatchEvent(new Event('focus')))
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Quem?')
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeEnabled()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' })).toBeEnabled()
   })
 
   test('says what is sent and that nothing is kept', async () => {

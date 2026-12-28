@@ -1,78 +1,124 @@
 import { useState } from 'react'
-import type { Folder, FolderRef, FolderScope } from '../../engine/types'
+import type { Folder, FolderRef } from '../../engine/types'
 import { errorText } from './format'
+import { FolderIcon, PlusIcon } from './icons'
 
 /** The drag data type that carries a Meeting's ID from the list to a Folder. */
 export const MEETING_DRAG_TYPE = 'application/x-meeting-copilot-meeting'
 
-/** Whether two scopes pick the same Meetings (undefined: all of them). */
-const sameScope = (a: FolderScope | undefined, b: FolderScope | undefined): boolean =>
-  a === undefined || b === undefined ? a === b : a.folderId === b.folderId
-
 /**
- * The sidebar's Folders: "All Meetings", "No Folder" and each Folder with its Meeting count, to
- * filter the history by; "New Folder…"; and, for the Folder shown, "Rename…" and "Delete…".
- * Dropping a Meeting on a Folder (or on "No Folder") moves it there.
+ * The sidebar's Folders: each with its icon and Meeting count, to filter the Meeting list by,
+ * and "New Folder". A right click on a Folder offers Rename and Delete (native menu); dropping a
+ * Meeting on a Folder moves it there.
  */
 export function FolderList({
   folders,
-  scope,
+  selectedId,
+  creating,
+  onCreatingChange,
   onSelect,
   onChanged,
+  onDeleted,
   onMove
 }: {
   folders: Folder[]
-  scope: FolderScope | undefined
-  onSelect(scope: FolderScope | undefined): void
+  /** The Folder the list shows, highlighted; null for none. */
+  selectedId: string | null
+  /** Whether the "New Folder" name field is open (the app menu opens it too). */
+  creating: boolean
+  onCreatingChange(creating: boolean): void
+  onSelect(folderId: string): void
   /** After a Folder was created, renamed or deleted. */
   onChanged(): Promise<void>
+  onDeleted(folderId: string): void
   onMove(meetingId: string, folderId: string | null): Promise<void>
 }): React.JSX.Element {
   const api = window.meetingCopilot
-  const selected = scope?.folderId ? folders.find((f) => f.id === scope.folderId) : undefined
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   async function create(name: string): Promise<void> {
     const folder = await api.createFolder(name)
     await onChanged()
-    onSelect({ folderId: folder.id })
+    onSelect(folder.id)
+  }
+
+  async function rename(folder: Folder, name: string): Promise<void> {
+    await api.renameFolder(folder.id, name)
+    await onChanged()
+  }
+
+  async function remove(folder: Folder): Promise<void> {
+    const meetings = folder.meetingCount === 1 ? '1 Meeting' : `${folder.meetingCount} Meetings`
+    const confirmed = await api.confirm({
+      message: `Delete the Folder “${folder.name}”?`,
+      detail: `Its ${meetings} stay, in no Folder.`,
+      confirm: 'Delete Folder'
+    })
+    if (!confirmed) return
+    try {
+      await api.deleteFolder(folder.id)
+      onDeleted(folder.id)
+      await onChanged()
+    } catch (failure) {
+      setError(`Could not delete the Folder “${folder.name}”: ${errorText(failure)}`)
+    }
+  }
+
+  async function showMenu(folder: Folder): Promise<void> {
+    setError(null)
+    const choice = await api.showContextMenu([
+      { id: 'rename', label: 'Rename…' },
+      { type: 'separator' },
+      { id: 'delete', label: 'Delete…' }
+    ])
+    if (choice === 'rename') setRenamingId(folder.id)
+    else if (choice === 'delete') await remove(folder)
   }
 
   return (
-    <nav className="folders" aria-label="Folders">
-      <ul className="folder-list">
-        <FolderRow
-          label="All Meetings"
-          active={scope === undefined}
-          onClick={() => onSelect(undefined)}
-        />
-        <FolderRow
-          label="No Folder"
-          active={sameScope(scope, { folderId: null })}
-          onClick={() => onSelect({ folderId: null })}
-          onDropMeeting={(meetingId) => void onMove(meetingId, null)}
-        />
-        {folders.map((folder) => (
-          <FolderRow
-            key={folder.id}
-            label={folder.name}
-            count={folder.meetingCount}
-            active={sameScope(scope, { folderId: folder.id })}
-            onClick={() => onSelect({ folderId: folder.id })}
-            onDropMeeting={(meetingId) => void onMove(meetingId, folder.id)}
-          />
-        ))}
+    <section className="folders" aria-labelledby="folders-heading">
+      <h2 id="folders-heading" className="sidebar-heading">
+        Folders
+      </h2>
+      <ul className="sidebar-list" aria-label="Folders">
+        {folders.map((folder) =>
+          folder.id === renamingId ? (
+            <li key={folder.id}>
+              <NameForm
+                initial={folder.name}
+                submit="Save"
+                onSubmit={(name) => rename(folder, name)}
+                onClose={() => setRenamingId(null)}
+              />
+            </li>
+          ) : (
+            <FolderRow
+              key={folder.id}
+              label={folder.name}
+              count={folder.meetingCount}
+              active={folder.id === selectedId}
+              onClick={() => onSelect(folder.id)}
+              onContextMenu={() => void showMenu(folder)}
+              onDropMeeting={(meetingId) => void onMove(meetingId, folder.id)}
+            />
+          )
+        )}
       </ul>
-      {selected ? (
-        <FolderActions
-          key={selected.id}
-          folder={selected}
-          onChanged={onChanged}
-          onDeleted={() => onSelect(undefined)}
-        />
+      {creating ? (
+        <NameForm submit="Create" onSubmit={create} onClose={() => onCreatingChange(false)} />
       ) : (
-        <NameForm action="New Folder…" submit="Create" onSubmit={create} />
+        <button
+          type="button"
+          className="sidebar-item new-folder"
+          onClick={() => onCreatingChange(true)}
+        >
+          <PlusIcon />
+          <span className="sidebar-label">New Folder</span>
+        </button>
       )}
-    </nav>
+      {error && <p className="error">{error}</p>}
+    </section>
   )
 }
 
@@ -81,18 +127,18 @@ function FolderRow({
   count,
   active,
   onClick,
+  onContextMenu,
   onDropMeeting
 }: {
   label: string
-  count?: number
+  count: number
   active: boolean
   onClick(): void
-  onDropMeeting?(meetingId: string): void
+  onContextMenu(): void
+  onDropMeeting(meetingId: string): void
 }): React.JSX.Element {
-  const [dropping, setDropping] = useState(false)
-  const accepts = (event: React.DragEvent): boolean =>
-    onDropMeeting !== undefined && event.dataTransfer.types.includes(MEETING_DRAG_TYPE)
-  const classes = ['folder-item', active && 'selected', dropping && 'drop-target']
+  const drop = useMeetingDrop(onDropMeeting)
+  const classes = ['sidebar-item', active && 'selected', drop.over && 'drop-target']
   return (
     <li>
       <button
@@ -100,146 +146,94 @@ function FolderRow({
         className={classes.filter(Boolean).join(' ')}
         aria-pressed={active}
         onClick={onClick}
-        onDragOver={(event) => {
-          if (!accepts(event)) return
+        onContextMenu={(event) => {
           event.preventDefault()
-          event.dataTransfer.dropEffect = 'move'
-          setDropping(true)
+          onContextMenu()
         }}
-        onDragLeave={() => setDropping(false)}
-        onDrop={(event) => {
-          setDropping(false)
-          const meetingId = event.dataTransfer.getData(MEETING_DRAG_TYPE)
-          if (!onDropMeeting || !meetingId) return
-          event.preventDefault()
-          onDropMeeting(meetingId)
-        }}
+        {...drop.handlers}
       >
-        <span className="folder-name">{label}</span>
-        {count !== undefined && <span className="folder-count">{count}</span>}
+        <FolderIcon />
+        <span className="sidebar-label">{label}</span>
+        <span className="folder-count">{count}</span>
       </button>
     </li>
   )
 }
 
-/** A button that opens a one-field form for a Folder name; the engine checks the name. */
+/**
+ * Makes an element a place to drop a Meeting dragged from the list: `over` while one hovers it.
+ * Anything else dragged (a file) is ignored.
+ */
+export function useMeetingDrop(onDropMeeting: (meetingId: string) => void): {
+  over: boolean
+  handlers: Pick<React.DOMAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>
+} {
+  const [over, setOver] = useState(false)
+  return {
+    over,
+    handlers: {
+      onDragOver(event) {
+        if (!event.dataTransfer.types.includes(MEETING_DRAG_TYPE)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+        setOver(true)
+      },
+      onDragLeave: () => setOver(false),
+      onDrop(event) {
+        setOver(false)
+        const meetingId = event.dataTransfer.getData(MEETING_DRAG_TYPE)
+        if (!meetingId) return
+        event.preventDefault()
+        onDropMeeting(meetingId)
+      }
+    }
+  }
+}
+
+/** A one-field form for a Folder name; the engine checks the name. Escape or Cancel closes it. */
 function NameForm({
-  action,
   submit,
   initial = '',
-  onSubmit
+  onSubmit,
+  onClose
 }: {
-  action: string
   submit: string
   initial?: string
   onSubmit(name: string): Promise<void>
+  onClose(): void
 }): React.JSX.Element {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<string | null>(null)
-
-  function cancel(): void {
-    setDraft(null)
-    setError(null)
-  }
 
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()
-    if (draft === null) return
     try {
       await onSubmit(draft)
-      cancel()
+      onClose()
     } catch (failure) {
       setError(errorText(failure))
     }
   }
 
-  if (draft === null) {
-    return (
-      <button type="button" className="link-button" onClick={() => setDraft(initial)}>
-        {action}
-      </button>
-    )
-  }
   return (
     <form className="folder-form" onSubmit={save}>
       <input
         aria-label="Folder name"
-        className="search"
         value={draft}
         autoFocus
         onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === 'Escape' && cancel()}
+        onKeyDown={(event) => event.key === 'Escape' && onClose()}
       />
-      <button type="submit" disabled={draft.trim() === ''}>
-        {submit}
-      </button>
-      <button type="button" onClick={cancel}>
-        Cancel
-      </button>
-      {error && <p className="error">{error}</p>}
-    </form>
-  )
-}
-
-/** "Rename…" and "Delete…" (with confirmation) for the Folder the history shows. */
-function FolderActions({
-  folder,
-  onChanged,
-  onDeleted
-}: {
-  folder: Folder
-  onChanged(): Promise<void>
-  onDeleted(): void
-}): React.JSX.Element {
-  const api = window.meetingCopilot
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function rename(name: string): Promise<void> {
-    await api.renameFolder(folder.id, name)
-    await onChanged()
-  }
-
-  async function remove(): Promise<void> {
-    setError(null)
-    try {
-      await api.deleteFolder(folder.id)
-      onDeleted()
-      await onChanged()
-    } catch (failure) {
-      setError(errorText(failure))
-      setConfirming(false)
-    }
-  }
-
-  if (confirming) {
-    const meetings = folder.meetingCount === 1 ? '1 Meeting' : `${folder.meetingCount} Meetings`
-    return (
-      <div
-        className="folder-actions confirm"
-        role="alertdialog"
-        aria-label={`Delete the Folder “${folder.name}”?`}
-      >
-        <p>
-          Delete the Folder “{folder.name}”? Its {meetings} stay, in no Folder.
-        </p>
-        <button type="button" className="danger" onClick={remove}>
-          Delete Folder
-        </button>
-        <button type="button" onClick={() => setConfirming(false)}>
+      <div className="folder-form-actions">
+        <button type="button" onClick={onClose}>
           Cancel
         </button>
+        <button type="submit" disabled={draft.trim() === ''}>
+          {submit}
+        </button>
       </div>
-    )
-  }
-  return (
-    <div className="folder-actions">
-      <NameForm action="Rename…" submit="Save" initial={folder.name} onSubmit={rename} />
-      <button type="button" className="link-button danger" onClick={() => setConfirming(true)}>
-        Delete…
-      </button>
-      {error && <p className="error">Could not delete this Folder: {error}</p>}
-    </div>
+      {error && <p className="error">{error}</p>}
+    </form>
   )
 }
 
