@@ -1,8 +1,9 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { join } from 'node:path'
+import { windowChrome, type WindowKind } from './window-chrome'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
-type Page = 'history' | 'settings' | 'live' | 'setup'
+type Page = WindowKind
 
 const openWindows = new Map<Page, BrowserWindow>()
 
@@ -39,6 +40,11 @@ function openWindow(
 
   const window = new BrowserWindow({
     ...options,
+    ...windowChrome(page, {
+      dark: nativeTheme.shouldUseDarkColors,
+      reduceTransparency: nativeTheme.prefersReducedTransparency,
+      increaseContrast: nativeTheme.shouldUseHighContrastColors
+    }),
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -96,8 +102,7 @@ export function showProvisionalTranscriptWindow(): BrowserWindow {
       minHeight: 260,
       alwaysOnTop: true,
       fullscreenable: false,
-      minimizable: false,
-      titleBarStyle: 'hiddenInset'
+      minimizable: false
     },
     (window) => {
       window.setAlwaysOnTop(true, 'floating')

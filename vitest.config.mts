@@ -72,6 +72,15 @@ export default defineConfig(({ mode }) => {
           }
         },
         {
+          test: {
+            // Unit tests of the main process's pure helpers (window chrome) and of the design
+            // tokens every window shares (accent and Speaker contrast).
+            name: 'main',
+            include: ['tests/main/**/*.test.ts'],
+            environment: 'node'
+          }
+        },
+        {
           plugins: [react()],
           test: {
             name: 'renderer',

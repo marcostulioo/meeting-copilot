@@ -250,18 +250,9 @@ export function HistoryWindow(): React.JSX.Element {
   return (
     <div className="layout">
       <aside className="sidebar">
+        {/* The window buttons sit in this row of the hidden title bar; it moves the window. */}
+        <div className="toolbar" />
         <header className="sidebar-header">
-          <div className="sidebar-title">
-            <h1>Meetings</h1>
-            <div className="sidebar-actions">
-              <button type="button" onClick={importAudio}>
-                Import audio…
-              </button>
-              <button type="button" onClick={() => void api.openSettings()}>
-                Settings…
-              </button>
-            </div>
-          </div>
           <input
             type="search"
             className="search"
@@ -290,98 +281,113 @@ export function HistoryWindow(): React.JSX.Element {
             )}
           </div>
         </header>
-        <FolderList
-          folders={folders}
-          scope={scope}
-          onSelect={setScope}
-          onChanged={refreshSelected}
-          onMove={dropMeeting}
-        />
-        {selecting && (
-          <ContextCopyPanel
-            meetings={readyMeetings}
-            ticked={ticked}
-            onTick={setTicked}
-            onClose={() => {
-              setSelecting(false)
-              setTicked(new Set())
-            }}
+        <div className="sidebar-scroll">
+          <FolderList
+            folders={folders}
+            scope={scope}
+            onSelect={setScope}
+            onChanged={refreshSelected}
+            onMove={dropMeeting}
           />
-        )}
-        {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
-        <InterruptedMeetings meetings={allMeetings.filter((m) => m.stage === 'interrupted')} />
-        {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
-        {importError && <p className="error">{importError}</p>}
-        {exportFailure && <p className="error">{exportFailure}</p>}
-        {searching && searchError && <p className="error">Search failed: {searchError}</p>}
-        {searching ? (
-          hits && <SearchResults query={query} hits={hits} onOpen={open} />
-        ) : meetings.length === 0 ? (
-          <p className="empty">{emptyListText(scope, folders)}</p>
-        ) : (
-          <ul className="meeting-list" aria-label="Meetings">
-            {meetings.map((meeting) => (
-              <li key={meeting.id} className={selecting ? 'selectable' : undefined}>
-                {selecting && meeting.stage === 'ready' && (
-                  <input
-                    type="checkbox"
-                    aria-label={meeting.title ?? UNTITLED}
-                    checked={ticked.has(meeting.id)}
-                    onChange={() => toggle(meeting.id)}
-                  />
-                )}
-                <button
-                  type="button"
-                  className={meeting.id === selectedId ? 'meeting-item selected' : 'meeting-item'}
-                  onClick={() => open(meeting.id, null)}
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(MEETING_DRAG_TYPE, meeting.id)
-                    event.dataTransfer.effectAllowed = 'move'
-                  }}
-                >
-                  <span className="meeting-title">{meeting.title ?? UNTITLED}</span>
-                  <span className="meeting-meta">
-                    {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)}
-                  </span>
-                  <StageBadge meeting={meeting} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
-      <main className="detail">
-        {askOpen ? (
-          <AskPanel
-            asked={asked}
-            onAsk={askQuestion}
-            onRetry={retryQuestion}
-            folderName={scopeName(scope, folders)}
-            onOpenCitation={openCitation}
-          />
-        ) : detail ? (
-          <>
-            {fromCitation && (
-              <button type="button" className="link-button back" onClick={() => setAskOpen(true)}>
-                ← Back to Questions
-              </button>
-            )}
-            <MeetingView
-              key={detail.id}
-              meeting={detail}
-              folders={folders}
-              onMove={(folderId) => moveMeeting(detail.id, folderId)}
-              highlight={highlight}
-              onChanged={refreshSelected}
-              // The engine's "meeting-deleted" event updates the list and closes the Meeting.
-              onDelete={() => api.deleteMeeting(detail.id)}
+          {selecting && (
+            <ContextCopyPanel
+              meetings={readyMeetings}
+              ticked={ticked}
+              onTick={setTicked}
+              onClose={() => {
+                setSelecting(false)
+                setTicked(new Set())
+              }}
             />
-          </>
-        ) : (
-          <p className="empty">Select a Meeting to see its transcript.</p>
-        )}
-      </main>
+          )}
+          {/* Shown whatever the Folder, so an interrupted Meeting is never out of sight. */}
+          <InterruptedMeetings meetings={allMeetings.filter((m) => m.stage === 'interrupted')} />
+          {moveError && <p className="error">Could not move the Meeting: {moveError}</p>}
+          {importError && <p className="error">{importError}</p>}
+          {exportFailure && <p className="error">{exportFailure}</p>}
+          {searching && searchError && <p className="error">Search failed: {searchError}</p>}
+          {searching ? (
+            hits && <SearchResults query={query} hits={hits} onOpen={open} />
+          ) : meetings.length === 0 ? (
+            <p className="empty">{emptyListText(scope, folders)}</p>
+          ) : (
+            <ul className="meeting-list" aria-label="Meetings">
+              {meetings.map((meeting) => (
+                <li key={meeting.id} className={selecting ? 'selectable' : undefined}>
+                  {selecting && meeting.stage === 'ready' && (
+                    <input
+                      type="checkbox"
+                      aria-label={meeting.title ?? UNTITLED}
+                      checked={ticked.has(meeting.id)}
+                      onChange={() => toggle(meeting.id)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className={meeting.id === selectedId ? 'meeting-item selected' : 'meeting-item'}
+                    onClick={() => open(meeting.id, null)}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(MEETING_DRAG_TYPE, meeting.id)
+                      event.dataTransfer.effectAllowed = 'move'
+                    }}
+                  >
+                    <span className="meeting-title">{meeting.title ?? UNTITLED}</span>
+                    <span className="meeting-meta">
+                      {formatDate(meeting.createdAt)} · {formatDuration(meeting.durationMs)}
+                    </span>
+                    <StageBadge meeting={meeting} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+      <div className="content">
+        <header className="toolbar">
+          <h1>Meetings</h1>
+          <div className="toolbar-actions">
+            <button type="button" onClick={importAudio}>
+              Import audio…
+            </button>
+            <button type="button" onClick={() => void api.openSettings()}>
+              Settings…
+            </button>
+          </div>
+        </header>
+        <main className="detail">
+          {askOpen ? (
+            <AskPanel
+              asked={asked}
+              onAsk={askQuestion}
+              onRetry={retryQuestion}
+              folderName={scopeName(scope, folders)}
+              onOpenCitation={openCitation}
+            />
+          ) : detail ? (
+            <>
+              {fromCitation && (
+                <button type="button" className="link-button back" onClick={() => setAskOpen(true)}>
+                  ← Back to Questions
+                </button>
+              )}
+              <MeetingView
+                key={detail.id}
+                meeting={detail}
+                folders={folders}
+                onMove={(folderId) => moveMeeting(detail.id, folderId)}
+                highlight={highlight}
+                onChanged={refreshSelected}
+                // The engine's "meeting-deleted" event updates the list and closes the Meeting.
+                onDelete={() => api.deleteMeeting(detail.id)}
+              />
+            </>
+          ) : (
+            <p className="empty">Select a Meeting to see its transcript.</p>
+          )}
+        </main>
+      </div>
     </div>
   )
 }

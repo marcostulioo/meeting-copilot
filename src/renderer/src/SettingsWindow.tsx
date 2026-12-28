@@ -52,11 +52,16 @@ export function SettingsWindow(): React.JSX.Element {
 
   return (
     <main className="settings">
-      <h1>Settings</h1>
-      <RecordingPermissions />
-      {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
-      {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
-      <AssistantSetting />
+      {/* The window buttons sit in this row of the hidden title bar; it moves the window. */}
+      <header className="toolbar">
+        <h1>Settings</h1>
+      </header>
+      <div className="settings-body">
+        <RecordingPermissions />
+        {loadError && <p className="error">Could not load the Settings: {loadError}</p>}
+        {settings && <SummarySettings settings={settings} onSaved={setSettings} />}
+        <AssistantSetting />
+      </div>
     </main>
   )
 }

@@ -1,0 +1,180 @@
+/*
+ * Design tokens: the one place colour, type, space, radius, material and motion are defined.
+ * Every window's styles (styles.css) use these variables and never a literal colour; a test
+ * (tests/main/design-tokens.test.ts) checks that and measures the contrast of the accent, the
+ * Speaker palette and the labels on every surface. Values follow .scratch/v1.2/plan.md.
+ *
+ * Light values come first; `@media (prefers-color-scheme: dark)` redefines every colour.
+ * Reduced transparency and increased contrast turn every material opaque at the end.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Accent: a fixed purple (the User's choice), never the system accent. Recording stays red. */
+  --accent: #820ad1;
+  --accent-hover: #6f08b3;
+  --accent-tint: #820ad11f;
+  --on-accent: #ffffff;
+
+  /*
+   * Speaker palette (ticket 40 assigns them). Each keeps 3:1 on the sidebar and the content
+   * pane. "Me" is neutral on purpose; Speaker 4 is rose, not plum, so none looks like the accent.
+   */
+  --speaker-me: #7c7c80; /* graphite */
+  --speaker-1: #2f7fa8; /* harbor */
+  --speaker-2: #4e8a3e; /* moss */
+  --speaker-3: #a66d1c; /* amber */
+  --speaker-4: #b8456f; /* rose */
+  --speaker-5: #b04a3a; /* brick */
+
+  /* Surfaces. The content pane is always opaque: no glass in content. */
+  --content-background: #ffffff;
+  /* Window chrome where no material shows (Settings, first-run). Main's window-chrome.ts matches. */
+  --window-background: #ececec;
+  /* The sidebar lets the window's sidebar material show; the opaque colour replaces it when needed. */
+  --sidebar-background: transparent;
+  --sidebar-opaque: #e5e5e7;
+  /* The floating window lets its HUD material show. */
+  --hud-background: transparent;
+  --hud-opaque: #ececec;
+  /* Grouped rows (Settings sections, notices) and text fields. */
+  --group-background: rgb(0 0 0 / 0.03);
+  --field-background: #ffffff;
+  --control-background: #ffffff;
+  --control-border: rgb(0 0 0 / 0.16);
+  --control-shadow: 0 0.5px 1px rgb(0 0 0 / 0.12);
+  /* Row hover and the selected row of a list that has no focus. */
+  --hover-fill: rgb(0 0 0 / 0.05);
+  --selected-fill: var(--accent-tint);
+  --separator: rgb(0 0 0 / 0.1);
+
+  /* Labels, like AppKit's label colours (secondary darkened a little to keep 4.5:1 everywhere). */
+  --label: rgb(0 0 0 / 0.85);
+  --secondary-label: rgb(0 0 0 / 0.62);
+  --tertiary-label: rgb(0 0 0 / 0.3);
+
+  /* Status. Recording uses system red; status text uses the darker, readable variants. */
+  --recording: #ff3b30;
+  --on-recording: #ffffff;
+  --danger-text: #c4001a;
+  --success-text: #176e2d;
+  --warning-text: #ad4500;
+  /* Search matches in an excerpt (find highlight, like the system's). */
+  --find-highlight: rgb(255 204 0 / 0.45);
+
+  /* Type: SF Pro through system-ui, Apple's macOS text styles (size / line height). */
+  --font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-large-title: 700 26px / 32px var(--font-family); /* emphasized */
+  --font-title-3: 600 15px / 20px var(--font-family);
+  --font-headline: 600 13px / 18px var(--font-family);
+  --font-body: 400 13px / 18px var(--font-family);
+  --font-callout: 400 12px / 15px var(--font-family);
+  --font-caption: 400 10px / 13px var(--font-family);
+  --font-code: 400 11px / 15px var(--font-mono);
+
+  /* Space: a 4-pt grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radius: concentric, inner = outer − padding (a 4 px-padded row in a 10 px group gets 6). */
+  --radius-group: 10px;
+  --radius-control: 6px;
+  --radius-row: 6px;
+  --radius-small: 4px;
+  --radius-pill: 999px;
+
+  /* Controls at macOS sizes. */
+  --control-height: 24px;
+  --control-height-small: 20px;
+  --focus-ring-width: 2px;
+
+  /* The toolbar row under the hidden title bar; main's TOOLBAR_HEIGHT must match. */
+  --toolbar-height: 52px;
+  --toolbar-height-compact: 40px;
+  /* Room the window buttons take at the left of a toolbar row (inset + three buttons + gap). */
+  --window-buttons-inset: 84px;
+  --window-buttons-inset-compact: 72px;
+
+  /* Motion: only in answer to an action. */
+  --duration-short: 150ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #b57bff;
+    --accent-hover: #c597ff;
+    --accent-tint: #b57bff2e;
+    --on-accent: #1a0029;
+
+    --speaker-me: #98989d;
+    --speaker-1: #5aa9d6;
+    --speaker-2: #7dbe6a;
+    --speaker-3: #e0a748;
+    --speaker-4: #e27fa6;
+    --speaker-5: #db7a69;
+
+    --content-background: #1e1e1e;
+    --window-background: #2b2b2b;
+    --sidebar-opaque: #2e2e30;
+    --hud-opaque: #2b2b2b;
+    --group-background: rgb(255 255 255 / 0.04);
+    --field-background: rgb(255 255 255 / 0.06);
+    --control-background: rgb(255 255 255 / 0.12);
+    --control-border: rgb(255 255 255 / 0.14);
+    --control-shadow: 0 0.5px 1px rgb(0 0 0 / 0.3);
+    --hover-fill: rgb(255 255 255 / 0.06);
+    --separator: rgb(255 255 255 / 0.12);
+
+    --label: rgb(255 255 255 / 0.88);
+    --secondary-label: rgb(255 255 255 / 0.58);
+    --tertiary-label: rgb(255 255 255 / 0.28);
+
+    --recording: #ff453a;
+    --on-recording: #ffffff;
+    --danger-text: #ff6961;
+    --success-text: #32d74b;
+    --warning-text: #ffb340;
+    --find-highlight: rgb(255 214 10 / 0.35);
+  }
+}
+
+/* Reduced transparency and increased contrast: every material turns opaque. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --sidebar-background: var(--sidebar-opaque);
+    --hud-background: var(--hud-opaque);
+  }
+}
+
+/* Increased contrast: stronger separators, borders and secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgb(0 0 0 / 0.4);
+    --control-border: rgb(0 0 0 / 0.5);
+    --secondary-label: rgb(0 0 0 / 0.78);
+    --focus-ring-width: 3px;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --separator: rgb(255 255 255 / 0.4);
+    --control-border: rgb(255 255 255 / 0.5);
+    --secondary-label: rgb(255 255 255 / 0.78);
+  }
+}
+
+/* Reduced motion: nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-short: 0ms;
+  }
+}
