@@ -124,6 +124,10 @@ _Avoid_: bin, recycle bin, archive, soft delete (in the UI)
 One or more Meetings rendered as Markdown meant to be pasted into, or served to, an assistant app as context: Summary first, then a compact Final Transcript.
 _Avoid_: dump, bundle
 
+**Deep link**:
+A `meetingcopilot://meeting/<id>?t=<seconds>` link that opens the history window at a Meeting, on its Transcript at that moment. The exports and the MCP server write one next to each time, so an Answer from an Assistant can open the app where it points. It can only open a Meeting, never change anything.
+_Avoid_: URL scheme (in the UI), permalink
+
 **Assistant**:
 An app outside Meeting Copilot that the User chats with (e.g. Claude Desktop) and that reads the User's Meetings through Meeting Copilot's read-only MCP server, which the assistant starts and stops itself. What it reads follows the assistant's data policy.
 _Avoid_: client, agent, bot

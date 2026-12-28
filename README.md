@@ -60,6 +60,7 @@ speakers: ['Me', 'Ana']
 source: live
 language: portuguese
 id: '6f1c2a'
+link: 'meetingcopilot://meeting/6f1c2a'
 ---
 
 # Lançamento da versão nova
@@ -70,15 +71,15 @@ _"Me" is the User, who recorded the Meeting._
 
 ### Decisions
 
-- Lançar a versão nova na sexta [0:05]
+- Lançar a versão nova na sexta [0:05](meetingcopilot://meeting/6f1c2a?t=5)
 
 ### Action Items
 
-- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09]
+- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09](meetingcopilot://meeting/6f1c2a?t=9)
 
 ### Open Questions
 
-- O suporte estará pronto? [0:14]
+- O suporte estará pronto? [0:14](meetingcopilot://meeting/6f1c2a?t=14)
 
 ## User Notes
 
@@ -88,12 +89,14 @@ Ana é a PM do app mobile.
 
 ## Final Transcript
 
-[0:00] Me: Bom dia, vamos falar do lançamento.
+[0:00](meetingcopilot://meeting/6f1c2a?t=0) Me: Bom dia, vamos falar do lançamento.
 
-[0:03] Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
+[0:03](meetingcopilot://meeting/6f1c2a?t=3) Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
 
-[0:14] Me: Ainda não sabemos se o suporte estará pronto.
+[0:14](meetingcopilot://meeting/6f1c2a?t=14) Me: Ainda não sabemos se o suporte estará pronto.
 ```
+
+**Deep links.** Every time in the export, in Copy as context and in what the MCP server gives an assistant is a `meetingcopilot://meeting/<id>?t=<seconds>` link: clicking one (in Obsidian, or in Claude's answer) opens Meeting Copilot at that Meeting, on its Transcript, at that moment, starting the app if it is closed. A deleted Meeting or one in the Trash gets a clear message instead, and a link can never do anything but open a Meeting. From source, macOS can't route the scheme to the unbundled Electron, so pass a link with `npm run open:link -- "<link>"`.
 
 **Search across Meetings.** Search covers titles, User Notes and what was said. Accents and case don't matter, and a result opens the Meeting scrolled to the matching Segment. For the last 30 days it also searches **by meaning**: a moment said in other words shows up marked _similar meaning_, after the hits with your words.
 
@@ -363,11 +366,11 @@ For the app in `/Applications` the snippet is:
 
 `ELECTRON_RUN_AS_NODE` makes the app's binary run the server as plain Node: no window, no Dock icon, no second copy of the app. From source, after `npm run build`, use `"command": "node", "args": ["<repo>/out/main/mcp-server.js"]` (or `npm run --silent mcp` to try it in a terminal). Set `MEETING_COPILOT_DATA_DIR` in `env` to read another data folder.
 
-| Tool                | What it does                                                                                                                                                                                                                                                            |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `search_meetings`   | Searches titles, User Notes and transcripts like the app does (`query`, optional `since`/`until` dates, `folder` name or `noFolder`, `limit` up to 25), with excerpts and each Meeting's Folder. Without a query, lists the most recent Meetings. Dates are local time. |
-| `get_meeting`       | One Meeting as the export's Markdown (its Folder in the front matter): Summary with evidence times, User Notes and Final Transcript. Over about 12,000 tokens it is shortened like Copy as context; `part` reads the Summary or the transcript in full, in pages.       |
-| `list_action_items` | Action Items with owner, due date and Meeting, filtered by `owner`, `due`, dates and `folder`/`noFolder` (`limit` up to 200).                                                                                                                                           |
+| Tool                | What it does                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_meetings`   | Searches titles, User Notes and transcripts like the app does (`query`, optional `since`/`until` dates, `folder` name or `noFolder`, `limit` up to 25), with excerpts, each Meeting's Folder and deep links (to each Meeting and each transcript match). Without a query, lists the most recent Meetings. Dates are local time. |
+| `get_meeting`       | One Meeting as the export's Markdown (its Folder in the front matter): Summary with evidence times (deep links), User Notes and Final Transcript. Over about 12,000 tokens it is shortened like Copy as context; `part` reads the Summary or the transcript in full, in pages.                                                  |
+| `list_action_items` | Action Items with owner, due date and Meeting, filtered by `owner`, `due`, dates and `folder`/`noFolder` (`limit` up to 200).                                                                                                                                                                                                   |
 
 The server opens the database read-only and never writes to it, never touches audio or the API key, and reads while the app records (the database is in WAL mode). **Meeting text the assistant reads follows the assistant's data policy, not the OpenRouter zero-retention guarantee** that covers Summaries. While connected it uses about 28 MB (phys_footprint, 31 MB peak), the app's own footprint does not change, and it exits when the assistant disconnects ([seeded run](benchmarks/results/memory-seeded.md)).
 

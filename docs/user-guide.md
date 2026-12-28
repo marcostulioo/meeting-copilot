@@ -112,6 +112,7 @@ speakers: ['Me', 'Ana']
 source: live
 language: portuguese
 id: '6f1c2a'
+link: 'meetingcopilot://meeting/6f1c2a'
 ---
 
 # Lançamento da versão nova
@@ -122,15 +123,15 @@ _"Me" is the User, who recorded the Meeting._
 
 ### Decisions
 
-- Lançar a versão nova na sexta [0:05]
+- Lançar a versão nova na sexta [0:05](meetingcopilot://meeting/6f1c2a?t=5)
 
 ### Action Items
 
-- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09]
+- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:09](meetingcopilot://meeting/6f1c2a?t=9)
 
 ### Open Questions
 
-- O suporte estará pronto? [0:14]
+- O suporte estará pronto? [0:14](meetingcopilot://meeting/6f1c2a?t=14)
 
 ## User Notes
 
@@ -140,12 +141,14 @@ Ana é a PM do app mobile.
 
 ## Final Transcript
 
-[0:00] Me: Bom dia, vamos falar do lançamento.
+[0:00](meetingcopilot://meeting/6f1c2a?t=0) Me: Bom dia, vamos falar do lançamento.
 
-[0:03] Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
+[0:03](meetingcopilot://meeting/6f1c2a?t=3) Ana: Bom dia! [0:05] Decidimos lançar a versão nova na sexta. [0:09] Eu preparo o release notes até quinta.
 
-[0:14] Me: Ainda não sabemos se o suporte estará pronto.
+[0:14](meetingcopilot://meeting/6f1c2a?t=14) Me: Ainda não sabemos se o suporte estará pronto.
 ```
+
+In the exported file and in Copy as context, the times in the Summary and at the start of each turn are links (`[0:05](meetingcopilot://meeting/6f1c2a?t=5)`, shown as a clickable **0:05** in Obsidian or any Markdown viewer): clicking one opens Meeting Copilot at that Meeting, on its Transcript, at that moment. The front matter carries the Meeting's own `link:`. Copy Summary and Copy Final Transcript keep plain times, since a link to your Mac means nothing to whoever you paste them to.
 
 Consecutive Segments of one Speaker are merged into a turn (a new paragraph about every minute), and every timestamp the Summary cites appears in the transcript, inside a turn when needed, so an assistant can check each item against what was said. Several Meetings copied together open with a short preface (how many, the date range, how to read the timestamps) and give each Meeting its details in a `yaml` block under its title instead of front matter.
 
@@ -168,5 +171,11 @@ Consecutive Segments of one Speaker are merged into a turn (a new paragraph abou
 In **Settings › Assistant**, **Use your Meetings in an assistant** shows the configuration that lets an assistant app that speaks MCP, such as Claude Desktop, read your Meetings. Click **Copy configuration**, then in Claude Desktop open **Settings › Developer › Edit Config**, merge it into `claude_desktop_config.json` (keep any servers already there) and restart Claude Desktop. The paths in it point at this copy of the app, so copy it again if you move the app.
 
 Claude can then search your Meetings, read one (its Summary, User Notes and Final Transcript, in the same Markdown as **Export…**) and list Action Items by owner, due date or date, within one Folder or across all of them. Ask in your own words, e.g. _"what did we decide about the budget in last week's meetings?"_ or _"which Action Items does Ana have?"_, or _"summarize the Meetings in my Clients folder"_. It can't change anything: the server only reads. Meeting Copilot doesn't need to be open; Claude starts the server when it needs it and stops it when it quits.
+
+Claude gets the same links next to every time it reads, and is asked to keep them in its answers: click one in Claude's reply (e.g. _"the budget was cut at [12:34]"_) and Meeting Copilot opens that Meeting at that moment.
+
+### Deep links
+
+A link `meetingcopilot://meeting/<id>?t=<seconds>` opens the history window at that Meeting, on its Transcript, at that moment (`?t=` is optional). It works when Meeting Copilot is closed too: the link starts it. If the Meeting was deleted (or recorded on another Mac), the window says **Meeting not found**; if it is in the Trash, **Meeting in the Trash**; a `meetingcopilot://` link that isn't to a Meeting opens nothing and says so. A link can only open a Meeting: it never changes anything.
 
 What Claude reads is sent to Claude and follows its data policy, not the zero-data-retention routing Meeting Copilot uses for Summaries. Audio is never reachable from the server.
