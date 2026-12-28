@@ -73,8 +73,16 @@ export default defineConfig(({ mode }) => {
         },
         {
           test: {
-            // Unit tests of the main process's pure helpers (window chrome) and of the design
-            // tokens every window shares (accent and Speaker contrast).
+            // The windows' chrome and frames and the native menu templates the main process
+            // builds from (src/desktop: pure, no Electron at run time).
+            name: 'desktop',
+            include: ['tests/desktop/**/*.test.ts'],
+            environment: 'node'
+          }
+        },
+        {
+          test: {
+            // The design tokens every window shares (accent and Speaker contrast).
             name: 'main',
             include: ['tests/main/**/*.test.ts'],
             environment: 'node'
@@ -123,6 +131,7 @@ export default defineConfig(({ mode }) => {
         thresholds: {
           'src/engine/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/recorder/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
+          'src/desktop/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/setup/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/mcp/**': { lines: 90, statements: 90, functions: 90, branches: 80 },
           'src/renderer/**': { lines: 80, statements: 80, functions: 80, branches: 80 },

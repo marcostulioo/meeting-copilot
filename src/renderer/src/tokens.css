@@ -30,7 +30,7 @@
 
   /* Surfaces. The content pane is always opaque: no glass in content. */
   --content-background: #ffffff;
-  /* Window chrome where no material shows (Settings, first-run). Main's window-chrome.ts matches. */
+  /* Window chrome where no material shows (Settings, first-run). src/desktop/window-chrome.ts matches. */
   --window-background: #ececec;
   /* The sidebar lets the window's sidebar material show; the opaque colour replaces it when needed. */
   --sidebar-background: transparent;

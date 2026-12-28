@@ -1,7 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { appMenuTemplate, type AppMenuActions } from '../../src/main/app-menu'
-import { contextMenuTemplate } from '../../src/main/context-menu'
+import { appMenuTemplate, type AppMenuActions } from '../../src/desktop/app-menu'
+import { contextMenuTemplate } from '../../src/desktop/context-menu'
 
 type Item = MenuItemConstructorOptions
 const submenu = (item: Item | undefined): Item[] => (item?.submenu ?? []) as Item[]

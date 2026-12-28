@@ -2,7 +2,7 @@
  * The floating Provisional Transcript window during a call (ticket 42), on the HUD material:
  * full (header, Provisional Transcript, User Notes) or the pill (the header alone, docked at the
  * screen edge, sliding the notes out on hover). Colours come only from tokens.css; a test checks.
- * The main process sizes the window for each mode (window-chrome.ts: FLOATING_SIZE).
+ * The main process sizes the window for each mode (src/desktop/window-chrome.ts: FLOATING_SIZE).
  */
 
 .live {

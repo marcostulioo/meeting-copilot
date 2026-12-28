@@ -3,16 +3,16 @@ import { join } from 'node:path'
 import type { FloatingWindowMode } from '../engine'
 import { IpcChannel, type HistoryCommand, type Navigation, type SettingsPane } from '../shared/ipc'
 import {
-  expandedPillFrame,
   FLOATING_SIZE,
+  floatingLayoutChange,
   floatingWindowRules,
-  fullFrame,
-  pillFrame,
+  openingFloatingWindow,
   windowChrome,
   type FloatingLayout,
+  type FloatingWindowState,
   type Frame,
   type WindowKind
-} from './window-chrome'
+} from '../desktop/window-chrome'
 
 /** The renderer page each window shows: the same bundle, picked by the URL hash. */
 type Page = WindowKind
@@ -140,13 +140,7 @@ export function sendFrontHistoryCommand(command: HistoryCommand): void {
 }
 
 /** The floating window's layout now, and what turning back from the pill needs. */
-let floatingLayout: FloatingLayout = 'full'
-/** Where the pill is (its collapsed frame), set while in the pill. */
-let pillAt: Frame | undefined
-/** The frame the expanded pill was given, to tell whether the User moved it meanwhile. */
-let expandedAt: Frame | undefined
-/** The full window's size when it last turned into the pill. */
-let fullSize: { width: number; height: number } | undefined
+let floating: FloatingWindowState = { layout: 'full' }
 
 /** The screen work area (no menu bar, no Dock) where the pointer is: where a window opens. */
 const workAreaUnderPointer = (): Frame =>
@@ -173,17 +167,8 @@ function applyRules(window: BrowserWindow, layout: FloatingLayout): void {
 export function showProvisionalTranscriptWindow(mode: FloatingWindowMode = 'full'): BrowserWindow {
   const opening = !openWindows.has('live')
   let frame: Partial<Frame> = FLOATING_SIZE.full
-  if (opening) {
-    floatingLayout = mode
-    expandedAt = undefined
-    fullSize = undefined
-    if (mode === 'pill') {
-      const workArea = workAreaUnderPointer()
-      pillAt = pillFrame({ ...workArea, height: 0 }, workArea)
-      frame = pillAt
-    }
-  }
-  const rules = floatingWindowRules(floatingLayout)
+  if (opening) ({ state: floating, frame } = openingFloatingWindow(mode, workAreaUnderPointer))
+  const rules = floatingWindowRules(floating.layout)
   return openWindow(
     'live',
     {
@@ -198,7 +183,7 @@ export function showProvisionalTranscriptWindow(mode: FloatingWindowMode = 'full
       minimizable: false
     },
     (window) => {
-      window.setWindowButtonVisibility(floatingWindowRules(floatingLayout).windowButtonsVisible)
+      window.setWindowButtonVisibility(floatingWindowRules(floating.layout).windowButtonsVisible)
       window.setAlwaysOnTop(true, 'floating')
       window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
       window.showInactive()
@@ -214,35 +199,19 @@ export function showProvisionalTranscriptWindow(mode: FloatingWindowMode = 'full
  */
 export function setFloatingWindowLayout(layout: FloatingLayout): void {
   const window = openWindows.get('live')
-  if (!window || layout === floatingLayout) return
-  if (floatingLayout === 'full' && layout === 'pill-expanded') return
+  if (!window) return
   const current = window.getBounds()
-  const workArea = screen.getDisplayMatching(current).workArea
-  // Where the collapsed pill is: where the User left it, even if they moved it while expanded.
-  const pill =
-    floatingLayout === 'pill-expanded' &&
-    expandedAt &&
-    (current.x !== expandedAt.x || current.y !== expandedAt.y)
-      ? { ...current, height: FLOATING_SIZE.pill.height }
-      : floatingLayout === 'pill-expanded'
-        ? pillAt!
-        : { ...current }
-  let next: Frame
-  if (layout === 'full') {
-    next = fullFrame(pill, workArea, fullSize)
-  } else if (floatingLayout === 'full') {
-    fullSize = { width: current.width, height: current.height }
-    next = pillAt = pillFrame(current, workArea)
-  } else if (layout === 'pill-expanded') {
-    pillAt = pill
-    next = expandedAt = expandedPillFrame(pill, workArea)
-  } else {
-    next = pillAt = pill
-  }
-  floatingLayout = layout
+  const change = floatingLayoutChange(
+    floating,
+    layout,
+    current,
+    screen.getDisplayMatching(current).workArea
+  )
+  if (!change) return
+  floating = change.state
   // The smaller minimum first, so neither the shrink nor the growth is held back by it.
   window.setMinimumSize(FLOATING_SIZE.pill.width, FLOATING_SIZE.pill.height)
-  window.setBounds(next, animates())
+  window.setBounds(change.frame, animates())
   applyRules(window, layout)
 }
 

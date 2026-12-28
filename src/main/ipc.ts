@@ -23,7 +23,7 @@ import {
   type ContextMenuItem,
   type ImportResult
 } from '../shared/ipc'
-import { contextMenuTemplate } from './context-menu'
+import { contextMenuTemplate } from '../desktop/context-menu'
 import { openSettingsWindow, setFloatingWindowLayout } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */

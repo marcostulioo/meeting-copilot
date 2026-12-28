@@ -160,3 +160,70 @@ export function floatingWindowRules(layout: FloatingLayout): {
   }
   return { resizable: false, windowButtonsVisible: false, minimumSize: FLOATING_SIZE.pill }
 }
+
+/** What the floating window remembers from one layout to the next. */
+export interface FloatingWindowState {
+  layout: FloatingLayout
+  /** Where the pill is (its collapsed frame), set while in the pill. */
+  pillAt?: Frame
+  /** The frame the expanded pill was given, to tell whether the User moved it meanwhile. */
+  expandedAt?: Frame
+  /** The full window's size when it last turned into the pill. */
+  fullSize?: { width: number; height: number }
+}
+
+/**
+ * The floating window opening in `mode`: the full window at its default size (where macOS puts
+ * it), or the pill docked on the screen of `workArea` (asked only then: where the pointer is).
+ */
+export function openingFloatingWindow(
+  mode: Exclude<FloatingLayout, 'pill-expanded'>,
+  workArea: () => Frame
+): { state: FloatingWindowState; frame: Partial<Frame> } {
+  if (mode === 'full') return { state: { layout: 'full' }, frame: FLOATING_SIZE.full }
+  const area = workArea()
+  const pillAt = pillFrame({ ...area, height: 0 }, area)
+  return { state: { layout: 'pill', pillAt }, frame: pillAt }
+}
+
+/**
+ * The open floating window turning into `layout` from `current` (its frame now) on the screen of
+ * `workArea`: the pill docks at the right edge of that screen; the expanded pill grows to show
+ * the User Notes field; the full window comes back with its top right corner where the pill
+ * was, at the size it had. A pill the User moved while expanded collapses where they left it.
+ * Null when nothing changes: the same layout, or expanding a full window.
+ */
+export function floatingLayoutChange(
+  state: FloatingWindowState,
+  layout: FloatingLayout,
+  current: Frame,
+  workArea: Frame
+): { state: FloatingWindowState; frame: Frame } | null {
+  if (layout === state.layout) return null
+  if (state.layout === 'full' && layout === 'pill-expanded') return null
+  const expanded = state.layout === 'pill-expanded'
+  const moved =
+    expanded &&
+    state.expandedAt !== undefined &&
+    (current.x !== state.expandedAt.x || current.y !== state.expandedAt.y)
+  // Where the collapsed pill is: where the User left it, even if they moved it while expanded.
+  const pill = moved
+    ? { ...current, height: FLOATING_SIZE.pill.height }
+    : expanded
+      ? state.pillAt!
+      : { ...current }
+
+  if (layout === 'full') {
+    return { state: { ...state, layout }, frame: fullFrame(pill, workArea, state.fullSize) }
+  }
+  if (state.layout === 'full') {
+    const pillAt = pillFrame(current, workArea)
+    const fullSize = { width: current.width, height: current.height }
+    return { state: { ...state, layout, pillAt, fullSize }, frame: pillAt }
+  }
+  if (layout === 'pill-expanded') {
+    const expandedAt = expandedPillFrame(pill, workArea)
+    return { state: { ...state, layout, pillAt: pill, expandedAt }, frame: expandedAt }
+  }
+  return { state: { ...state, layout, pillAt: pill }, frame: pill }
+}

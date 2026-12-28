@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TOOLBAR_HEIGHT, windowChrome, type Appearance } from '../../src/main/window-chrome'
-import { designTokens } from './tokens'
+import { TOOLBAR_HEIGHT, windowChrome, type Appearance } from '../../src/desktop/window-chrome'
+import { designTokens } from '../main/tokens'
 
 const light: Appearance = { dark: false, reduceTransparency: false, increaseContrast: false }
 const dark: Appearance = { ...light, dark: true }

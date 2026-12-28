@@ -212,7 +212,7 @@ The harness is ready: precision, recall and F1 for Decisions and Action Items, o
 
 ### Tests
 
-**1,259 tests in 103 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder, first-run setup, MCP server and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Current coverage, lines / branches: engine 99.0% / 92.0%, recorder 100% / 94.5%, setup 100% / 86.7%, renderer 99.8% / 95.9%, MCP server 100% / 97.0%, eval and benchmark logic 99.8% / 92.2% and 100% / 96.6%. See [Tests](#tests).
+**1,259 tests in 103 files** (Vitest), against a real `whisper-server`, real sherpa-onnx and real SQLite. Coverage gates are set per area and enforced in CI: engine, recorder, desktop shell logic, first-run setup, MCP server and eval/benchmark logic at ≥ 90% lines and ≥ 80% branches, renderer at ≥ 80%. Current coverage, lines / branches: engine 99.0% / 92.0%, recorder 100% / 94.5%, setup 100% / 86.7%, renderer 99.8% / 95.9%, MCP server 100% / 97.0%, eval and benchmark logic 99.8% / 92.2% and 100% / 96.6%. See [Tests](#tests).
 
 ## Stack
 
@@ -300,6 +300,7 @@ flowchart LR
 src/
   engine/     Meeting engine: store, decoder, transcriber, sidecar, diarizer, summary, export (no Electron)
   recorder/   Menu bar logic: recorder state machine, capture warnings, tray view (no Electron)
+  desktop/    Window chrome and frames, app and context menu templates (no Electron at run time)
   main/       Electron main process: lifecycle, windows, tray, capture window, IPC bridge
   preload/    Sandboxed bridges for the windows and the capture window
   renderer/   React windows (history, Settings, Provisional Transcript) and the capture page
@@ -453,12 +454,13 @@ npm run test:watch     # watch mode
 npm run test:coverage  # with coverage; fails below the thresholds
 ```
 
-Seven Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **setup** (model checks and downloads against a local HTTP server), **mcp** (the MCP server through the SDK's real client, in memory and over stdio with Node and Electron's binary), **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, a fake separation process and a fake embedding process whose vectors count hand-picked concepts, so a test knows which Segments mean the same. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
+Nine Vitest projects: **engine** (Node), **renderer** (jsdom), **recorder**, **desktop** (window frames and native menu templates), **main** (design tokens), **setup** (model checks and downloads against a local HTTP server), **mcp** (the MCP server through the SDK's real client, in memory and over stdio with Node and Electron's binary), **evals** and **benchmarks** (the scoring and measuring logic). The engine tests only use the engine's public interface, with a real `whisper-server`, real sherpa-onnx, real SQLite in a temp folder and short synthetic Portuguese clips. Test doubles sit at process boundaries, never inside the code: a fake `whisper-server` script for answers a real model never gives (crashes, HTTP errors, split words, slow answers), fake OpenAI-compatible HTTP servers for OpenRouter and Ollama (no test calls a real provider), a fake Keychain, a fake separation process and a fake embedding process whose vectors count hand-picked concepts, so a test knows which Segments mean the same. Crash recovery is tested by abandoning an engine mid-Meeting and starting a new one on the same data folder. Tests that need a Whisper model skip with a message when none is installed, so run `npm run setup:models` first.
 
 | Coverage gate (`vitest.config.mts`)                               | Lines / statements / functions | Branches |
 | ----------------------------------------------------------------- | ------------------------------ | -------- |
 | Meeting engine (`src/engine`)                                     | ≥ 90%                          | ≥ 80%    |
 | Recorder (`src/recorder`)                                         | ≥ 90%                          | ≥ 80%    |
+| Desktop shell logic (`src/desktop`)                               | ≥ 90%                          | ≥ 80%    |
 | First-run setup (`src/setup`)                                     | ≥ 90%                          | ≥ 80%    |
 | MCP server (`src/mcp`)                                            | ≥ 90%                          | ≥ 80%    |
 | Renderer (`src/renderer`)                                         | ≥ 80%                          | ≥ 80%    |
