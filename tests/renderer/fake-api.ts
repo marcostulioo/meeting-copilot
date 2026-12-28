@@ -755,26 +755,18 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     return this.provisionalTranscripts.get(meetingId) ?? []
   }
 
-  private pendingNavigation: Navigation | null = null
-  private readonly navigationListeners = new Set<() => void>()
+  private readonly pendingNavigation: Navigation[] = []
+  private readonly navigationListeners = new Set<(navigation: Navigation) => void>()
 
-  /**
-   * The main process asks the window to go somewhere: kept until the window takes it, and
-   * announced to a window already listening (like windows.ts).
-   */
+  /** Asks the window to go somewhere, as the main process does; held until it subscribes. */
   navigate(navigation: Navigation): void {
-    this.pendingNavigation = navigation
-    for (const listener of this.navigationListeners) listener()
+    if (this.navigationListeners.size === 0) this.pendingNavigation.push(navigation)
+    for (const listener of this.navigationListeners) listener(navigation)
   }
 
-  async takeNavigation(): Promise<Navigation | null> {
-    const navigation = this.pendingNavigation
-    this.pendingNavigation = null
-    return navigation
-  }
-
-  onNavigationRequested(listener: () => void): () => void {
+  onNavigate(listener: (navigation: Navigation) => void): () => void {
     this.navigationListeners.add(listener)
+    for (const navigation of this.pendingNavigation.splice(0)) listener(navigation)
     return () => this.navigationListeners.delete(listener)
   }
 

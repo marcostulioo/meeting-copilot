@@ -23,7 +23,7 @@ import {
   type ImportResult
 } from '../shared/ipc'
 import { contextMenuTemplate } from './context-menu'
-import { openSettingsWindow, takeNavigation } from './windows'
+import { openSettingsWindow } from './windows'
 
 /** Wires renderer calls to the engine and engine events to every open window. No domain logic here. */
 export function registerIpc(
@@ -88,7 +88,6 @@ export function registerIpc(
   ipcMain.handle(IpcChannel.openSettings, () => {
     openSettingsWindow()
   })
-  ipcMain.handle(IpcChannel.takeNavigation, (event) => takeNavigation(event.sender))
   // The MCP server is built next to this file (see electron.vite.config.ts); the assistant
   // starts it with this executable, so nothing runs in the app for it.
   const assistantSnippet = (): string =>

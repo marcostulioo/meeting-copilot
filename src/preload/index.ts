@@ -1,16 +1,33 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EngineEvent } from '../engine/types'
 import type { DownloadProgress } from '../setup/types'
-import { IpcChannel, type HistoryCommand, type MeetingCopilotApi } from '../shared/ipc'
+import {
+  IpcChannel,
+  type HistoryCommand,
+  type MeetingCopilotApi,
+  type Navigation
+} from '../shared/ipc'
 
-// The app menu can send a command while the history window is still loading (File › Import
-// Audio… with no window open): commands that arrive before the page subscribes wait here.
-const historyListeners = new Set<(command: HistoryCommand) => void>()
-const pendingHistoryCommands: HistoryCommand[] = []
-ipcRenderer.on(IpcChannel.historyCommand, (_event: IpcRendererEvent, command: HistoryCommand) => {
-  if (historyListeners.size === 0) pendingHistoryCommands.push(command)
-  for (const listener of historyListeners) listener(command)
-})
+/**
+ * A message the main process sends this page (see `sendToPage` in main/windows.ts). It can
+ * arrive before the page subscribes, e.g. File › Import Audio… or a recent Meeting with no window
+ * open: those wait here and go to the first subscriber.
+ */
+function bufferedChannel<T>(channel: string): (listener: (message: T) => void) => () => void {
+  const listeners = new Set<(message: T) => void>()
+  const pending: T[] = []
+  ipcRenderer.on(channel, (_event: IpcRendererEvent, message: T) => {
+    if (listeners.size === 0) pending.push(message)
+    for (const listener of listeners) listener(message)
+  })
+  return (listener) => {
+    listeners.add(listener)
+    for (const message of pending.splice(0)) listener(message)
+    return () => listeners.delete(listener)
+  }
+}
+const onHistoryCommand = bufferedChannel<HistoryCommand>(IpcChannel.historyCommand)
+const onNavigate = bufferedChannel<Navigation>(IpcChannel.navigate)
 
 const api: MeetingCopilotApi = {
   listMeetings: (scope) => ipcRenderer.invoke(IpcChannel.listMeetings, scope),
@@ -65,17 +82,8 @@ const api: MeetingCopilotApi = {
   },
   showContextMenu: (items) => ipcRenderer.invoke(IpcChannel.showContextMenu, items),
   confirm: (confirmation) => ipcRenderer.invoke(IpcChannel.confirm, confirmation),
-  onHistoryCommand(listener) {
-    historyListeners.add(listener)
-    for (const command of pendingHistoryCommands.splice(0)) listener(command)
-    return () => historyListeners.delete(listener)
-  },
-  takeNavigation: () => ipcRenderer.invoke(IpcChannel.takeNavigation),
-  onNavigationRequested(listener) {
-    const forward = (): void => listener()
-    ipcRenderer.on(IpcChannel.navigationRequested, forward)
-    return () => ipcRenderer.off(IpcChannel.navigationRequested, forward)
-  },
+  onHistoryCommand,
+  onNavigate,
   onEngineEvent(listener) {
     const forward = (_event: IpcRendererEvent, engineEvent: EngineEvent): void =>
       listener(engineEvent)

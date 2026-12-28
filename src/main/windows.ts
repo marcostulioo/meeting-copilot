@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { join } from 'node:path'
 import { IpcChannel, type HistoryCommand, type Navigation, type SettingsPane } from '../shared/ipc'
 import { windowChrome, type WindowKind } from './window-chrome'
@@ -7,27 +7,20 @@ import { windowChrome, type WindowKind } from './window-chrome'
 type Page = WindowKind
 
 const openWindows = new Map<Page, BrowserWindow>()
-/** Where each window was last asked to go, until its page takes it (see `takeNavigation`). */
-const pendingNavigation = new Map<Page, Navigation>()
-
 /**
- * Asks a window to go somewhere: kept for its page to take when it opens, and announced to it
- * if it is already open. The page pulls it, so a request sent while it still loads is not lost.
+ * Sends a page a message from the main process (an app menu command, where to go): now if it
+ * has loaded, else once it has. The preload holds messages that arrive before the page listens.
  */
-function navigate(page: Page, navigation: Navigation): void {
-  pendingNavigation.set(page, navigation)
-  openWindows.get(page)?.webContents.send(IpcChannel.navigationRequested)
+function sendToPage(window: BrowserWindow, channel: string, message: unknown): void {
+  const send = (): void => window.webContents.send(channel, message)
+  if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send)
+  else send()
 }
 
-/** Where the window showing `sender` was asked to go, once; null when nothing is waiting. */
-export function takeNavigation(sender: WebContents): Navigation | null {
-  for (const [page, window] of openWindows) {
-    if (window.webContents !== sender) continue
-    const navigation = pendingNavigation.get(page) ?? null
-    pendingNavigation.delete(page)
-    return navigation
-  }
-  return null
+/** Asks a window's page to go somewhere (a Settings pane, a Meeting). */
+function navigate(window: BrowserWindow, navigation: Navigation): BrowserWindow {
+  sendToPage(window, IpcChannel.navigate, navigation)
+  return window
 }
 
 /**
@@ -81,7 +74,6 @@ function openWindow(
   window.once('ready-to-show', () => show(window))
   window.on('closed', () => {
     openWindows.delete(page)
-    pendingNavigation.delete(page)
     updateDockIcon()
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -99,8 +91,7 @@ function openWindow(
 
 /** Opens the history window, at `meetingId` when given (the menu bar's recent Meetings). */
 export function openHistoryWindow(meetingId?: string): BrowserWindow {
-  if (meetingId) navigate('history', { type: 'meeting', meetingId })
-  return openWindow('history', {
+  const window = openWindow('history', {
     title: 'Meeting Copilot',
     width: 1120,
     height: 720,
@@ -108,6 +99,7 @@ export function openHistoryWindow(meetingId?: string): BrowserWindow {
     minWidth: 760,
     minHeight: 480
   })
+  return meetingId ? navigate(window, { type: 'meeting', meetingId }) : window
 }
 
 /**
@@ -115,10 +107,7 @@ export function openHistoryWindow(meetingId?: string): BrowserWindow {
  * loading gets it once its page has loaded (its preload holds it until the page listens).
  */
 export function sendHistoryCommand(command: HistoryCommand): void {
-  const window = openHistoryWindow()
-  const send = (): void => window.webContents.send(IpcChannel.historyCommand, command)
-  if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send)
-  else send()
+  sendToPage(openHistoryWindow(), IpcChannel.historyCommand, command)
 }
 
 /**
@@ -157,14 +146,14 @@ export function closeAllWindows(): void {
 
 /** Opens the Settings window, at `pane` when given (a missing permission opens Recording). */
 export function openSettingsWindow(pane?: SettingsPane): BrowserWindow {
-  if (pane) navigate('settings', { type: 'settings-pane', pane })
-  return openWindow('settings', {
+  const window = openWindow('settings', {
     title: 'Settings',
     width: 760,
     height: 600,
     minWidth: 640,
     minHeight: 440
   })
+  return pane ? navigate(window, { type: 'settings-pane', pane }) : window
 }
 
 /** The first-run window: installs whisper.cpp's instructions and downloads the models. */

@@ -73,8 +73,7 @@ export const IpcChannel = {
   showContextMenu: 'menu:show-context-menu',
   confirm: 'dialog:confirm',
   historyCommand: 'history:command',
-  takeNavigation: 'window:take-navigation',
-  navigationRequested: 'window:navigation-requested',
+  navigate: 'window:navigate',
   engineEvent: 'engine:event'
 } as const
 
@@ -298,12 +297,10 @@ export interface MeetingCopilotApi {
    */
   onHistoryCommand(listener: (command: HistoryCommand) => void): () => void
   /**
-   * Where the main process last asked this window to go, once: null when it asked nothing since.
-   * Read when the window opens and after every `onNavigationRequested`.
+   * Where the main process asks this window to go (a Settings pane, a Meeting). One sent while
+   * the page still loads waits until it subscribes. Returns a function that unsubscribes.
    */
-  takeNavigation(): Promise<Navigation | null>
-  /** Called when the main process asks this window, already open, to go somewhere. */
-  onNavigationRequested(listener: () => void): () => void
+  onNavigate(listener: (navigation: Navigation) => void): () => void
   /** Returns a function that unsubscribes. */
   onEngineEvent(listener: (event: EngineEvent) => void): () => void
 }
