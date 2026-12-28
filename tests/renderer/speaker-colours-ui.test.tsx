@@ -173,6 +173,14 @@ describe('Your name in Settings', () => {
     )
   })
 
+  test('stays disabled when the Settings cannot be loaded', async () => {
+    api.getSettings = () => Promise.reject(new Error('engine closed'))
+    render(<SettingsWindow />)
+
+    await screen.findByText('Could not load the Settings: engine closed')
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toBeDisabled()
+  })
+
   test('the rest of the Settings form never sends your name back', async () => {
     render(<SettingsWindow />)
     const field = await screen.findByRole('textbox', { name: 'Your name' })

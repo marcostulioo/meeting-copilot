@@ -17,11 +17,15 @@ export function YourNameSetting(): React.JSX.Element {
 
   useEffect(() => {
     let current = true
-    void api.getSettings().then(({ userName }) => {
-      if (!current) return
-      setSaved(userName)
-      setDraft(userName)
-    })
+    api.getSettings().then(
+      ({ userName }) => {
+        if (!current) return
+        setSaved(userName)
+        setDraft(userName)
+      },
+      // The Settings window says why it could not load the Settings; the field stays disabled.
+      () => {}
+    )
     return () => {
       current = false
     }
