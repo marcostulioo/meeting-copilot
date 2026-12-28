@@ -76,6 +76,10 @@ _Avoid_: line, sentence, chunk
 Consecutive Segments of one Speaker shown as one paragraph with one timestamp: how a Context export writes the Final Transcript compactly (a long one is split about every minute).
 _Avoid_: utterance, block
 
+**Meeting ribbon**:
+A thin timeline of a whole Meeting at the top of its detail: one band per Speaker turn in the Speaker's colour, and a tick wherever a Decision, Action Item or Open Question takes its evidence (and wherever the User marked a moment); a tick jumps to its moment in the Final Transcript. The floating window shows the same bands growing live (the live ribbon).
+_Avoid_: timeline, scrubber, waveform
+
 **Transcription model**:
 The Whisper model that produces every transcript, picked by the User in Settings among the known models downloaded to this Mac.
 _Avoid_: engine, ASR, speech model
