@@ -35,8 +35,11 @@
   /* The sidebar lets the window's sidebar material show; the opaque colour replaces it when needed. */
   --sidebar-background: transparent;
   --sidebar-opaque: #e5e5e7;
-  /* The floating window lets its HUD material show. */
-  --hud-background: transparent;
+  /*
+   * The floating window lets its HUD material show through a tint of the appearance, so its
+   * labels keep 4.5:1 even if the material looks dark in light mode (tested over a dark stand-in).
+   */
+  --hud-background: rgb(246 246 246 / 0.72);
   --hud-opaque: #ececec;
   /* Grouped rows (Settings sections, notices) and text fields. */
   --group-background: rgb(0 0 0 / 0.03);
@@ -124,6 +127,7 @@
     --content-background: #1e1e1e;
     --window-background: #2b2b2b;
     --sidebar-opaque: #2e2e30;
+    --hud-background: rgb(36 36 36 / 0.55);
     --hud-opaque: #2b2b2b;
     --group-background: rgb(255 255 255 / 0.04);
     --field-background: rgb(255 255 255 / 0.06);

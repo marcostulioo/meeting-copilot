@@ -1,0 +1,227 @@
+/*
+ * The floating Provisional Transcript window during a call (ticket 42), on the HUD material:
+ * full (header, Provisional Transcript, User Notes) or the pill (the header alone, docked at the
+ * screen edge, sliding the notes out on hover). Colours come only from tokens.css; a test checks.
+ * The main process sizes the window for each mode (window-chrome.ts: FLOATING_SIZE).
+ */
+
+.live {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  /* A tint of the appearance over the material, so labels read whatever the material shows. */
+  background: var(--hud-background);
+  color: var(--label);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header: the recording dot, the time, the live ribbon, Mark, Stop and the mode button. */
+
+.live-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--toolbar-height-compact);
+  /* The window buttons sit at the left of this row; it moves the window. */
+  padding: 0 var(--space-2) 0 var(--window-buttons-inset-compact);
+  border-bottom: 1px solid var(--separator);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* The pill has no window buttons, and no border under its only row. */
+.live[data-mode='pill'] .live-header {
+  padding-left: var(--space-3);
+  border-bottom-color: transparent;
+}
+.live[data-mode='pill'][data-expanded] .live-header {
+  border-bottom-color: var(--separator);
+}
+
+.live-header button {
+  -webkit-app-region: no-drag;
+  flex: none;
+}
+
+.live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--recording);
+}
+
+.live-elapsed {
+  flex: none;
+  font: var(--font-callout);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The live ribbon: a band per Speaker turn on the Meeting's timeline so far. */
+.live-ribbon {
+  position: relative;
+  flex: 1;
+  min-width: var(--space-6);
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--hover-fill);
+  overflow: hidden;
+}
+
+.live-ribbon-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--speaker-colour, var(--tertiary-label));
+}
+
+.live-mark,
+.live-stop,
+.live-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-small);
+  padding: 0 var(--space-2);
+  font: var(--font-callout);
+  font-weight: 600;
+}
+
+.live-mark-star {
+  color: var(--accent);
+}
+
+/* The star pops once when a moment is marked (not on its own, not under reduced motion). */
+.live-mark-star[data-marked] {
+  animation: live-mark-pop calc(var(--duration-short) * 2) var(--ease);
+}
+
+@keyframes live-mark-pop {
+  50% {
+    transform: scale(1.4);
+  }
+}
+
+.live-stop {
+  border-color: transparent;
+  background: var(--recording);
+  color: var(--on-recording);
+}
+
+.live-stop:active:not(:disabled) {
+  background: var(--recording);
+}
+
+.live-mode {
+  padding: 0 var(--space-1);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--secondary-label);
+}
+
+.live-mode:hover {
+  background: var(--hover-fill);
+  color: var(--label);
+}
+
+.live > .error {
+  margin: var(--space-2) var(--space-3) 0;
+}
+
+.live > .empty {
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Full: the Provisional Transcript, Turns with their Speaker colour bar (speakers.css). */
+
+.live-scroller {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+}
+
+.live-segments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.live-segment {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 6px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.live-segment .segment-speaker {
+  font: var(--font-headline);
+}
+
+.live-footer {
+  padding: 6px var(--space-3);
+  border-top: 1px solid var(--separator);
+  font: var(--font-caption);
+  color: var(--secondary-label);
+}
+
+/* User Notes, under the transcript; under the pill's row while the pointer is over it. */
+
+.live-notes {
+  padding: 6px var(--space-3) 0;
+  border-top: 1px solid var(--separator);
+}
+
+.live-notes[hidden] {
+  display: none;
+}
+
+.live-notes h2 {
+  margin: 0 0 var(--space-1);
+  font: var(--font-callout);
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.live .user-notes-input {
+  resize: none;
+}
+
+.live[data-mode='pill'] .live-notes {
+  border-top: none;
+  animation: live-notes-slide var(--duration-short) var(--ease);
+}
+
+@keyframes live-notes-slide {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2)));
+  }
+}
+
+/* Settings: the Mark moment shortcut, under the recording shortcut (MarkShortcutSetting). */
+
+.mark-shortcut {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+.mark-shortcut h3 {
+  margin: 0;
+  font: var(--font-headline);
+}

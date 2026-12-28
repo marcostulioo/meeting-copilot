@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrast, designTokens, parseColour, rendererCss, type Mode } from './tokens'
+import { contrast, designTokens, flatten, parseColour, rendererCss, type Mode } from './tokens'
 
 const tokens = designTokens()
 const modes: Mode[] = ['light', 'dark']
@@ -94,7 +94,34 @@ describe('design tokens', () => {
     for (const [name] of colourTokens) expect(darkBlock, name).toContain(`${name}:`)
   })
 
-  it.each(['styles.css', 'speakers.css', 'history.css', 'settings.css'])(
+  /*
+   * The HUD material itself is out of the page's reach and depends on what is behind the window,
+   * so its tint is checked over a dark and a light stand-in for it: the floating window's labels
+   * must read in light mode even if the material shows dark (the risk ticket 36 left), and in dark
+   * mode over the dark material.
+   */
+  it.each([
+    ['light', '#1e1e1e'],
+    ['light', '#f6f6f6'],
+    ['dark', '#1e1e1e']
+  ] as const)(
+    'keeps the floating window labels readable in %s over a material like %s',
+    (mode, material) => {
+      const hud = flatten(token(mode, '--hud-background'), material)
+      for (const text of ['--label', '--secondary-label']) {
+        expect(contrast(token(mode, text), hud), `${text} on the HUD`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  )
+
+  it.each(modes)('keeps Speaker colours at 3:1 on the floating window in %s', (mode) => {
+    const hud = flatten(token(mode, '--hud-background'), mode === 'light' ? '#f6f6f6' : '#1e1e1e')
+    for (const speaker of ['--speaker-me', ...[1, 2, 3, 4, 5].map((n) => `--speaker-${n}`)]) {
+      expect(contrast(token(mode, speaker), hud), speaker).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each(['styles.css', 'speakers.css', 'history.css', 'settings.css', 'floating.css'])(
     'leaves no literal colour in the component styles (%s): they all come from tokens',
     (file) => {
       const styles = rendererCss(file).replace(/\/\*[\s\S]*?\*\//g, '')

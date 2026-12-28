@@ -13,6 +13,7 @@ import {
   useApply
 } from './settings-apply'
 import { ShortcutSetting } from './ShortcutSetting'
+import { MarkShortcutSetting } from './MarkShortcutSetting'
 import { TranscriptionModelSetting } from './TranscriptionModelSetting'
 
 /** What every pane that edits Settings gets: the stored Settings and where to report changes. */
@@ -56,6 +57,7 @@ export function GeneralPane({ settings, onSaved }: PaneProps): React.JSX.Element
     <>
       <SettingGroup title="Global shortcut">
         <ShortcutSetting />
+        <MarkShortcutSetting />
       </SettingGroup>
 
       <SettingGroup title="Search">

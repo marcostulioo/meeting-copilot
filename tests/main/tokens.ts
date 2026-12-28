@@ -76,6 +76,13 @@ function luminance([r, g, b]: Rgba): number {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
+/** A translucent `foreground` flattened over an opaque `background`, as `#rrggbb`. */
+export function flatten(foreground: string, background: string): string {
+  const hex = (n: number): string => Math.round(n).toString(16).padStart(2, '0')
+  const [r, g, b] = over(parseColour(foreground), parseColour(background))
+  return `#${hex(r)}${hex(g)}${hex(b)}`
+}
+
 /** The WCAG 2 contrast ratio of a (possibly translucent) colour over an opaque background. */
 export function contrast(foreground: string, background: string): number {
   const bg = parseColour(background)

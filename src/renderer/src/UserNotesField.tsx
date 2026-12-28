@@ -4,6 +4,10 @@ import { errorText } from './format'
 /** How long typing must pause before the notes are saved. */
 export const SAVE_NOTES_AFTER_MS = 600
 
+/** The notes with `line` on a line of its own at the end, as the engine adds a marked moment. */
+const withLineAdded = (notes: string, line: string): string =>
+  notes === '' || notes.endsWith('\n') ? `${notes}${line}` : `${notes}\n${line}`
+
 /** Lets the window save notes still waiting for the pause, e.g. right before the Meeting stops. */
 export interface UserNotesHandle {
   /** Resolves false when the notes could not be saved (the field shows why). */
@@ -18,6 +22,10 @@ type SaveState = { kind: 'idle' | 'saving' | 'saved' } | { kind: 'failed'; reaso
  * so the last one wins; the engine stores it as soon as it arrives, so a crash loses at most the
  * last pause's worth of typing. Give it `key={meetingId}`: it reads `savedNotes` only when it mounts,
  * so a refresh of the Meeting never overwrites what the User is typing.
+ *
+ * A moment marked meanwhile (the Mark button or its global shortcut) is added by the engine to
+ * the stored notes; the field adds the same line to what it shows and saves it at once, so its
+ * next save, whatever the User typed, keeps the mark.
  */
 export function UserNotesField({
   meetingId,
@@ -35,6 +43,8 @@ export function UserNotesField({
 }): React.JSX.Element {
   const api = window.meetingCopilot
   const [notes, setNotes] = useState(savedNotes)
+  /** What the field shows, for the engine events that add to it. */
+  const shown = useRef(savedNotes)
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
   /** The text typed and not yet sent to the engine; null when there is none. */
   const unsaved = useRef<string | null>(null)
@@ -84,7 +94,21 @@ export function UserNotesField({
     }
   }, [flush])
 
+  useEffect(
+    () =>
+      api.onEngineEvent((event) => {
+        if (event.type !== 'moment-marked' || event.meetingId !== meetingId) return
+        const text = withLineAdded(shown.current, event.line)
+        shown.current = text
+        setNotes(text)
+        unsaved.current = text
+        void flush()
+      }),
+    [api, meetingId, flush]
+  )
+
   function change(text: string): void {
+    shown.current = text
     setNotes(text)
     unsaved.current = text
     clearTimeout(timer.current)

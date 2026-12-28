@@ -606,87 +606,7 @@ input.title-input {
   margin: var(--space-1) 0 0;
 }
 
-/* Floating Provisional Transcript window, on the HUD material. */
-
-.live {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  background: var(--hud-background);
-}
-
-.live-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  height: var(--toolbar-height-compact);
-  /* The window buttons sit at the left of this row; it moves the window. */
-  padding: 0 var(--space-3) 0 var(--window-buttons-inset-compact);
-  border-bottom: 1px solid var(--separator);
-  -webkit-app-region: drag;
-  user-select: none;
-}
-
-.live-header h1 {
-  font: var(--font-headline);
-}
-
-.live-header button {
-  -webkit-app-region: no-drag;
-}
-
-.live-stop {
-  min-height: var(--control-height-small);
-  padding: 0 10px;
-  border-color: transparent;
-  background: var(--recording);
-  color: var(--on-recording);
-  font: var(--font-callout);
-  font-weight: 600;
-}
-
-.live-stop:active:not(:disabled) {
-  background: var(--recording);
-}
-
-.live > .error {
-  margin: var(--space-2) var(--space-3) 0;
-}
-
-.live > .empty {
-  padding: var(--space-2) var(--space-3);
-}
-
-.live-scroller {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-3);
-}
-
-.live-segments {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.live-segment {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 6px;
-  align-items: baseline;
-  padding: 3px 0;
-}
-
-.live-footer {
-  padding: 6px var(--space-3);
-  border-top: 1px solid var(--separator);
-  font: var(--font-caption);
-  color: var(--secondary-label);
-}
-
-/* User Notes: in the Meeting detail and at the bottom of the floating window. */
+/* User Notes: in the Meeting detail and in the floating window (floating.css places it there). */
 
 .user-notes-input {
   display: block;
@@ -700,22 +620,6 @@ input.title-input {
   margin: 2px 0 0;
   font: var(--font-caption);
   color: var(--secondary-label);
-}
-
-.live-notes {
-  padding: 6px var(--space-3) 0;
-  border-top: 1px solid var(--separator);
-}
-
-.live-notes h2 {
-  margin: 0 0 var(--space-1);
-  font: var(--font-callout);
-  font-weight: 600;
-  color: var(--secondary-label);
-}
-
-.live .user-notes-input {
-  resize: none;
 }
 
 /* "Copy as context…": pick Meetings in the history to paste into an assistant. */
