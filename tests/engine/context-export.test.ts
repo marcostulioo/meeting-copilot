@@ -85,10 +85,10 @@ describe('the context of one Meeting', () => {
     expect(context.trimmedMeetings).toBe(1)
     expect(context.markdown).toContain('## Summary')
     expect(context.markdown).toContain('Notes of a.')
-    expect(context.markdown).toContain('[7:07] Ana: a says')
+    expect(context.markdown).toContain('[7:07](meetingcopilot://meeting/a?t=427) Ana: a says')
     expect(context.markdown).not.toContain('[8:08]')
     expect(context.markdown).toMatch(
-      /\[7:07\] Ana: a says[^\n]*\n\n_Final Transcript cut here, after \[7:07\], to fit the token budget\._\n$/
+      /\[7:07\]\(meetingcopilot:\/\/meeting\/a\?t=427\) Ana: a says[^\n]*\n\n_Final Transcript cut here, after \[7:07\], to fit the token budget\._\n$/
     )
   })
 })
@@ -120,7 +120,7 @@ describe('the context of several Meetings', () => {
         '',
         '# Meeting context',
         '',
-        '2 Meetings, oldest first. [m:ss] are times in each Meeting; a Summary\'s point into the Final Transcript below it. "Me" is the User, who recorded the Meetings.',
+        '2 Meetings, oldest first. [m:ss] are times in each Meeting; a Summary\'s point into the Final Transcript below it. Linked times (meetingcopilot://) open that moment in Meeting Copilot on this Mac. "Me" is the User, who recorded the Meetings.',
         '',
         '# Weekly sync',
         '',
@@ -132,11 +132,12 @@ describe('the context of several Meetings', () => {
         'source: live',
         'language: english',
         'id: "a"',
+        'link: "meetingcopilot://meeting/a"',
         '```',
         '',
         '## Final Transcript',
         '',
-        '[0:00] Me: Hi.',
+        '[0:00](meetingcopilot://meeting/a?t=0) Me: Hi.',
         '',
         '# Retro',
         '',
@@ -148,11 +149,12 @@ describe('the context of several Meetings', () => {
         'source: live',
         'language: english',
         'id: "b"',
+        'link: "meetingcopilot://meeting/b"',
         '```',
         '',
         '## Final Transcript',
         '',
-        '[0:00] Ana: It went well.',
+        '[0:00](meetingcopilot://meeting/b?t=0) Ana: It went well.',
         ''
       ].join('\n')
     )
@@ -170,7 +172,7 @@ describe('the context of several Meetings', () => {
     const [, a, b, c] = context.markdown.split(/^# Sync /m)
     expect(a).toContain('## Final Transcript\n\n_Left out to fit the token budget._\n')
     expect(b).toContain('_Final Transcript cut here, after [')
-    expect(c).toContain('[9:09] Ana: c says')
+    expect(c).toContain('[9:09](meetingcopilot://meeting/c?t=549) Ana: c says')
     for (const part of [a, b, c]) {
       expect(part).toContain('## Summary')
       expect(part).toContain('## User Notes')

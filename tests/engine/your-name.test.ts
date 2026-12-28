@@ -92,7 +92,9 @@ describe('"Me" shown as the User\'s name', () => {
 
     expect(markdown).toContain('speakers: ["Marcos", "Others"]')
     expect(markdown).toContain('_"Marcos" is the User, who recorded the Meeting._')
-    expect(markdown).toContain('[0:00] Marcos: Bom dia, pessoal.')
+    expect(markdown).toContain(
+      `[0:00](meetingcopilot://meeting/${id}?t=0) Marcos: Bom dia, pessoal.`
+    )
     expect(markdown).not.toMatch(/\bMe\b/)
     expect(t!.engine.meetingText(id, 'transcript')).toContain('Marcos: Eu mando o relatório.')
   })

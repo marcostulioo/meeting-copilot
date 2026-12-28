@@ -72,6 +72,9 @@ describe('exporting a Meeting to Markdown', () => {
   test('writes title, date, duration, Summary with timestamps and the Final Transcript', async () => {
     t = await startSummarizing()
     const meeting = await importUntilReady(t)
+    // Each timestamp is a link that opens the Meeting at that moment in the app.
+    const at = (time: string, seconds: number): string =>
+      `[${time}](meetingcopilot://meeting/${meeting.id}?t=${seconds})`
 
     const exported = t.engine.exportMarkdown(meeting.id)
 
@@ -85,6 +88,7 @@ describe('exporting a Meeting to Markdown', () => {
         'source: imported',
         'language: portuguese',
         `id: "${meeting.id}"`,
+        `link: "meetingcopilot://meeting/${meeting.id}"`,
         '---',
         '',
         '# Lançamento da versão nova',
@@ -93,21 +97,22 @@ describe('exporting a Meeting to Markdown', () => {
         '',
         '### Decisions',
         '',
-        '- Lançar a versão nova na sexta [0:02]',
+        `- Lançar a versão nova na sexta ${at('0:02', 2)}`,
         '',
         '### Action Items',
         '',
-        '- [ ] Preparar o release notes (owner: Ana; due: quinta) [0:04]',
-        '- [ ] Avisar o suporte [0:06]',
+        `- [ ] Preparar o release notes (owner: Ana; due: quinta) ${at('0:04', 4)}`,
+        `- [ ] Avisar o suporte ${at('0:06', 6)}`,
         '',
         '### Open Questions',
         '',
-        '- O suporte estará pronto? [0:02] [0:06]',
+        `- O suporte estará pronto? ${at('0:02', 2)} ${at('0:06', 6)}`,
         '',
         '## Final Transcript',
         '',
-        // No Speakers: one turn, with the timestamp of each Segment the Summary cites.
-        '[0:00] Bom dia, vamos falar do lançamento. [0:02] Decidimos lançar a versão nova na sexta. [0:04] A Ana prepara o release notes até quinta. [0:06] Ainda não sabemos se o suporte estará pronto.',
+        // No Speakers: one turn, with the (plain) timestamp of each Segment the Summary cites.
+        `${at('0:00', 0)}` +
+          ' Bom dia, vamos falar do lançamento. [0:02] Decidimos lançar a versão nova na sexta. [0:04] A Ana prepara o release notes até quinta. [0:06] Ainda não sabemos se o suporte estará pronto.',
         ''
       ].join('\n')
     )

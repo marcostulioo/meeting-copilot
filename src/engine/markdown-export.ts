@@ -1,7 +1,9 @@
 // Turns Meetings into Markdown meant to be read by an assistant (e.g. pasted into Claude as
 // context) and by the User: the exported file, the auto-exported file, the clipboard and the
 // MCP server all use it. Summary first, evidence as the transcript's own timestamps, a compact
-// Final Transcript. Pure functions of the Meetings, with no I/O.
+// Final Transcript. Timestamps are meetingcopilot:// links that open the app at that moment
+// (except in the text copied for a chat or an email). Pure functions of the Meetings, no I/O.
+import { meetingLink } from './deep-link'
 import type {
   ActionItem,
   ContextExport,
@@ -58,6 +60,25 @@ export function localDateTime(iso: string): { date: string; time: string } {
   }
 }
 
+/** How a document writes a moment of a Meeting: "[0:04]", or a link with that text. */
+type Stamp = (ms: number) => string
+
+const plainStamp: Stamp = (ms) => `[${formatTimestamp(ms)}]`
+
+/**
+ * "[0:04](meetingcopilot://meeting/<id>?t=4)": the timestamp, as a Markdown link that opens the
+ * Meeting at that moment. Read raw, it still starts with the "[m:ss]" an assistant expects.
+ * Plain timestamps for an ID a link cannot carry (every stored ID can: they are UUIDs).
+ */
+function linkedStamp(meetingId: string): Stamp {
+  try {
+    meetingLink(meetingId)
+  } catch {
+    return plainStamp
+  }
+  return (ms) => `${plainStamp(ms)}(${meetingLink(meetingId, ms)})`
+}
+
 /** Collapses line breaks and runs of spaces, so a title or an item fits on one line. */
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -108,16 +129,26 @@ function metadataLines(meeting: MeetingDetail): string[] {
     ...(meeting.folder ? [`folder: ${yamlString(oneLine(meeting.folder.name))}`] : []),
     `source: ${meeting.source}`,
     ...(meeting.mainLanguage ? [`language: ${meeting.mainLanguage}`] : []),
-    `id: ${yamlString(meeting.id)}`
+    `id: ${yamlString(meeting.id)}`,
+    ...linkLine(meeting.id)
   ]
 }
 
+/** The front matter's link that opens the Meeting in the app, when its ID can be linked. */
+function linkLine(meetingId: string): string[] {
+  try {
+    return [`link: ${yamlString(meetingLink(meetingId))}`]
+  } catch {
+    return []
+  }
+}
+
 /** " [0:04] [0:14]": when each evidence Segment starts, in transcript order. */
-function evidenceTimes(item: SummaryItem, startOf: Map<number, number>): string {
+function evidenceTimes(item: SummaryItem, startOf: Map<number, number>, stamp: Stamp): string {
   const starts = [...new Set(item.evidenceSegmentIds.flatMap((id) => startOf.get(id) ?? []))].sort(
     (a, b) => a - b
   )
-  return starts.map((start) => ` [${formatTimestamp(start)}]`).join('')
+  return starts.map((start) => ` ${stamp(start)}`).join('')
 }
 
 function actionItemDetails(item: ActionItem): string {
@@ -133,10 +164,15 @@ function section(heading: string, lines: string[], empty: string): string[] {
 }
 
 /** The Summary's Decisions, Action Items and Open Questions, each with when it was said. */
-function summaryLines(summary: Summary, transcript: Segment[], level: number): string[] {
+function summaryLines(
+  summary: Summary,
+  transcript: Segment[],
+  level: number,
+  stamp: Stamp
+): string[] {
   const heading = (text: string): string => `${'#'.repeat(level)} ${text}`
   const startOf = new Map(transcript.map((s) => [s.id, s.startMs]))
-  const item = (i: SummaryItem): string => `${oneLine(i.text)}${evidenceTimes(i, startOf)}`
+  const item = (i: SummaryItem): string => `${oneLine(i.text)}${evidenceTimes(i, startOf, stamp)}`
   return [
     ...section(
       heading('Decisions'),
@@ -146,7 +182,7 @@ function summaryLines(summary: Summary, transcript: Segment[], level: number): s
     ...section(
       heading('Action Items'),
       summary.actionItems.map(
-        (a) => `- [ ] ${oneLine(a.text)}${actionItemDetails(a)}${evidenceTimes(a, startOf)}`
+        (a) => `- [ ] ${oneLine(a.text)}${actionItemDetails(a)}${evidenceTimes(a, startOf, stamp)}`
       ),
       'No Action Items were taken on.'
     ),
@@ -175,7 +211,8 @@ function citedSegments(summary: Summary | null): Set<number> {
 /**
  * Consecutive Segments of one Speaker merged into turns, cut into a new paragraph about every
  * minute. A Segment the Summary cites keeps its own timestamp inside the turn, so every
- * evidence timestamp in the Summary appears in the transcript.
+ * evidence timestamp in the Summary appears in the transcript (plain, not a link: the Summary's
+ * link already opens that moment, and the paragraph stays readable).
  */
 function turnsOf(transcript: Segment[], cited: Set<number>): Turn[] {
   const turns: Turn[] = []
@@ -193,10 +230,11 @@ function turnsOf(transcript: Segment[], cited: Set<number>): Turn[] {
 }
 
 /** "[0:04] Speaker 1: text", or "[0:04] text" when the Speaker is not known. */
-const turnLine = (turn: Turn): string =>
-  `[${formatTimestamp(turn.startMs)}] ${turn.speaker ? `${turn.speaker}: ` : ''}${turn.text}`
+const turnLine = (turn: Turn, stamp: Stamp): string =>
+  `${stamp(turn.startMs)} ${turn.speaker ? `${turn.speaker}: ` : ''}${turn.text}`
 
-const transcriptLines = (turns: Turn[]): string[] => turns.flatMap((t) => [turnLine(t), ''])
+const transcriptLines = (turns: Turn[], stamp: Stamp): string[] =>
+  turns.flatMap((t) => [turnLine(t, stamp), ''])
 
 /**
  * How the User reads in the Meeting's Final Transcript: the Speaker of the microphone Channel,
@@ -242,10 +280,10 @@ const isTrimmed = ({ meeting, turns, notes }: MeetingParts, kept: Kept): boolean
   (!kept.summary && meeting.summary !== null)
 
 /** The Final Transcript's first `kept` turns, saying where it was cut or that it was left out. */
-function transcriptSection(turns: Turn[], kept: number): string[] {
+function transcriptSection(turns: Turn[], kept: number, stamp: Stamp): string[] {
   if (turns.length === 0) return []
   if (kept === 0) return ['## Final Transcript', '', LEFT_OUT, '']
-  const lines = ['## Final Transcript', '', ...transcriptLines(turns.slice(0, kept))]
+  const lines = ['## Final Transcript', '', ...transcriptLines(turns.slice(0, kept), stamp)]
   if (kept === turns.length) return lines
   const last = formatTimestamp(turns[kept - 1].startMs)
   return [...lines, `_Final Transcript cut here, after [${last}], to fit the token budget._`, '']
@@ -262,6 +300,7 @@ function meetingLines(
 ): string[] {
   const details = metadataLines(meeting)
   const user = userSpeakerOf(meeting)
+  const stamp = linkedStamp(meeting.id)
   return [
     ...(alone ? ['---', ...details, '---', ''] : []),
     `# ${titleOf(meeting)}`,
@@ -273,7 +312,7 @@ function meetingLines(
           '## Summary',
           '',
           ...(kept.summary
-            ? summaryLines(meeting.summary, meeting.finalTranscript, 3)
+            ? summaryLines(meeting.summary, meeting.finalTranscript, 3, stamp)
             : [LEFT_OUT, ''])
         ]
       : []),
@@ -286,7 +325,7 @@ function meetingLines(
             : [LEFT_OUT, ''])
         ]
       : []),
-    ...transcriptSection(turns, kept.turns)
+    ...transcriptSection(turns, kept.turns, stamp)
   ]
 }
 
@@ -335,6 +374,7 @@ function prefaceLines(meetings: MeetingDetail[], trimmed: boolean, tokenBudget: 
   const intro = [
     `${meetings.length} Meetings, oldest first.`,
     "[m:ss] are times in each Meeting; a Summary's point into the Final Transcript below it.",
+    'Linked times (meetingcopilot://) open that moment in Meeting Copilot on this Mac.',
     ...(user ? [userIsWho(user, 'Meetings')] : []),
     ...(trimmed
       ? [
@@ -424,16 +464,23 @@ export function renderContext(
 }
 
 /**
- * The Summary or the Final Transcript alone, as Markdown, to paste into a chat or an email.
- * Throws when the Meeting has none.
+ * The Summary or the Final Transcript alone, as Markdown, to paste into a chat or an email:
+ * plain timestamps, since a meetingcopilot:// link means nothing to whoever reads it there.
+ * `links` makes them links (the MCP server, whose reader is the User's own assistant). Throws
+ * when the Meeting has none.
  */
-export function renderCopyableText(meeting: MeetingDetail, part: CopyablePart): string {
+export function renderCopyableText(
+  meeting: MeetingDetail,
+  part: CopyablePart,
+  { links = false }: { links?: boolean } = {}
+): string {
+  const stamp = links ? linkedStamp(meeting.id) : plainStamp
   if (part === 'summary') {
     if (!meeting.summary) throw new Error('This Meeting has no Summary to copy')
-    return summaryLines(meeting.summary, meeting.finalTranscript, 2).join('\n')
+    return summaryLines(meeting.summary, meeting.finalTranscript, 2, stamp).join('\n')
   }
   if (meeting.finalTranscript.length === 0) {
     throw new Error('This Meeting has no Final Transcript to copy')
   }
-  return transcriptLines(partsOf(meeting).turns).join('\n')
+  return transcriptLines(partsOf(meeting).turns, stamp).join('\n')
 }

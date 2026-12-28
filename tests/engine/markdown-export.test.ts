@@ -37,6 +37,10 @@ const aMeeting = (overrides: Partial<MeetingDetail> = {}): MeetingDetail => ({
   ...overrides
 })
 
+/** A timestamp as the export writes it: a link that opens Meeting m1 at that moment. */
+const at = (time: string, seconds: number): string =>
+  `[${time}](meetingcopilot://meeting/m1?t=${seconds})`
+
 const aSummary = (overrides: Partial<Summary> = {}): Summary => ({
   decisions: [],
   actionItems: [],
@@ -71,6 +75,7 @@ describe('the Markdown of a Meeting', () => {
         'source: live',
         'language: english',
         'id: "m1"',
+        'link: "meetingcopilot://meeting/m1"',
         '---',
         '',
         '# Weekly sync',
@@ -79,13 +84,13 @@ describe('the Markdown of a Meeting', () => {
         '',
         '## Final Transcript',
         '',
-        '[0:00] Me: Good morning.',
+        `${at('0:00', 0)} Me: Good morning.`,
         '',
-        '[0:03] Ana: Morning!',
+        `${at('0:03', 3)} Ana: Morning!`,
         '',
-        '[1:00:05] Me: Wrapping up.',
+        `${at('1:00:05', 3605)} Me: Wrapping up.`,
         '',
-        '[1:01:40] Bye.',
+        `${at('1:01:40', 3700)} Bye.`,
         ''
       ].join('\n')
     )
@@ -111,13 +116,13 @@ describe('the Markdown of a Meeting', () => {
       [
         '## Final Transcript',
         '',
-        '[0:00] Ana: First. Second. Still the first minute.',
+        `${at('0:00', 0)} Ana: First. Second. Still the first minute.`,
         '',
-        '[1:00] Ana: A new paragraph.',
+        `${at('1:00', 60)} Ana: A new paragraph.`,
         '',
-        '[1:04] Bruno: My turn.',
+        `${at('1:04', 64)} Bruno: My turn.`,
         '',
-        '[1:10] Unknown voice. Same unknown voice.',
+        `${at('1:10', 70)} Unknown voice. Same unknown voice.`,
         ''
       ].join('\n')
     )
@@ -155,16 +160,16 @@ describe('the Markdown of a Meeting', () => {
         '',
         '### Decisions',
         '',
-        '- Ship on Friday [0:00]',
+        `- Ship on Friday ${at('0:00', 0)}`,
         '',
         '### Action Items',
         '',
-        '- [ ] Write the notes (owner: Ana; due: Thursday) [0:04]',
-        '- [ ] Tell support [0:00] [0:09]',
+        `- [ ] Write the notes (owner: Ana; due: Thursday) ${at('0:04', 4)}`,
+        `- [ ] Tell support ${at('0:00', 0)} ${at('0:09', 9)}`,
         '',
         '### Open Questions',
         '',
-        '- Is support ready? [0:09]',
+        `- Is support ready? ${at('0:09', 9)}`,
         '',
         '## User Notes',
         '',
@@ -174,10 +179,10 @@ describe('the Markdown of a Meeting', () => {
         '',
         '## Final Transcript',
         '',
-        // The turn starts at 0:00; the evidence Segment inside it gets its own timestamp.
-        '[0:00] Ana: We ship on Friday. [0:04] I will write the notes.',
+        // The turn starts at 0:00; the evidence Segment inside it gets its own timestamp, plain.
+        `${at('0:00', 0)} Ana: We ship on Friday. [0:04] I will write the notes.`,
         '',
-        '[0:09] Me: Is support ready?',
+        `${at('0:09', 9)} Me: Is support ready?`,
         ''
       ].join('\n')
     )
@@ -223,12 +228,23 @@ describe('the Markdown of a Meeting', () => {
         'date: 2026-01-05T09:07',
         'source: live',
         'id: "m1"',
+        'link: "meetingcopilot://meeting/m1"',
         '---',
         '',
         '# Weekly sync',
         ''
       ].join('\n')
     )
+  })
+
+  test('keeps plain timestamps and no link for an ID a link could not carry', () => {
+    const { markdown } = renderMeetingMarkdown(
+      aMeeting({ id: 'not/a link', finalTranscript: [segment(1, 1_000, 'Ana', 'Olá.')] })
+    )
+
+    expect(markdown).toContain('id: "not/a link"\n---')
+    expect(markdown).not.toContain('meetingcopilot://')
+    expect(markdown).toContain('[0:01] Ana: Olá.')
   })
 
   test('names the Folder the Meeting is in', () => {
@@ -265,7 +281,7 @@ describe('the Markdown of a Meeting', () => {
     )
 
     expect(markdown).toContain('- Ship it\n')
-    expect(markdown).toContain('- [ ] Write the notes (due: Friday) [0:00]\n')
+    expect(markdown).toContain(`- [ ] Write the notes (due: Friday) ${at('0:00', 0)}\n`)
   })
 })
 
@@ -315,5 +331,20 @@ describe('the text the User copies', () => {
     )
 
     expect(text).toBe('[0:01] Speaker 1: Olá.\n')
+  })
+
+  test('has plain timestamps, unless asked for links (for the MCP server)', () => {
+    const meeting = aMeeting({
+      finalTranscript: [segment(1, 1_000, 'Ana', 'Olá.')],
+      summary: aSummary({ decisions: [{ text: 'Ship', evidenceSegmentIds: [1] }] })
+    })
+
+    expect(renderCopyableText(meeting, 'summary')).toContain('- Ship [0:01]\n')
+    expect(renderCopyableText(meeting, 'summary', { links: true })).toContain(
+      `- Ship ${at('0:01', 1)}\n`
+    )
+    expect(renderCopyableText(meeting, 'transcript', { links: true })).toBe(
+      `${at('0:01', 1)} Ana: Olá.\n`
+    )
   })
 })

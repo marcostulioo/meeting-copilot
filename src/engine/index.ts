@@ -14,6 +14,19 @@ export type {
 export { DEFAULT_CALL_APPS, KNOWN_CALL_APPS, knownCallApp, sameBundleId } from './call-apps'
 export type { DiarizationProcess, StartDiarizationProcess } from './diarizer'
 export type { EmbeddingProcess, StartEmbeddingProcess } from './embedder'
+export {
+  DEEP_LINK_PROTOCOL,
+  deepLinkInArgv,
+  deepLinkTarget,
+  meetingLink,
+  parseMeetingLink
+} from './deep-link'
+export type {
+  DeepLinkRefusal,
+  DeepLinkTarget,
+  LinkedMeetingPresence,
+  MeetingLink
+} from './deep-link'
 export { dropEchoes, ECHO_RULE, echoSimilarity, isEcho } from './echo'
 export type { EchoRule, EchoSimilarity, TimedText } from './echo'
 export {
