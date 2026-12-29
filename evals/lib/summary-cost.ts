@@ -58,6 +58,36 @@ export function modelPricing(listing: unknown, model: string): ModelPricing {
 }
 
 /**
+ * Groq's prices in USD per million tokens (input, output), from console.groq.com/docs/models,
+ * checked on 2026-12-29. Groq publishes no price API, so a model the eval targets on Groq must be
+ * listed here.
+ */
+const GROQ_PRICES: Record<string, { prompt: number; completion: number }> = {
+  'openai/gpt-oss-120b': { prompt: 0.33, completion: 0.71 },
+  'openai/gpt-oss-20b': { prompt: 0.17, completion: 0.36 }
+}
+
+/** What `model` costs on Groq: one endpoint, one price (Groq serves its models itself). */
+export function groqPricing(model: string): ModelPricing {
+  const price = GROQ_PRICES[model]
+  if (!price) {
+    throw new Error(
+      `No Groq price known for ${model}: add it to GROQ_PRICES in evals/lib/summary-cost.ts`
+    )
+  }
+  const perToken = (usdPerMillion: number): PriceRange => ({
+    min: usdPerMillion / 1_000_000,
+    max: usdPerMillion / 1_000_000
+  })
+  return {
+    model,
+    endpoints: 1,
+    promptUsdPerToken: perToken(price.prompt),
+    completionUsdPerToken: perToken(price.completion)
+  }
+}
+
+/**
  * Tokens in `text`, rounded up, at three characters a token: an overestimate on purpose, since
  * Portuguese and JSON run at 3.5 to 4.5 characters a token in current tokenizers and the
  * real count is only known from the answer.

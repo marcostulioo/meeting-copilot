@@ -159,6 +159,63 @@ describe('the summary eval run', () => {
     )
   })
 
+  it('summarizes through Groq, Zero Data Retention confirmed, when the eval targets Groq', async () => {
+    relay = await SummaryRelay.start({ provider: 'groq' })
+    const [truth] = meetings
+    engine = await startWithFakeWhisperServer(
+      {
+        inference: transcriptAnswer(
+          truth.turns.map((t) => ({ start: t.startMs / 1000, end: t.endMs / 1000, text: t.text }))
+        )
+      },
+      { summary: { groqBaseUrl: relay.baseUrl, environmentGroqApiKey: 'gsk_test' } }
+    )
+    openRouter = await FakeLlmServer.start()
+    openRouter.answerWith((request) => ({
+      body: {
+        ...chatCompletion(
+          perfectSummary(
+            truth,
+            [...request.body.messages[1].content.matchAll(/^#(\d+) /gm)].map((m) => Number(m[1]))
+          ) as never,
+          { model: request.body.model }
+        ),
+        usage: { prompt_tokens: 2_000, completion_tokens: 400 }
+      }
+    }))
+    // As the eval command does: the import's own Summary then reaches the relay, which refuses it.
+    engine.engine.updateSettings({ summaryProvider: 'groq', groqZdrConfirmed: true })
+    const transcribed = await transcribeMeetings(engine.engine, relay, [
+      { truth, audioPath: join(DATASET, truth.audio) }
+    ])
+    expect(openRouter.requests).toHaveLength(0)
+
+    const attempts = await summarizeMeetings(
+      engine.engine,
+      relay,
+      openRouter.baseUrl,
+      transcribed,
+      {
+        models: [pricing('openai/gpt-oss-120b')],
+        runs: 1,
+        provider: 'groq'
+      }
+    )
+
+    expect(engine.engine.getSettings()).toMatchObject({
+      summaryProvider: 'groq',
+      groqModel: 'openai/gpt-oss-120b',
+      groqZdrConfirmed: true
+    })
+    expect(engine.llm.requests).toHaveLength(0)
+    expect(openRouter.requests).toHaveLength(1)
+    expect(openRouter.requests[0].headers.authorization).toBe('Bearer gsk_test')
+    expect(openRouter.requests[0].body.provider).toBeUndefined()
+    expect(attempts).toHaveLength(1)
+    expect(attempts[0].score.failure).toBeNull()
+    expect(attempts[0].cost).toEqual({ usd: 2_000 * 0.0000002 + 400 * 0.000002, charged: false })
+  })
+
   it('stops when a meeting cannot be transcribed or imported', async () => {
     relay = await SummaryRelay.start()
     engine = await startWithFakeWhisperServer(

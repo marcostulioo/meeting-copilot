@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   estimateCost,
   estimateTokens,
+  groqPricing,
   modelPricing,
   summaryCost,
   type ModelPricing
@@ -53,6 +54,23 @@ describe('modelPricing', () => {
   it('refuses a listing it cannot read', () => {
     expect(() => modelPricing({ models: [] }, 'z-ai/glm-5.3-flash')).toThrow(
       'Unexpected answer from OpenRouter’s endpoint list'
+    )
+  })
+})
+
+describe('groqPricing', () => {
+  it('gives Groq’s one price for a model it serves (Groq is a single endpoint)', () => {
+    expect(groqPricing('openai/gpt-oss-120b')).toEqual({
+      model: 'openai/gpt-oss-120b',
+      endpoints: 1,
+      promptUsdPerToken: { min: 0.00000033, max: 0.00000033 },
+      completionUsdPerToken: { min: 0.00000071, max: 0.00000071 }
+    })
+  })
+
+  it('refuses a model it has no price for', () => {
+    expect(() => groqPricing('qwen/qwen3.8-27b')).toThrow(
+      'No Groq price known for qwen/qwen3.8-27b: add it to GROQ_PRICES in evals/lib/summary-cost.ts'
     )
   })
 })

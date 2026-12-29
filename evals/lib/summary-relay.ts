@@ -4,7 +4,12 @@
 // usage and cost OpenRouter reports, the provider that served it, and the latency.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { hostnameOf, isLocalUrl, OPENROUTER_PRIVACY } from '../../src/engine/summary-provider'
+import {
+  hostnameOf,
+  isGroqUrl,
+  isLocalUrl,
+  OPENROUTER_PRIVACY
+} from '../../src/engine/summary-provider'
 import type { Usage } from './summary-cost'
 
 /** One Summary request passed on to the upstream. */
@@ -20,6 +25,23 @@ export interface RelayedCall {
   usage?: Usage
   /** Why the upstream could not be reached. */
   error?: string
+}
+
+/** Which provider the eval measures: the relay checks the engine sends what it sends that one. */
+export type RelayedProvider = 'openrouter' | 'groq'
+
+/**
+ * What the engine sends Groq (ticket 52): a strict JSON Schema request, without OpenRouter's
+ * routing (Groq's own guarantees apply; the engine sends nothing until ZDR is confirmed).
+ */
+const isGroqRequest = (body: Record<string, unknown>): boolean => {
+  const format = body.response_format as
+    { type?: unknown; json_schema?: { strict?: unknown } } | undefined
+  return (
+    body.provider === undefined &&
+    format?.type === 'json_schema' &&
+    format.json_schema?.strict === true
+  )
 }
 
 const hasPrivacyRouting = (body: Record<string, unknown>): boolean => {
@@ -51,35 +73,45 @@ export class SummaryRelay {
 
   private constructor(
     private readonly server: Server,
-    /** Where the engine's OpenRouter base URL should point. */
-    readonly baseUrl: string
+    /** Where the engine's OpenRouter (or Groq) base URL should point. */
+    readonly baseUrl: string,
+    private readonly provider: RelayedProvider
   ) {}
 
-  static async start(): Promise<SummaryRelay> {
+  /** `provider`: the one the eval measures (default OpenRouter). */
+  static async start({
+    provider = 'openrouter'
+  }: { provider?: RelayedProvider } = {}): Promise<SummaryRelay> {
     let relay: SummaryRelay | undefined
     const server = createServer((request, response) => {
       void relay!.handle(request, response)
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as AddressInfo
-    relay = new SummaryRelay(server, `http://127.0.0.1:${port}/api/v1`)
+    relay = new SummaryRelay(server, `http://127.0.0.1:${port}/api/v1`, provider)
     return relay
   }
 
   /**
-   * Where requests go from now on: OpenRouter's API, or a server on this Mac (tests, dry
-   * runs). null refuses every request at once, e.g. while Meetings are being transcribed.
+   * Where requests go from now on: OpenRouter's API (Groq's, for Groq), or a server on this Mac
+   * (tests, dry runs). null refuses every request at once, e.g. while Meetings are transcribed.
    */
   setUpstream(baseUrl: string | null): void {
-    if (baseUrl !== null && hostnameOf(baseUrl) !== 'openrouter.ai' && !isLocalUrl(baseUrl)) {
-      throw new Error('The summary eval relays only to OpenRouter or to a server on this Mac')
+    if (baseUrl !== null && !isLocalUrl(baseUrl)) {
+      const groq = this.provider === 'groq'
+      if (groq ? !isGroqUrl(baseUrl) : hostnameOf(baseUrl) !== 'openrouter.ai') {
+        throw new Error(
+          `The summary eval relays only to ${groq ? 'Groq' : 'OpenRouter'} or to a server on this Mac`
+        )
+      }
     }
     this.upstream = baseUrl?.replace(/\/+$/, '') ?? null
   }
 
   /**
    * The calls passed on since the last time, oldest first. Throws if the engine ever sent a
-   * request without its privacy routing: the eval must measure what ships.
+   * request that is not what it sends the provider (OpenRouter's privacy routing, or Groq's
+   * strict schema without it): the eval must measure what ships.
    */
   takeCalls(): RelayedCall[] {
     if (this.violation) throw new Error(this.violation)
@@ -101,8 +133,11 @@ export class SummaryRelay {
     } catch {
       return send(response, 400, errorBody('The summary relay expects a JSON body'))
     }
-    if (!hasPrivacyRouting(body)) {
-      this.violation = 'The engine sent a Summary request without its privacy routing (ADR 0003)'
+    if (this.provider === 'groq' ? !isGroqRequest(body) : !hasPrivacyRouting(body)) {
+      this.violation =
+        this.provider === 'groq'
+          ? 'The engine sent Groq a request that is not a strict JSON Schema one without OpenRouter routing'
+          : 'The engine sent a Summary request without its privacy routing (ADR 0003)'
       return send(response, 400, errorBody(this.violation))
     }
     if (!this.upstream) {

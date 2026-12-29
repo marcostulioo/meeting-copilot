@@ -3,6 +3,7 @@ import { SummaryRelay } from '../../evals/lib/summary-relay'
 import { chatCompletion, emptySummary, FakeLlmServer } from '../support/fake-llm-server'
 
 const PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true }
+const STRICT = { type: 'json_schema', json_schema: { name: 'meeting_summary', strict: true } }
 
 let relay: SummaryRelay | undefined
 let upstream: FakeLlmServer | undefined
@@ -108,6 +109,45 @@ describe('SummaryRelay', () => {
       'The summary eval relays only to OpenRouter or to a server on this Mac'
     )
     expect(() => relay!.setUpstream('https://openrouter.ai/api/v1')).not.toThrow()
+  })
+
+  it('for Groq, passes on a strict JSON Schema request without OpenRouter’s routing', async () => {
+    upstream = await FakeLlmServer.start()
+    relay = await SummaryRelay.start({ provider: 'groq' })
+    relay.setUpstream(upstream.baseUrl)
+
+    const request = { model: 'openai/gpt-oss-120b', messages: [], response_format: STRICT }
+    const response = await post(relay.baseUrl, request)
+
+    expect(response.status).toBe(200)
+    expect(upstream.requests[0].body).toEqual(request)
+    expect(relay.takeCalls()).toMatchObject([{ model: 'openai/gpt-oss-120b', status: 200 }])
+  })
+
+  it.each([
+    [{ model: 'x', response_format: STRICT, provider: PRIVACY }],
+    [{ model: 'x', response_format: { ...STRICT, json_schema: { strict: false } } }]
+  ])('for Groq, refuses a request that is not what the engine sends to Groq: %j', async (body) => {
+    upstream = await FakeLlmServer.start()
+    relay = await SummaryRelay.start({ provider: 'groq' })
+    relay.setUpstream(upstream.baseUrl)
+
+    const response = await post(relay.baseUrl, body)
+
+    expect(response.status).toBe(400)
+    expect(upstream.requests).toHaveLength(0)
+    expect(() => relay!.takeCalls()).toThrow(
+      'The engine sent Groq a request that is not a strict JSON Schema one without OpenRouter routing'
+    )
+  })
+
+  it('for Groq, relays only to Groq’s API or a server on this Mac', async () => {
+    relay = await SummaryRelay.start({ provider: 'groq' })
+    expect(() => relay!.setUpstream('https://openrouter.ai/api/v1')).toThrow(
+      'The summary eval relays only to Groq or to a server on this Mac'
+    )
+    expect(() => relay!.setUpstream('https://api.groq.com/openai/v1')).not.toThrow()
+    expect(() => relay!.setUpstream('http://127.0.0.1:9/v1')).not.toThrow()
   })
 
   it('refuses a body that is not JSON', async () => {

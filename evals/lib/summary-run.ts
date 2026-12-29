@@ -92,13 +92,22 @@ export async function summarizeMeetings(
     models: ModelPricing[]
     runs: number
     log?: (line: string) => void
+    /**
+     * Where the engine summarizes (default OpenRouter). For Groq, the eval ticks the Zero Data
+     * Retention confirmation for the User, who runs it only after turning ZDR on in the console.
+     */
+    provider?: 'openrouter' | 'groq'
   }
 ): Promise<SummaryAttempt[]> {
   const log = options.log ?? (() => {})
   relay.setUpstream(upstream)
   const attempts: SummaryAttempt[] = []
   for (const pricing of options.models) {
-    engine.updateSettings({ summaryProvider: 'openrouter', openRouterModel: pricing.model })
+    engine.updateSettings(
+      options.provider === 'groq'
+        ? { summaryProvider: 'groq', groqModel: pricing.model, groqZdrConfirmed: true }
+        : { summaryProvider: 'openrouter', openRouterModel: pricing.model }
+    )
     for (let run = 1; run <= options.runs; run++) {
       for (const meeting of meetings) {
         await untilReady(engine, async () => {

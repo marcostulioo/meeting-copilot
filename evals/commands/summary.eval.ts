@@ -4,6 +4,9 @@
 // EVAL_RUNS=1                       Summaries of each meeting per model (default 3)
 // EVAL_SUMMARY_UPSTREAM=http://127.0.0.1:…/v1   a local OpenAI-compatible server instead of
 //                                   OpenRouter, to try the harness for free (results not written)
+// EVAL_SUMMARY_PROVIDER=groq        summarizes through Groq instead (GROQ_CANDIDATES, GROQ_API_KEY);
+//                                   needs EVAL_GROQ_ZDR_CONFIRMED=yes once Zero Data Retention is on
+//                                   in the Groq console (results: summary-groq.json and .md)
 //
 // Started through scripts/eval-summary.mts, which turns --yes into EVAL_SUMMARY_CONFIRMED=yes.
 // Imports each synthetic meeting through the Meeting engine (Whisper, Speaker separation), then
@@ -16,13 +19,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 import { createMeetingEngine, type Segment } from '../../src/engine'
-import { OPENROUTER_BASE_URL, summaryRequestBody } from '../../src/engine/summary-provider'
+import {
+  GROQ_BASE_URL,
+  OPENROUTER_BASE_URL,
+  summaryRequestBody
+} from '../../src/engine/summary-provider'
 import models from '../../src/shared/models.json'
 import type { MeetingGroundTruth } from '../lib/ground-truth'
 import { MATCH_THRESHOLD } from '../lib/item-matching'
 import {
   estimateCost,
   estimateTokens,
+  groqPricing,
   modelPricing,
   type CostEstimate,
   type ModelPricing
@@ -57,6 +65,12 @@ const CANDIDATES = [
   'google/gemma-4-31b-it'
 ]
 
+/**
+ * Groq production models with strict JSON Schema output (console.groq.com/docs/structured-outputs,
+ * checked on 2026-12-29); the first is the app's default for Groq.
+ */
+const GROQ_CANDIDATES = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+
 /** OpenRouter's public list of zero-data-retention endpoints, with prices. Needs no key. */
 const ZDR_ENDPOINTS_URL = 'https://openrouter.ai/api/v1/endpoints/zdr'
 
@@ -86,7 +100,7 @@ function scriptSegments(truth: MeetingGroundTruth): Segment[] {
 
 const usd = (value: number): string => `$${value.toFixed(4)}`
 
-function printEstimate(estimates: CostEstimate[], pricings: ModelPricing[]): void {
+function printEstimate(estimates: CostEstimate[], pricings: ModelPricing[], groq: boolean): void {
   console.log(
     '\nEstimated cost (prompt at 3 characters a token, ' +
       `${ASSUMED_COMPLETION_TOKENS} completion tokens per Summary):`
@@ -97,7 +111,7 @@ function printEstimate(estimates: CostEstimate[], pricings: ModelPricing[]): voi
       `  ${estimate.model}: ${estimate.summaries} Summaries, ` +
         `${estimate.promptTokens} prompt + ${estimate.completionTokens} completion tokens, ` +
         `${usd(estimate.minUsd)} to ${usd(estimate.maxUsd)} ` +
-        `(${pricing.endpoints} zero-data-retention endpoints)`
+        (groq ? '(Groq)' : `(${pricing.endpoints} zero-data-retention endpoints)`)
     )
   }
   const min = estimates.reduce((sum, e) => sum + e.minUsd, 0)
@@ -106,23 +120,37 @@ function printEstimate(estimates: CostEstimate[], pricings: ModelPricing[]): voi
 }
 
 test('Summary quality, latency and cost per model', async () => {
-  const upstream = (process.env.EVAL_SUMMARY_UPSTREAM || OPENROUTER_BASE_URL).replace(/\/+$/, '')
-  const toOpenRouter = upstream === OPENROUTER_BASE_URL
-  const modelNames = process.env.EVAL_MODELS?.split(',').map((m) => m.trim()) ?? CANDIDATES
+  const groq = process.env.EVAL_SUMMARY_PROVIDER === 'groq'
+  const provider = groq ? 'groq' : 'openrouter'
+  const realBaseUrl = groq ? GROQ_BASE_URL : OPENROUTER_BASE_URL
+  const upstream = (process.env.EVAL_SUMMARY_UPSTREAM || realBaseUrl).replace(/\/+$/, '')
+  const toRealProvider = upstream === realBaseUrl
+  const keyVariable = groq ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY'
+  const modelNames =
+    process.env.EVAL_MODELS?.split(',').map((m) => m.trim()) ??
+    (groq ? GROQ_CANDIDATES : CANDIDATES)
   const runs = Number(process.env.EVAL_RUNS ?? 3)
   if (!Number.isInteger(runs) || runs < 1) throw new Error('EVAL_RUNS must be a whole number ≥ 1')
 
   const meetings = await loadSyntheticMeetings()
-  const response = await fetch(ZDR_ENDPOINTS_URL)
-  if (!response.ok) throw new Error(`${ZDR_ENDPOINTS_URL} answered HTTP ${response.status}`)
-  const listing: unknown = await response.json()
-  const pricings = modelNames.map((model) => modelPricing(listing, model))
+  let pricings: ModelPricing[]
+  if (groq) {
+    pricings = modelNames.map(groqPricing)
+  } else {
+    const response = await fetch(ZDR_ENDPOINTS_URL)
+    if (!response.ok) throw new Error(`${ZDR_ENDPOINTS_URL} answered HTTP ${response.status}`)
+    const listing: unknown = await response.json()
+    pricings = modelNames.map((model) => modelPricing(listing, model))
+  }
   const estimates = pricings.map((pricing) =>
     estimateCost(pricing, {
       promptTokens: meetings.map((truth) =>
         estimateTokens(
           JSON.stringify(
-            summaryRequestBody({ segments: scriptSegments(truth), userNotes: '' }, { model: pricing.model, openRouter: true })
+            summaryRequestBody(
+              { segments: scriptSegments(truth), userNotes: '' },
+              { model: pricing.model, openRouter: !groq }
+            )
           )
         )
       ),
@@ -130,14 +158,25 @@ test('Summary quality, latency and cost per model', async () => {
       runs
     })
   )
-  printEstimate(estimates, pricings)
+  printEstimate(estimates, pricings, groq)
 
   if (process.env.EVAL_SUMMARY_CONFIRMED !== 'yes') {
-    console.log('Nothing was sent. To run it: OPENROUTER_API_KEY=… npm run eval:summary -- --yes')
+    console.log(`Nothing was sent. To run it: ${keyVariable}=… npm run eval:summary -- --yes`)
     return
   }
-  const apiKey = process.env.OPENROUTER_API_KEY || (toOpenRouter ? undefined : 'dry-run')
-  if (!apiKey) throw new Error('Set OPENROUTER_API_KEY (or put it in .env) to call OpenRouter')
+  const apiKey = process.env[keyVariable] || (toRealProvider ? undefined : 'dry-run')
+  if (!apiKey) {
+    throw new Error(
+      `Set ${keyVariable} (or put it in .env) to call ${groq ? 'Groq' : 'OpenRouter'}`
+    )
+  }
+  // The app sends Groq nothing until the User confirms ZDR; the eval asks the same of whoever runs it.
+  if (groq && toRealProvider && process.env.EVAL_GROQ_ZDR_CONFIRMED !== 'yes') {
+    throw new Error(
+      'Turn on Zero Data Retention in the Groq console (Settings › Data Controls), then run ' +
+        'again with EVAL_GROQ_ZDR_CONFIRMED=yes'
+    )
+  }
   const whisperModelPath = join(APP_MODELS_DIR, WHISPER_MODEL.file)
   if (!existsSync(whisperModelPath)) {
     throw new Error(`${whisperModelPath} is missing: run \`npm run setup:models\``)
@@ -149,7 +188,7 @@ test('Summary quality, latency and cost per model', async () => {
   const speakerSeparation = !!segmentation && !!embedding
   if (!speakerSeparation) console.warn('Speaker separation models missing: Segments get no Speaker')
 
-  const relay = await SummaryRelay.start()
+  const relay = await SummaryRelay.start({ provider })
   const dataDir = await mkdtemp(join(tmpdir(), 'meeting-copilot-eval-'))
   const engine = createMeetingEngine({
     dataDir,
@@ -157,13 +196,17 @@ test('Summary quality, latency and cost per model', async () => {
       modelPath: whisperModelPath,
       vadModelPath: optionalModel(models.vad.file)
     },
-    summary: { openRouterBaseUrl: relay.baseUrl, environmentApiKey: apiKey },
+    summary: groq
+      ? { groqBaseUrl: relay.baseUrl, environmentGroqApiKey: apiKey }
+      : { openRouterBaseUrl: relay.baseUrl, environmentApiKey: apiKey },
     ...(speakerSeparation && {
       diarization: { segmentationModelPath: segmentation!, embeddingModelPath: embedding! }
     })
   })
   let attempts: SummaryReport['attempts']
   try {
+    // Each import's own Summary then reaches the relay too, which refuses it before any call.
+    if (groq) engine.updateSettings({ summaryProvider: 'groq', groqZdrConfirmed: true })
     console.log(`Transcribing ${meetings.length} meetings with Whisper ${WHISPER_MODEL.name}`)
     const transcribed = await transcribeMeetings(
       engine,
@@ -175,7 +218,8 @@ test('Summary quality, latency and cost per model', async () => {
     attempts = await summarizeMeetings(engine, relay, upstream, transcribed, {
       models: pricings,
       runs,
-      log: console.log
+      log: console.log,
+      provider
     })
   } finally {
     await engine.close()
@@ -205,13 +249,14 @@ test('Summary quality, latency and cost per model', async () => {
   }
   const markdown = renderSummaryMarkdown(report)
   console.log(markdown)
-  if (!toOpenRouter) {
+  if (!toRealProvider) {
     console.log(
-      `Not written to evals/results/: the Summaries came from ${upstream}, not OpenRouter`
+      `Not written to evals/results/: the Summaries came from ${upstream}, not ${realBaseUrl}`
     )
     return
   }
+  const name = groq ? 'summary-groq' : 'summary'
   await mkdir(RESULTS_DIR, { recursive: true })
-  await writeFile(join(RESULTS_DIR, 'summary.json'), `${JSON.stringify(report, null, 2)}\n`)
-  await writeFile(join(RESULTS_DIR, 'summary.md'), markdown)
+  await writeFile(join(RESULTS_DIR, `${name}.json`), `${JSON.stringify(report, null, 2)}\n`)
+  await writeFile(join(RESULTS_DIR, `${name}.md`), markdown)
 })
