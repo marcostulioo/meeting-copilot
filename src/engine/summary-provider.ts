@@ -8,8 +8,13 @@ export interface SummaryProviderConfig {
   /** Base URL of the OpenAI-compatible API, e.g. "https://openrouter.ai/api/v1". */
   baseUrl: string
   model: string
-  /** Required by OpenRouter; Ollama needs none. */
+  /** Required by OpenRouter and Groq; Ollama needs none. */
   apiKey?: string
+  /**
+   * Whether the User confirmed they turned on Zero Data Retention in the Groq console. Groq is
+   * never sent anything without it (fail closed); the other providers ignore it.
+   */
+  zdrConfirmed?: boolean
   /** How long to wait for the provider's answer. Default: 2 minutes. */
   timeoutMs?: number
   /** The language to write the Summary in (e.g. "portuguese"); default: the Meeting's main language. */
@@ -60,6 +65,25 @@ export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
  * (weights on Hugging Face) served by many zero-data-retention endpoints with structured outputs.
  */
 export const DEFAULT_SUMMARY_MODEL = 'deepseek/deepseek-v4.1-flash'
+
+/** Groq's OpenAI-compatible API (ticket 52, ADR 0007). */
+export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1'
+
+/**
+ * Groq's default model: a production model (not a preview one that may go away at short notice)
+ * that supports strict JSON Schema output, with a 131k-token context and multilingual training,
+ * checked against console.groq.com/docs/models and /docs/structured-outputs on 2026-12-29.
+ */
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
+
+/** Where to turn Zero Data Retention on in the Groq console. */
+export const GROQ_DATA_CONTROLS_URL = 'https://console.groq.com/settings/data-controls'
+
+const PROVIDER_LABEL: Record<SummaryProviderName, string> = {
+  openrouter: 'OpenRouter',
+  groq: 'Groq',
+  ollama: 'Ollama'
+}
 
 const SYSTEM_PROMPT = `You summarize meetings from their transcript. Each transcript line is one Segment:
 "#<id> [<start time>] <Speaker>: <text>".
@@ -145,7 +169,10 @@ const isOpenRouterUrl = (baseUrl: string): boolean => {
   return hostname === 'openrouter.ai' || !!hostname?.endsWith('.openrouter.ai')
 }
 
-/** A server on this Mac: the only place besides OpenRouter that transcript text may go (ADR 0001). */
+/** Groq's API host only: no other groq.com host serves the API this app talks to. */
+export const isGroqUrl = (baseUrl: string): boolean => hostnameOf(baseUrl) === 'api.groq.com'
+
+/** A server on this Mac: the only place besides OpenRouter and Groq that text may go (ADR 0001). */
 export const isLocalUrl = (baseUrl: string): boolean => {
   const hostname = hostnameOf(baseUrl)
   // 127.0.0.0/8 as an IPv4 address only: a name like "127.example.com" is a remote host.
@@ -194,17 +221,54 @@ export interface ChatCompletionReply {
 }
 
 /**
- * Whether text sent to `config` carries OpenRouter's privacy routing: whatever the configured
- * name, text sent to openrouter.ai always does.
+ * Which provider text sent to `config` reaches, which decides its rules: whatever the configured
+ * name, text sent to openrouter.ai always carries OpenRouter's privacy routing, and text sent to
+ * api.groq.com always needs the Zero Data Retention confirmation.
  */
 export const providerNameOf = (config: SummaryProviderConfig): SummaryProviderName =>
-  isOpenRouterUrl(config.baseUrl) ? 'openrouter' : config.provider
+  isOpenRouterUrl(config.baseUrl)
+    ? 'openrouter'
+    : isGroqUrl(config.baseUrl)
+      ? 'groq'
+      : config.provider
+
+/**
+ * Throws, before anything is sent, when `config` must not be used: a base URL that is not
+ * OpenRouter's, Groq's or one on this Mac; Groq while the User has not confirmed Zero Data
+ * Retention (fail closed: the app cannot check it through Groq's API); OpenRouter or Groq without
+ * a key (`missingKeyHint` says what to do then).
+ */
+export function assertProviderUsable(config: SummaryProviderConfig, missingKeyHint: string): void {
+  const { baseUrl, apiKey } = config
+  if (!isOpenRouterUrl(baseUrl) && !isGroqUrl(baseUrl) && !isLocalUrl(baseUrl)) {
+    throw new Error(
+      `Meeting text goes only to OpenRouter, Groq or a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is none of them`
+    )
+  }
+  const provider = providerNameOf(config)
+  if (provider === 'groq' && config.zdrConfirmed !== true) {
+    throw new Error(
+      'Groq is not used until you confirm Zero Data Retention: turn it on in the Groq console ' +
+        '(Settings › Data Controls), then tick the box in Settings › Summary'
+    )
+  }
+  if (provider !== 'ollama' && !apiKey) {
+    throw new Error(`No ${PROVIDER_LABEL[provider]} API key: ${missingKeyHint}`)
+  }
+}
+
+/** What an HTTP error usually means, in words the User can act on. */
+const HTTP_ERROR_HINTS: Record<number, string> = {
+  401: 'The API key was refused: check it in Settings › Summary.',
+  404: 'Check the model name in Settings › Summary.',
+  429: 'Too many requests for now: wait a minute and try again.'
+}
 
 /**
  * Sends a Chat Completions request built for `config` (see `summaryRequestBody`) and returns the
- * message. Refuses any base URL but OpenRouter's or one on this Mac, and OpenRouter without a key
- * (`missingKeyHint` says what to do then). Throws an Error the User can read on a timeout, a
- * network failure, an HTTP error or an answer with no message.
+ * message. Refuses what `assertProviderUsable` refuses. Throws an Error the User can read on a
+ * timeout, a network failure, an HTTP error (with a hint for the usual ones) or an answer with
+ * no message.
  */
 export async function requestChatCompletion(
   config: SummaryProviderConfig,
@@ -214,14 +278,7 @@ export async function requestChatCompletion(
 ): Promise<ChatCompletionReply> {
   const { baseUrl, model, apiKey } = config
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  if (!isOpenRouterUrl(baseUrl) && !isLocalUrl(baseUrl)) {
-    throw new Error(
-      `Meeting text goes only to OpenRouter or to a server on this Mac; ${hostnameOf(baseUrl) ?? baseUrl} is neither`
-    )
-  }
-  if (providerNameOf(config) === 'openrouter' && !apiKey) {
-    throw new Error(`No OpenRouter API key: ${missingKeyHint}`)
-  }
+  assertProviderUsable(config, missingKeyHint)
 
   const timeout = AbortSignal.timeout(timeoutMs)
   let response: Response
@@ -257,7 +314,11 @@ export async function requestChatCompletion(
   }
   if (!response.ok) {
     const detail = completion?.error?.message ?? text.slice(0, 200)
-    throw new Error(`The provider answered HTTP ${response.status}: ${detail}`)
+    const hint = HTTP_ERROR_HINTS[response.status]
+    throw new Error(
+      `The provider answered HTTP ${response.status}: ${detail}` +
+        (hint ? `${/[.!?]$/.test(detail) ? '' : '.'} ${hint}` : '')
+    )
   }
   const content = completion?.choices?.[0]?.message?.content
   if (typeof content !== 'string') {
@@ -266,7 +327,7 @@ export async function requestChatCompletion(
   return { content, model: completion?.model || model }
 }
 
-/** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter or Ollama). */
+/** Summary provider over the OpenAI-compatible Chat Completions API (OpenRouter, Groq or Ollama). */
 export class ChatCompletionsSummaryProvider implements SummaryProvider {
   readonly name: SummaryProviderName
 

@@ -1,6 +1,11 @@
 import { DEFAULT_CONTEXT_TOKEN_BUDGET } from './markdown-export'
 import { DEFAULT_CALL_APPS, parseCallApps } from './call-apps'
-import { DEFAULT_SUMMARY_MODEL, hostnameOf, isLocalUrl } from './summary-provider'
+import {
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_SUMMARY_MODEL,
+  hostnameOf,
+  isLocalUrl
+} from './summary-provider'
 import { parseCustomInstructions, parseSummaryTemplateId } from './summary-templates'
 import type { Settings, VectorRetentionDays } from './types'
 import { parseTranscriptionModel } from './transcription-models'
@@ -11,6 +16,8 @@ import { parseVocabulary } from './vocabulary'
 export const DEFAULT_SETTINGS: Settings = {
   summaryProvider: 'openrouter',
   openRouterModel: DEFAULT_SUMMARY_MODEL,
+  groqModel: DEFAULT_GROQ_MODEL,
+  groqZdrConfirmed: false,
   ollamaBaseUrl: 'http://localhost:11434/v1',
   ollamaModel: 'qwen3:8b',
   summaryLanguage: null,
@@ -61,12 +68,14 @@ const onOff =
  */
 const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
   summaryProvider(value) {
-    if (value !== 'openrouter' && value !== 'ollama') {
-      throw new Error('The summary provider must be "openrouter" or "ollama"')
+    if (value !== 'openrouter' && value !== 'groq' && value !== 'ollama') {
+      throw new Error('The summary provider must be "openrouter", "groq" or "ollama"')
     }
     return value
   },
   openRouterModel: nonBlank('The OpenRouter model'),
+  groqModel: nonBlank('The Groq model'),
+  groqZdrConfirmed: onOff('Confirming Zero Data Retention in the Groq console'),
   ollamaModel: nonBlank('The Ollama model'),
   ollamaBaseUrl(value) {
     const url = typeof value === 'string' ? value.trim() : ''
@@ -74,7 +83,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     if (protocol !== 'http:' && protocol !== 'https:') {
       throw new Error(`The Ollama base URL is not a valid http(s) URL: ${String(value)}`)
     }
-    // Only OpenRouter guarantees zero data retention; anything else must run on this Mac (ADR 0003).
+    // Only OpenRouter and Groq (confirmed ZDR) are remote; Ollama must run on this Mac (ADR 0003).
     if (!isLocalUrl(url)) {
       throw new Error(
         `The Ollama base URL must point at this Mac (localhost), so transcript text stays here: ${hostnameOf(url)}`

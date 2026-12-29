@@ -399,7 +399,7 @@ describe('when the Summary cannot be generated', () => {
     expect(meeting.summaryFailureReason).toMatch(/^Could not reach the provider: .*ECONNREFUSED/)
   })
 
-  test('transcript text is never sent to a remote server that is not OpenRouter', async () => {
+  test('transcript text is never sent to a remote server that is not OpenRouter or Groq', async () => {
     t = await startTestEngine({
       fakeTranscript: planningTranscript,
       summary: { openRouterBaseUrl: 'https://llm.example.com/v1' }
@@ -408,7 +408,7 @@ describe('when the Summary cannot be generated', () => {
     const meeting = await importExpectingSummaryFailure(t)
 
     expect(meeting.summaryFailureReason).toBe(
-      'Meeting text goes only to OpenRouter or to a server on this Mac; llm.example.com is neither'
+      'Meeting text goes only to OpenRouter, Groq or a server on this Mac; llm.example.com is none of them'
     )
   })
 

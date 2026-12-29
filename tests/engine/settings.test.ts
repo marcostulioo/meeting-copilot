@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, test } from 'vitest'
-import { DEFAULT_CALL_APPS, DEFAULT_SUMMARY_MODEL, KNOWN_CALL_APPS } from '../../src/engine'
+import {
+  DEFAULT_CALL_APPS,
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_SUMMARY_MODEL,
+  KNOWN_CALL_APPS
+} from '../../src/engine'
 import {
   fixturePath,
   startTestEngine,
@@ -20,11 +25,15 @@ afterEach(async () => {
 
 describe('Settings', () => {
   test('start with OpenRouter, the default model, the Meeting language and no Vocabulary', async () => {
-    t = await startTestEngine({ summary: { environmentApiKey: undefined } })
+    t = await startTestEngine({
+      summary: { environmentApiKey: undefined, environmentGroqApiKey: undefined }
+    })
 
     expect(t.engine.getSettings()).toEqual({
       summaryProvider: 'openrouter',
       openRouterModel: DEFAULT_SUMMARY_MODEL,
+      groqModel: DEFAULT_GROQ_MODEL,
+      groqZdrConfirmed: false,
       ollamaBaseUrl: 'http://localhost:11434/v1',
       ollamaModel: 'qwen3:8b',
       summaryLanguage: null,
@@ -44,7 +53,8 @@ describe('Settings', () => {
       defaultSummaryTemplate: 'default',
       customSummaryInstructions: '',
       summaryTemplates: expect.any(Array),
-      openRouterApiKey: 'missing'
+      openRouterApiKey: 'missing',
+      groqApiKey: 'missing'
     })
   })
 
@@ -135,7 +145,10 @@ describe('changing Settings', () => {
   })
 
   test.each([
-    [{ summaryProvider: 'anthropic' }, 'The summary provider must be "openrouter" or "ollama"'],
+    [
+      { summaryProvider: 'anthropic' },
+      'The summary provider must be "openrouter", "groq" or "ollama"'
+    ],
     [{ openRouterModel: '   ' }, 'The OpenRouter model cannot be blank'],
     [{ ollamaModel: '' }, 'The Ollama model cannot be blank'],
     [{ ollamaBaseUrl: 'not a url' }, 'The Ollama base URL is not a valid http(s) URL: not a url'],

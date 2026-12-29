@@ -85,6 +85,8 @@ export function registerIpc(
     engine.saveOpenRouterApiKey(key)
   )
   ipcMain.handle(IpcChannel.removeOpenRouterApiKey, () => engine.removeOpenRouterApiKey())
+  ipcMain.handle(IpcChannel.saveGroqApiKey, (_event, key: string) => engine.saveGroqApiKey(key))
+  ipcMain.handle(IpcChannel.removeGroqApiKey, () => engine.removeGroqApiKey())
   ipcMain.handle(IpcChannel.getShortcut, () => shortcut.status)
   ipcMain.handle(IpcChannel.changeShortcut, (_event, accelerator: string) =>
     shortcut.change(accelerator)

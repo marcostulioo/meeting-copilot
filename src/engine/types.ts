@@ -103,18 +103,28 @@ export interface Segment {
   text: string
 }
 
-/** Where Summaries are generated: OpenRouter (default) or a local Ollama (offline mode). */
-export type SummaryProviderName = 'openrouter' | 'ollama'
+/**
+ * Where Summaries are generated: OpenRouter (default), Groq (direct, once the User confirms Zero
+ * Data Retention) or a local Ollama (offline mode).
+ */
+export type SummaryProviderName = 'openrouter' | 'groq' | 'ollama'
 
 /**
- * What the User can change in Settings. Stored by the engine; the OpenRouter API key is not
- * part of it (see `SettingsState.openRouterApiKey`).
+ * What the User can change in Settings. Stored by the engine; the API keys are not part of it
+ * (see `SettingsState.openRouterApiKey` and `SettingsState.groqApiKey`).
  */
 export interface Settings {
   /** Where Summaries are generated. OpenRouter requests always carry the privacy routing. */
   summaryProvider: SummaryProviderName
   /** OpenRouter model, e.g. "deepseek/deepseek-v4.1-flash". */
   openRouterModel: string
+  /** Groq model, e.g. "openai/gpt-oss-120b". */
+  groqModel: string
+  /**
+   * Whether the User confirmed they turned on Zero Data Retention in the Groq console (Settings ›
+   * Data Controls). Off by default; while off, nothing is sent to Groq. The app cannot check it.
+   */
+  groqZdrConfirmed: boolean
   /** Base URL of Ollama's OpenAI-compatible API; must be a server on this Mac. */
   ollamaBaseUrl: string
   /** Ollama model, e.g. "qwen3:8b". */
@@ -234,14 +244,16 @@ export interface TranscriptionModel {
 }
 
 /**
- * Where the OpenRouter API key comes from: saved encrypted in Settings, the OPENROUTER_API_KEY
- * environment variable (development and tests), or nowhere. The key itself never leaves the engine.
+ * Where an API key (OpenRouter's or Groq's) comes from: saved encrypted in Settings, its
+ * environment variable (OPENROUTER_API_KEY or GROQ_API_KEY, for development and evals), or
+ * nowhere. The key itself never leaves the engine.
  */
 export type ApiKeyStatus = 'saved' | 'environment' | 'missing'
 
 /** Settings as the Settings window shows them. */
 export interface SettingsState extends Settings {
   openRouterApiKey: ApiKeyStatus
+  groqApiKey: ApiKeyStatus
   /**
    * How many of the Vocabulary's terms (the first ones) fit Whisper's initial prompt and are
    * used; the rest are kept but not sent.

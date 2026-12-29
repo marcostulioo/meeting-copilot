@@ -119,6 +119,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
   settings: SettingsState = {
     summaryProvider: 'openrouter',
     openRouterModel: 'deepseek/deepseek-v4.1-flash',
+    groqModel: 'openai/gpt-oss-120b',
+    groqZdrConfirmed: false,
     ollamaBaseUrl: 'http://localhost:11434/v1',
     ollamaModel: 'qwen3:8b',
     summaryLanguage: null,
@@ -164,7 +166,8 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
     defaultSummaryTemplate: 'default',
     customSummaryInstructions: '',
     summaryTemplates: SUMMARY_TEMPLATES.map((template) => ({ ...template })),
-    openRouterApiKey: 'missing'
+    openRouterApiKey: 'missing',
+    groqApiKey: 'missing'
   }
   /**
    * Call detection as the main process reports it. Like the app, saving Settings starts the
@@ -778,6 +781,18 @@ export class FakeMeetingCopilotApi implements MeetingCopilotApi {
 
   async removeOpenRouterApiKey(): Promise<SettingsState> {
     this.settings = { ...this.settings, openRouterApiKey: 'missing' }
+    return { ...this.settings }
+  }
+
+  async saveGroqApiKey(key: string): Promise<SettingsState> {
+    if (this.apiKeyFailure !== undefined) throw this.apiKeyFailure
+    if (key.trim() === '') throw new Error('The Groq API key cannot be blank')
+    this.settings = { ...this.settings, groqApiKey: 'saved' }
+    return { ...this.settings }
+  }
+
+  async removeGroqApiKey(): Promise<SettingsState> {
+    this.settings = { ...this.settings, groqApiKey: 'missing' }
     return { ...this.settings }
   }
 

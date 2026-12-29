@@ -49,6 +49,7 @@ async function startAsking(
     /** How long whisper-server stays up with no work (default: 100 ms). */
     whisperIdleTimeoutMs?: number
     environmentApiKey?: string
+    environmentGroqApiKey?: string
   } = {}
 ): Promise<TestEngine> {
   return startWithFakeWhisperServer(
@@ -72,9 +73,14 @@ async function startAsking(
           })
         }
       }),
-      ...(options.environmentApiKey !== undefined && {
-        summary: { environmentApiKey: options.environmentApiKey }
-      }),
+      summary: {
+        ...(options.environmentApiKey !== undefined && {
+          environmentApiKey: options.environmentApiKey
+        }),
+        ...(options.environmentGroqApiKey !== undefined && {
+          environmentGroqApiKey: options.environmentGroqApiKey
+        })
+      },
       clock: options.clock
     }
   )
@@ -99,7 +105,7 @@ function answerQuestionsWith(
   engine: TestEngine,
   answer: (request: RecordedRequest) => FakeAnswer
 ): void {
-  for (const llm of [engine.llm, engine.ollama]) {
+  for (const llm of [engine.llm, engine.ollama, engine.groq]) {
     llm.answerWith((request) =>
       isQuestion(request) ? answer(request) : { body: chatCompletion(emptySummary()) }
     )
@@ -112,7 +118,7 @@ const claims = (...list: { text: string; citedSegmentIds: unknown }[]): FakeAnsw
 })
 
 const questionsSent = (engine: TestEngine): RecordedRequest[] =>
-  [...engine.llm.requests, ...engine.ollama.requests].filter(isQuestion)
+  [...engine.llm.requests, ...engine.ollama.requests, ...engine.groq.requests].filter(isQuestion)
 
 describe('asking a Question about recent Meetings', () => {
   test('answers with claims whose Citations point at the Segments that support them', async () => {
@@ -497,9 +503,53 @@ describe('asking a Question about recent Meetings', () => {
     expect(request.headers.authorization).toBeUndefined()
     expect(t.llm.requests.filter(isQuestion)).toEqual([])
   })
+
+  test('answers through Groq once Zero Data Retention is confirmed, with the Groq key and no OpenRouter routing', async () => {
+    t = await startAsking([budgetMeeting])
+    const meeting = await importIndexed(t)
+    const budget = t.engine.getMeeting(meeting.id)!.finalTranscript[1]
+    t.useGroq()
+    answerQuestionsWith(t, () =>
+      claims({ text: 'Fechar o orçamento.', citedSegmentIds: [budget.id] })
+    )
+
+    const answer = await t.engine.askMeetings('quanto dinheiro vamos gastar?')
+
+    expect(answer).toMatchObject({ kind: 'answered', provider: 'groq' })
+    const [request] = t.groq.requests.filter(isQuestion)
+    expect(request.body.model).toBe('openai/gpt-oss-120b')
+    expect(request.body.provider).toBeUndefined()
+    expect(request.body.response_format?.json_schema?.strict).toBe(true)
+    expect(request.headers.authorization).toBe('Bearer test-groq-key')
+    expect(t.llm.requests.filter(isQuestion)).toEqual([])
+  })
 })
 
 describe('when a Question cannot be answered', () => {
+  test('refuses at once, sending nothing, while Groq’s Zero Data Retention is not confirmed', async () => {
+    t = await startAsking([budgetMeeting])
+    await importIndexed(t)
+    t.useGroq({ zdrConfirmed: false })
+    const embeddingRequestsBefore = (await t.embeddingRequests()).length
+
+    await expect(t.engine.askMeetings('quanto dinheiro vamos gastar?')).rejects.toThrow(
+      'Groq is not used until you confirm Zero Data Retention'
+    )
+    expect(questionsSent(t)).toEqual([])
+    expect(await t.embeddingRequests()).toHaveLength(embeddingRequestsBefore)
+  })
+
+  test('refuses at once, pointing to Settings, when Groq has no API key', async () => {
+    t = await startAsking([budgetMeeting], { environmentGroqApiKey: '' })
+    await importIndexed(t)
+    t.useGroq()
+
+    await expect(t.engine.askMeetings('quanto dinheiro vamos gastar?')).rejects.toThrow(
+      'No Groq API key: add it in Settings to ask questions, or answer them with Ollama'
+    )
+    expect(questionsSent(t)).toEqual([])
+  })
+
   test('refuses at once, pointing to Settings, when OpenRouter has no API key', async () => {
     t = await startAsking([budgetMeeting], { environmentApiKey: '' })
     await importIndexed(t)

@@ -29,6 +29,7 @@ export const stageLabel: Record<MeetingStage, string> = {
 
 export const providerLabel: Record<SummaryProviderName, string> = {
   openrouter: 'OpenRouter',
+  groq: 'Groq',
   ollama: 'Ollama'
 }
 

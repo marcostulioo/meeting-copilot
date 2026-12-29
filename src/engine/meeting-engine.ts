@@ -46,7 +46,9 @@ import { parseParticipants, withParticipant } from './participants'
 import { DATABASE_FILE, Store } from './store'
 import { parseSummaryTemplateId, SUMMARY_TEMPLATES, templatePrompt } from './summary-templates'
 import {
+  assertProviderUsable,
   ChatCompletionsSummaryProvider,
+  GROQ_BASE_URL,
   OPENROUTER_BASE_URL,
   providerNameOf,
   requestChatCompletion,
@@ -59,6 +61,7 @@ import {
   type Transcription
 } from './transcriber'
 import type {
+  ApiKeyStatus,
   Answer,
   ContextExport,
   CopyablePart,
@@ -103,7 +106,7 @@ import { downloadCommand, KNOWN_MODEL_FILES, listTranscriptionModels } from './t
 export const IMPORTABLE_EXTENSIONS = ['.mp3', '.m4a', '.wav'] as const
 
 /**
- * Encrypts secrets (the OpenRouter API key) before the engine stores them. The app uses
+ * Encrypts secrets (the OpenRouter and Groq API keys) before the engine stores them. The app uses
  * Electron's safeStorage, whose key lives in the macOS Keychain; tests use a fake.
  */
 export interface SecretEncryptor {
@@ -113,8 +116,25 @@ export interface SecretEncryptor {
   decrypt(encrypted: Uint8Array): Promise<string>
 }
 
-/** Name of the OpenRouter API key in the store's secrets. */
-const OPENROUTER_API_KEY = 'openrouter-api-key'
+/** A provider's API key: its name in the store's secrets, and how the User knows it. */
+interface ApiKeySecret {
+  secret: string
+  /** e.g. "OpenRouter". */
+  label: string
+  /** The environment variable that stands in for it, e.g. "OPENROUTER_API_KEY". */
+  variable: string
+}
+
+const OPENROUTER_API_KEY: ApiKeySecret = {
+  secret: 'openrouter-api-key',
+  label: 'OpenRouter',
+  variable: 'OPENROUTER_API_KEY'
+}
+const GROQ_API_KEY: ApiKeySecret = {
+  secret: 'groq-api-key',
+  label: 'Groq',
+  variable: 'GROQ_API_KEY'
+}
 
 export interface MeetingEngineOptions {
   /** Folder for the SQLite database and audio (live recordings in `audio/`). */
@@ -142,6 +162,10 @@ export interface MeetingEngineOptions {
      * development and tests.
      */
     environmentApiKey?: string
+    /** Groq's API. Default: https://api.groq.com/openai/v1; tests point it at a fake server. */
+    groqBaseUrl?: string
+    /** The Groq API key used while none is saved in Settings: GROQ_API_KEY in development. */
+    environmentGroqApiKey?: string
     /** How long to wait for the provider's answer. Default: 2 minutes. */
     timeoutMs?: number
   }
@@ -489,7 +513,7 @@ export interface MeetingEngine {
   getFloatingWindowMode(): FloatingWindowMode
   /** Remembers the floating window's mode for the next Meetings. Throws for an unknown mode. */
   setFloatingWindowMode(mode: FloatingWindowMode): void
-  /** The User's Settings, with where the OpenRouter API key comes from (never the key itself). */
+  /** The User's Settings, with where each API key comes from (never the key itself). */
   getSettings(): SettingsState
   /**
    * Changes some Settings and returns them all. Values are checked first (e.g. the Ollama base
@@ -505,6 +529,13 @@ export interface MeetingEngine {
   saveOpenRouterApiKey(key: string): Promise<SettingsState>
   /** Forgets the saved API key; the environment one, if any, is used again. */
   removeOpenRouterApiKey(): SettingsState
+  /**
+   * Saves the Groq API key, trimmed and encrypted (macOS Keychain), as `saveOpenRouterApiKey`
+   * does. Groq still gets nothing until `groqZdrConfirmed` is on.
+   */
+  saveGroqApiKey(key: string): Promise<SettingsState>
+  /** Forgets the saved Groq API key; the environment one, if any, is used again. */
+  removeGroqApiKey(): SettingsState
   /** Returns a function that unsubscribes. */
   subscribe(listener: EngineEventListener): () => void
   /** Stops the transcriber, waits for in-flight work to settle and closes the store. */
@@ -628,27 +659,55 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       transcriptionModels: transcriptionModels(),
       knownCallApps: [...KNOWN_CALL_APPS],
       summaryTemplates: SUMMARY_TEMPLATES.map((template) => ({ ...template })),
-      openRouterApiKey: store.getSecret(OPENROUTER_API_KEY)
-        ? 'saved'
-        : summaryOptions.environmentApiKey
-          ? 'environment'
-          : 'missing'
+      openRouterApiKey: apiKeyStatus(OPENROUTER_API_KEY, summaryOptions.environmentApiKey),
+      groqApiKey: apiKeyStatus(GROQ_API_KEY, summaryOptions.environmentGroqApiKey)
     }
   }
 
+  function apiKeyStatus(key: ApiKeySecret, environmentKey: string | undefined): ApiKeyStatus {
+    if (store.getSecret(key.secret)) return 'saved'
+    return environmentKey ? 'environment' : 'missing'
+  }
+
   /** The saved API key, decrypted, or else the environment one. */
-  async function openRouterApiKey(): Promise<string | undefined> {
-    const saved = store.getSecret(OPENROUTER_API_KEY)
-    if (!saved) return summaryOptions.environmentApiKey || undefined
+  async function apiKey(
+    key: ApiKeySecret,
+    environmentKey: string | undefined
+  ): Promise<string | undefined> {
+    const saved = store.getSecret(key.secret)
+    if (!saved) return environmentKey || undefined
     try {
       if (!options.secretEncryptor) throw new Error('no encryption available')
       return await options.secretEncryptor.decrypt(saved)
     } catch (error) {
       throw new Error(
-        `Could not decrypt the saved OpenRouter API key (${errorMessage(error)}). ` +
+        `Could not decrypt the saved ${key.label} API key (${errorMessage(error)}). ` +
           'Save it again in Settings and generate the Summary again.'
       )
     }
+  }
+
+  /** Encrypts and saves an API key; refused when this Mac cannot encrypt it. */
+  async function saveApiKey(key: ApiKeySecret, value: string): Promise<SettingsState> {
+    assertOpen()
+    const trimmed = nonBlank(`The ${key.label} API key`)(value)
+    const encryptor = options.secretEncryptor
+    if (!encryptor || !(await encryptor.isAvailable())) {
+      throw new Error(
+        'The API key was not saved: this Mac cannot encrypt it (the Keychain is unavailable). ' +
+          `Set ${key.variable} in .env instead.`
+      )
+    }
+    const encrypted = await encryptor.encrypt(trimmed)
+    assertOpen()
+    store.saveSecret(key.secret, encrypted)
+    return currentSettings()
+  }
+
+  function removeApiKey(key: ApiKeySecret): SettingsState {
+    assertOpen()
+    store.deleteSecret(key.secret)
+    return currentSettings()
   }
 
   /** The provider the current Settings point at, built for each Summary so changes apply at once. */
@@ -663,11 +722,24 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
         ...request
       }
     }
+    if (settings.summaryProvider === 'groq') {
+      return {
+        provider: 'groq',
+        baseUrl: summaryOptions.groqBaseUrl ?? GROQ_BASE_URL,
+        model: settings.groqModel,
+        zdrConfirmed: settings.groqZdrConfirmed,
+        // Not even decrypted while Groq is off: the refusal says what to do first.
+        apiKey: settings.groqZdrConfirmed
+          ? await apiKey(GROQ_API_KEY, summaryOptions.environmentGroqApiKey)
+          : undefined,
+        ...request
+      }
+    }
     return {
       provider: 'openrouter',
       baseUrl: summaryOptions.openRouterBaseUrl ?? OPENROUTER_BASE_URL,
       model: settings.openRouterModel,
-      apiKey: await openRouterApiKey(),
+      apiKey: await apiKey(OPENROUTER_API_KEY, summaryOptions.environmentApiKey),
       ...request
     }
   }
@@ -1919,9 +1991,7 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       const config = await currentSummaryConfig()
       const openRouter = providerNameOf(config) === 'openrouter'
       // Checked before anything is searched, so the User learns it at once.
-      if (openRouter && !config.apiKey) {
-        throw new Error(`No OpenRouter API key: ${ASK_MISSING_KEY_HINT}`)
-      }
+      assertProviderUsable(config, ASK_MISSING_KEY_HINT)
       const windowDays = storedSettings().vectorRetentionDays
       const notFound = (reason: NotFoundReason): Answer => ({
         kind: 'not-found',
@@ -2075,27 +2145,10 @@ export function createMeetingEngine(options: MeetingEngineOptions): MeetingEngin
       return currentSettings()
     },
 
-    async saveOpenRouterApiKey(key) {
-      assertOpen()
-      const trimmed = nonBlank('The OpenRouter API key')(key)
-      const encryptor = options.secretEncryptor
-      if (!encryptor || !(await encryptor.isAvailable())) {
-        throw new Error(
-          'The API key was not saved: this Mac cannot encrypt it (the Keychain is unavailable). ' +
-            'Set OPENROUTER_API_KEY in .env instead.'
-        )
-      }
-      const encrypted = await encryptor.encrypt(trimmed)
-      assertOpen()
-      store.saveSecret(OPENROUTER_API_KEY, encrypted)
-      return currentSettings()
-    },
-
-    removeOpenRouterApiKey() {
-      assertOpen()
-      store.deleteSecret(OPENROUTER_API_KEY)
-      return currentSettings()
-    },
+    saveOpenRouterApiKey: (key) => saveApiKey(OPENROUTER_API_KEY, key),
+    removeOpenRouterApiKey: () => removeApiKey(OPENROUTER_API_KEY),
+    saveGroqApiKey: (key) => saveApiKey(GROQ_API_KEY, key),
+    removeGroqApiKey: () => removeApiKey(GROQ_API_KEY),
 
     subscribe(listener) {
       listeners.add(listener)

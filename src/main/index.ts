@@ -56,7 +56,10 @@ function startEngine(): MeetingEngine {
       vadModelPath: join(modelsDir, models.vad.file)
     },
     // Used while no key is saved in Settings (development).
-    summary: { environmentApiKey: process.env.OPENROUTER_API_KEY || undefined },
+    summary: {
+      environmentApiKey: process.env.OPENROUTER_API_KEY || undefined,
+      environmentGroqApiKey: process.env.GROQ_API_KEY || undefined
+    },
     secretEncryptor: safeStorageEncryptor,
     diarization: {
       segmentationModelPath: join(modelsDir, models.speakerSegmentation.file),

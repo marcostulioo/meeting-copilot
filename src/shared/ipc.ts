@@ -64,6 +64,8 @@ export const IpcChannel = {
   updateSettings: 'settings:update',
   saveOpenRouterApiKey: 'settings:save-openrouter-api-key',
   removeOpenRouterApiKey: 'settings:remove-openrouter-api-key',
+  saveGroqApiKey: 'settings:save-groq-api-key',
+  removeGroqApiKey: 'settings:remove-groq-api-key',
   openSettings: 'settings:open-window',
   openPrivacySettings: 'settings:open-privacy-settings',
   getAssistantConfig: 'settings:get-assistant-config',
@@ -291,6 +293,9 @@ export interface MeetingCopilotApi {
   /** Saves the key encrypted in the main process; it never comes back to the renderer. */
   saveOpenRouterApiKey(key: string): Promise<SettingsState>
   removeOpenRouterApiKey(): Promise<SettingsState>
+  /** Saves the Groq API key encrypted (macOS Keychain); only its status comes back. */
+  saveGroqApiKey(key: string): Promise<SettingsState>
+  removeGroqApiKey(): Promise<SettingsState>
   /** Opens the Settings window, or focuses it if it is already open. */
   openSettings(): Promise<void>
   /** Opens the System Settings pane where the User allows recording `channel` (PRIVACY_PANE). */

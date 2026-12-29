@@ -40,7 +40,11 @@ export { openMeetingReader } from './meeting-reader'
 export type { MeetingReader, StoredActionItem } from './meeting-reader'
 export { DATABASE_FILE } from './store'
 export { canTrash, TRASH_RETENTION_DAYS } from './trash'
-export { DEFAULT_SUMMARY_MODEL } from './summary-provider'
+export {
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_SUMMARY_MODEL,
+  GROQ_DATA_CONTROLS_URL
+} from './summary-provider'
 export {
   DEFAULT_GLOBAL_SHORTCUT,
   DEFAULT_MARK_SHORTCUT,

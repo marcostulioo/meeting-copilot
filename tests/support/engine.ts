@@ -81,8 +81,15 @@ export interface TestEngine {
   llm: FakeLlmServer
   /** The fake Ollama, on this Mac, that `useOllama` points Settings at. */
   ollama: FakeLlmServer
+  /** The fake Groq the engine's Groq base URL points at (unless the test overrode it). */
+  groq: FakeLlmServer
   /** Switches Settings to Ollama with this model, served by the fake Ollama. */
   useOllama(model?: string): void
+  /**
+   * Switches Settings to Groq, served by the fake Groq, with Zero Data Retention confirmed unless
+   * `zdrConfirmed` is false.
+   */
+  useGroq(options?: { model?: string; zdrConfirmed?: boolean }): void
   /** The process ID of the last fake Speaker separation process, once one has started. */
   fakeDiarizationPid(): Promise<number | undefined>
   /** The process ID of the last fake embedding process, once one has started. */
@@ -167,9 +174,12 @@ export async function startTestEngine(
   }
   const llm = await FakeLlmServer.start()
   const ollama = await FakeLlmServer.start()
+  const groq = await FakeLlmServer.start()
   const summary: SummaryOverrides = {
     openRouterBaseUrl: llm.baseUrl,
     environmentApiKey: 'test-key',
+    groqBaseUrl: groq.baseUrl,
+    environmentGroqApiKey: 'test-groq-key',
     ...overrides.summary
   }
   const engine = createMeetingEngine({
@@ -249,11 +259,19 @@ export async function startTestEngine(
     dataDir,
     llm,
     ollama,
+    groq,
     useOllama(model = 'qwen3:8b') {
       engine.updateSettings({
         summaryProvider: 'ollama',
         ollamaBaseUrl: ollama.baseUrl,
         ollamaModel: model
+      })
+    },
+    useGroq({ model, zdrConfirmed = true } = {}) {
+      engine.updateSettings({
+        summaryProvider: 'groq',
+        groqZdrConfirmed: zdrConfirmed,
+        ...(model !== undefined && { groqModel: model })
       })
     },
     async fakeDiarizationPid() {
@@ -280,6 +298,7 @@ export async function startTestEngine(
       await engine.close()
       await llm.close()
       await ollama.close()
+      await groq.close()
       if (!overrides.dataDir || overrides.ownsDataDir)
         await rm(dataDir, { recursive: true, force: true })
     }
