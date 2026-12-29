@@ -106,6 +106,14 @@ _Avoid_: feedback, bleed, crosstalk
 What is extracted from a Meeting's Final Transcript: Decisions, Action Items and Open Questions.
 _Avoid_: minutes, notes, recap
 
+**Summary provider**:
+Where Summaries and Answers are generated from text: OpenRouter (default, zero-data-retention endpoints only), Groq (direct, only once the User confirms Zero Data Retention) or Ollama on this Mac. Audio never goes to it.
+_Avoid_: LLM backend, AI service
+
+**Zero Data Retention (ZDR)**:
+A provider keeping none of the text it is sent, not even for abuse or error checks. OpenRouter enforces it on every request; for Groq it is a console setting the User confirms in Settings, because the app cannot check it.
+_Avoid_: no-log mode, private mode
+
 **Decision**:
 Something settled in the Meeting, linked to the Segments that serve as its evidence.
 _Avoid_: conclusion, agreement
