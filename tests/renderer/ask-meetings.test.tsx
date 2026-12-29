@@ -297,6 +297,45 @@ describe('asking about recent Meetings', () => {
     expect(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' })).toBeEnabled()
   })
 
+  test.each([
+    [{ groqApiKey: 'saved' as const, groqZdrConfirmed: false }],
+    [{ groqApiKey: 'missing' as const, groqZdrConfirmed: true }]
+  ])(
+    'with Groq, asking waits for its key and the Zero Data Retention confirmation (%j)',
+    async (groq) => {
+      planning()
+      api.settings = { ...api.settings, summaryProvider: 'groq', ...groq }
+      render(<HistoryWindow />)
+      await openAsk()
+
+      expect(
+        await screen.findByText(
+          'Questions are answered by the Summary provider. Add a Groq API key and confirm Zero Data Retention in Settings, or choose Ollama, to ask.'
+        )
+      ).toBeVisible()
+      expect(within(screen.getByRole('main')).getByRole('button', { name: 'Ask' })).toBeDisabled()
+    }
+  )
+
+  test('names Groq as where the passages go once it is set up', async () => {
+    planning()
+    api.settings = {
+      ...api.settings,
+      summaryProvider: 'groq',
+      groqApiKey: 'environment',
+      groqZdrConfirmed: true
+    }
+    render(<HistoryWindow />)
+    await openAsk()
+
+    expect(
+      await screen.findByText(
+        'Ask about your Meetings from the last 30 days. Only the passages that match are sent to Groq, and Questions are not saved.'
+      )
+    ).toBeVisible()
+    expect(screen.queryByText(/Add a Groq API key/)).not.toBeInTheDocument()
+  })
+
   test('says what is sent and that nothing is kept', async () => {
     planning()
     api.settings = { ...api.settings, summaryProvider: 'ollama', vectorRetentionDays: 14 }

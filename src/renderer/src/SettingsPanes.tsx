@@ -5,6 +5,7 @@ import type {
   SummaryTemplateId,
   VectorRetentionDays
 } from '../../engine/types'
+import { GROQ_DATA_CONTROLS_URL } from '../../engine/summary-provider'
 import { ApiKeySetting } from './ApiKeySetting'
 import { AutoExportSetting } from './AutoExportSetting'
 import { CallDetectionSetting } from './CallDetectionSetting'
@@ -255,10 +256,42 @@ function VocabularyLimit({ settings }: { settings: SettingsState }): React.JSX.E
   )
 }
 
+/** What the provider hints say leaves the Mac, before where it goes (README, Privacy). */
+const SENT_TEXT =
+  'Only the transcript text with Speaker names, your User Notes and the Summary template’s instructions are sent (for a Question, only it and the few passages found for it, with their Meeting’s title and date)'
+
+/**
+ * Why Groq waits for the box: Meeting Copilot cannot ask Groq whether Zero Data Retention is on,
+ * so the User confirms it, and nothing is sent until then (fail closed).
+ */
+function GroqZdrHint({ confirmed }: { confirmed: boolean }): React.JSX.Element {
+  const dataControls = (
+    <a href={GROQ_DATA_CONTROLS_URL} target="_blank" rel="noreferrer">
+      Data Controls
+    </a>
+  )
+  if (confirmed) {
+    return (
+      <>
+        Meeting Copilot cannot check this setting at Groq: if you turn Zero Data Retention off in
+        the console ({dataControls}), untick this too.
+      </>
+    )
+  }
+  return (
+    <span className="warning">
+      Nothing is sent to Groq until you confirm you turned on Zero Data Retention in the Groq
+      console (Settings › {dataControls}). Without it, Groq may keep requests for up to 30 days to
+      look into abuse or errors.
+    </span>
+  )
+}
+
 /** Summary: the provider with its model (and key), and the language Summaries are written in. */
 export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element {
   const save = useSave(onSaved)
   const provider = useApply(onSaved)
+  const zdr = useApply(onSaved)
   const language = useApply(onSaved)
   const languages =
     settings.summaryLanguage && !LANGUAGES.includes(settings.summaryLanguage)
@@ -284,6 +317,15 @@ export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element
                 <input
                   type="radio"
                   name="provider"
+                  checked={settings.summaryProvider === 'groq'}
+                  onChange={() => void provider.apply({ summaryProvider: 'groq' })}
+                />
+                Groq
+              </label>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="provider"
                   checked={settings.summaryProvider === 'ollama'}
                   onChange={() => void provider.apply({ summaryProvider: 'ollama' })}
                 />
@@ -302,8 +344,25 @@ export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element
             label="Model"
             value={settings.openRouterModel}
             onCommit={(text) => save({ openRouterModel: text })}
-            hint="Only the transcript text with Speaker names, your User Notes and the Summary template’s instructions are sent (for a Question, only it and the few passages found for it, with their Meeting’s title and date), and only to zero-data-retention endpoints of providers that do not collect data. This cannot be turned off."
+            hint={`${SENT_TEXT}, and only to zero-data-retention endpoints of providers that do not collect data. This cannot be turned off.`}
           />
+        ) : settings.summaryProvider === 'groq' ? (
+          <>
+            <TextSetting
+              key="groq-model"
+              label="Model"
+              value={settings.groqModel}
+              onCommit={(text) => save({ groqModel: text })}
+              hint={`${SENT_TEXT}, straight to Groq, which does not train on it and, with Zero Data Retention on, keeps none of it.`}
+            />
+            <CheckboxSetting
+              label="I turned on Zero Data Retention in the Groq console"
+              checked={settings.groqZdrConfirmed}
+              apply={zdr}
+              onChange={(on) => void zdr.apply({ groqZdrConfirmed: on })}
+              hint={<GroqZdrHint confirmed={settings.groqZdrConfirmed} />}
+            />
+          </>
         ) : (
           <>
             <TextSetting
@@ -323,7 +382,20 @@ export function SummaryPane({ settings, onSaved }: PaneProps): React.JSX.Element
       </SettingGroup>
 
       {settings.summaryProvider === 'openrouter' && (
-        <ApiKeySetting status={settings.openRouterApiKey} onChanged={onSaved} />
+        <ApiKeySetting
+          key="openrouter"
+          provider="openrouter"
+          status={settings.openRouterApiKey}
+          onChanged={onSaved}
+        />
+      )}
+      {settings.summaryProvider === 'groq' && (
+        <ApiKeySetting
+          key="groq"
+          provider="groq"
+          status={settings.groqApiKey}
+          onChanged={onSaved}
+        />
       )}
 
       <SettingGroup title="Language">

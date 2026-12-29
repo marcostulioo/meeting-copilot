@@ -23,6 +23,18 @@ export interface AskedQuestion {
 }
 
 /**
+ * Whether the Summary provider can take a Question: OpenRouter needs a key; Groq needs a key and
+ * the Zero Data Retention confirmation (the engine refuses either way; this says so up front).
+ */
+const providerReady = (settings: SettingsState): boolean => {
+  if (settings.summaryProvider === 'openrouter') return settings.openRouterApiKey !== 'missing'
+  if (settings.summaryProvider === 'groq') {
+    return settings.groqApiKey !== 'missing' && settings.groqZdrConfirmed
+  }
+  return true
+}
+
+/**
  * Questions about the recent Meetings, in the history window's main pane. The Questions live in
  * the history window (`asked`), so they stay while the window is open and are never stored.
  */
@@ -60,8 +72,7 @@ export function AskPanel({
     }
   }, [api])
 
-  const needsKey =
-    settings?.summaryProvider === 'openrouter' && settings.openRouterApiKey === 'missing'
+  const needsKey = settings ? !providerReady(settings) : false
   const asking = asked.some((entry) => entry.outcome.state === 'asking')
 
   function submit(event: React.FormEvent): void {
@@ -88,8 +99,11 @@ export function AskPanel({
       {needsKey && (
         <div className="ask-setup">
           <p>
-            Questions are answered by the Summary provider. Add an OpenRouter API key in Settings,
-            or choose Ollama, to ask.
+            Questions are answered by the Summary provider.{' '}
+            {settings?.summaryProvider === 'groq'
+              ? 'Add a Groq API key and confirm Zero Data Retention in Settings'
+              : 'Add an OpenRouter API key in Settings'}
+            , or choose Ollama, to ask.
           </p>
           <button type="button" onClick={openSettings}>
             Open Settings

@@ -193,7 +193,8 @@ kbd {
   font: var(--font-callout);
 }
 
-.hint.warning {
+.hint.warning,
+.hint .warning {
   color: var(--danger-text);
 }
 

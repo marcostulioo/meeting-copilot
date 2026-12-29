@@ -2,25 +2,50 @@ import { useState } from 'react'
 import type { ApiKeyStatus, SettingsState } from '../../engine/types'
 import { errorText } from './format'
 
-const apiKeyStatusText: Record<ApiKeyStatus, string> = {
-  saved: 'Saved in the macOS Keychain.',
-  environment: 'Using OPENROUTER_API_KEY from the environment. A key saved here takes its place.',
-  missing: 'No API key: Summaries via OpenRouter will fail.'
+/** The providers that take an API key, and how the window names and saves each one. */
+const KEYED_PROVIDERS = {
+  openrouter: {
+    label: 'OpenRouter',
+    variable: 'OPENROUTER_API_KEY',
+    placeholder: 'sk-or-…',
+    save: (key: string) => window.meetingCopilot.saveOpenRouterApiKey(key),
+    remove: () => window.meetingCopilot.removeOpenRouterApiKey()
+  },
+  groq: {
+    label: 'Groq',
+    variable: 'GROQ_API_KEY',
+    placeholder: 'gsk_…',
+    save: (key: string) => window.meetingCopilot.saveGroqApiKey(key),
+    remove: () => window.meetingCopilot.removeGroqApiKey()
+  }
+} as const
+
+export type KeyedProvider = keyof typeof KEYED_PROVIDERS
+
+const statusText = (status: ApiKeyStatus, provider: KeyedProvider): string => {
+  const { label, variable } = KEYED_PROVIDERS[provider]
+  if (status === 'saved') return 'Saved in the macOS Keychain.'
+  if (status === 'environment') {
+    return `Using ${variable} from the environment. A key saved here takes its place.`
+  }
+  return `No API key: Summaries via ${label} will fail.`
 }
 
 /**
- * The OpenRouter API key goes one way: typed here, encrypted by the main process, and from then
+ * A provider's API key goes one way: typed here, encrypted by the main process, and from then
  * on only its status comes back. Unlike the other Settings it keeps an explicit save (button or
  * Enter): a half-typed secret is never sent on its own.
  */
 export function ApiKeySetting({
+  provider,
   status,
   onChanged
 }: {
+  provider: KeyedProvider
   status: ApiKeyStatus
   onChanged(settings: SettingsState): void
 }): React.JSX.Element {
-  const api = window.meetingCopilot
+  const { label, placeholder, save: saveKey, remove } = KEYED_PROVIDERS[provider]
   const [key, setKey] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -34,19 +59,21 @@ export function ApiKeySetting({
     }
   }
 
-  const save = (): Promise<void> => run(() => api.saveOpenRouterApiKey(key))
+  const save = (): Promise<void> => run(() => saveKey(key))
 
   return (
     <fieldset className="setting-group api-key">
-      <legend>OpenRouter API key</legend>
+      <legend>{label} API key</legend>
       <div className="setting-group-body">
-        <p className={status === 'missing' ? 'hint warning' : 'hint'}>{apiKeyStatusText[status]}</p>
+        <p className={status === 'missing' ? 'hint warning' : 'hint'}>
+          {statusText(status, provider)}
+        </p>
         <div className="api-key-row">
           <input
             type="password"
-            aria-label="OpenRouter API key"
+            aria-label={`${label} API key`}
             autoComplete="off"
-            placeholder={status === 'saved' ? 'Replace the saved key' : 'sk-or-…'}
+            placeholder={status === 'saved' ? 'Replace the saved key' : placeholder}
             value={key}
             onChange={(event) => setKey(event.target.value)}
             onKeyDown={(event) => {
@@ -59,7 +86,7 @@ export function ApiKeySetting({
             Save key
           </button>
           {status === 'saved' && (
-            <button type="button" onClick={() => run(() => api.removeOpenRouterApiKey())}>
+            <button type="button" onClick={() => run(remove)}>
               Remove key
             </button>
           )}
